@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { formatCompact, formatExact } from '../../lib/formatUtils'
+import { useCountUp } from '../../lib/useCountUp'
 
 const MONTHS_LONG = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -36,15 +37,32 @@ export default function AnnualIncomeChart({
   payments = [],
   currentYear,
   onOpenMonth,
+  metric: controlledMetric,
+  onMetricChange,
+  selectedIdx: controlledIdx,
+  onSelectIdx,
 }) {
   const currentMonth = new Date().getMonth()
   const [chartMode, setChartMode] = useState('bars') // 'bars' | 'trend'
-  const [metric, setMetric] = useState('gross') // 'gross' | 'net'
-  const [selectedIdx, setSelectedIdx] = useState(() => {
+  const [internalMetric, setInternalMetric] = useState('gross')
+  const [internalIdx, setInternalIdx] = useState(() => {
     const active = monthlyData.findIndex((m) => m.current)
     return active >= 0 ? active : currentMonth
   })
   const [isScrubbing, setIsScrubbing] = useState(false)
+
+  const metric = controlledMetric ?? internalMetric
+  const setMetric = useCallback((next) => {
+    if (onMetricChange) onMetricChange(next)
+    else setInternalMetric(next)
+  }, [onMetricChange])
+
+  const selectedIdx = controlledIdx ?? internalIdx
+  const setSelectedIdx = useCallback((updater) => {
+    const next = typeof updater === 'function' ? updater(selectedIdx) : updater
+    if (onSelectIdx) onSelectIdx(next)
+    else setInternalIdx(next)
+  }, [onSelectIdx, selectedIdx])
 
   const plotRef = useRef(null)
 
@@ -80,6 +98,8 @@ export default function AnnualIncomeChart({
   const avgPct = maxVal > 0 && avgVal > 0 ? Math.min(92, Math.max(8, Math.round((avgVal / maxVal) * 100))) : 0
 
   const selected = series[selectedIdx] || series[currentMonth]
+  const animatedSelectedVal = useCountUp(selected?.value || 0, 260)
+  const hasProjectedMonths = useMemo(() => series.some((s) => s.projected), [series])
   const prevMonth = selectedIdx > 0 ? series[selectedIdx - 1] : null
   const deltaPct = useMemo(() => {
     if (!selected || !prevMonth || prevMonth.value <= 0 || selected.value <= 0) return null
@@ -119,7 +139,7 @@ export default function AnnualIncomeChart({
     const rel = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)))
     const idx = Math.min(11, Math.max(0, Math.round(rel * 11)))
     setSelectedIdx(idx)
-  }, [])
+  }, [setSelectedIdx])
 
   const handlePointerDown = (e) => {
     setIsScrubbing(true)
@@ -221,7 +241,7 @@ export default function AnnualIncomeChart({
             )}
           </div>
           <div className="ych-inspector-val">
-            {selected.value > 0 ? formatExact(selected.value) : 'Sin ingresos'}
+            {selected.value > 0 ? formatExact(animatedSelectedVal) : 'Sin ingresos'}
           </div>
         </div>
         {!selected.projected && (
@@ -375,10 +395,12 @@ export default function AnnualIncomeChart({
           <span className="year-chart-dot active" style={{ width: 6, height: 6, borderRadius: 9999 }} />
           Mes actual
         </span>
-        <span className="year-chart-chip">
-          <span className="year-chart-dot projected" style={{ width: 6, height: 6, borderRadius: 9999 }} />
-          Proyectado
-        </span>
+        {hasProjectedMonths && (
+          <span className="year-chart-chip">
+            <span className="year-chart-dot projected" style={{ width: 6, height: 6, borderRadius: 9999 }} />
+            Proyectado
+          </span>
+        )}
       </div>
     </div>
   )

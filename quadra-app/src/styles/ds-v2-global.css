@@ -1645,6 +1645,77 @@ select.q-input {
   }
 }
 
+/* ── A1Anual Interactive Month Dots & Tool Rows ── */
+.hero-month-dot-btn {
+  padding: 0;
+  border: none !important;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+}
+.hero-month-dot-btn:active {
+  transform: scale(1.25);
+}
+.hero-month-dot--selected {
+  box-shadow: 0 0 0 2.5px rgba(184, 242, 0, 0.72) !important;
+  transform: scale(1.2);
+}
+.a1-tool-row {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  width: 100% !important;
+}
+.a1-tool-row .year-projection-cta-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.a1-tool-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.a1-tool-icon--volt {
+  background: rgba(184, 242, 0, 0.22);
+  color: #3D5200;
+}
+[data-theme="dark"] .a1-tool-icon--volt {
+  background: rgba(184, 242, 0, 0.16);
+  color: #B8F200;
+}
+.a1-tool-icon--amber {
+  background: rgba(245, 158, 11, 0.14);
+  color: #B45309;
+}
+[data-theme="dark"] .a1-tool-icon--amber {
+  background: rgba(251, 191, 36, 0.16);
+  color: #FBBF24;
+}
+.a1-tool-icon--slate {
+  background: rgba(11, 15, 20, 0.06);
+  color: #3D4654;
+}
+[data-theme="dark"] .a1-tool-icon--slate {
+  background: rgba(255, 255, 255, 0.08);
+  color: #F5F7FA;
+}
+.a1-tool-meta {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--txt-m, #586272);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.a1-tool-chev {
+  color: var(--txt-f, #677282);
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
 /* ── Accessibility: Keyboard Focus Ring (WCAG 2.2) ── */
 button:focus-visible,
 [role="button"]:focus-visible,

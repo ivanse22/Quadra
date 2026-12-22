@@ -1,6 +1,10 @@
-import { useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAppStore } from '../../../store/useAppStore'
-import { IconCalendar, IconCheck } from '../../ui/Icons'
+import { formatExact } from '../../../lib/formatUtils'
+import { IconCalendar } from '../../ui/Icons'
+import DistributionBar from '../../ui/DistributionBar'
+import DatePickerSheet from '../../ui/DatePickerSheet'
+import StatusCard from '../../ui/StatusCard'
 
 const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 const PLATFORM_OPTIONS = [
@@ -22,12 +26,16 @@ const formatContributionPeriod = (value) => {
 }
 
 export default function D3PagarPILA() {
-  const { navigate, showToast, payPila, kpis, setMazePilaPaid } = useAppStore()
+  const { navigate, switchTab, showToast, payPila, kpis, setMazePilaPaid } = useAppStore()
   const [paid, setPaid] = useState(false)
   const [periodValue, setPeriodValue] = useState(() => toMonthInputValue(new Date()))
   const [selectedPlatform, setSelectedPlatform] = useState(PLATFORM_OPTIONS[0].label)
   const [showConfirmDialog, setShowConfirmDialog] = useState(false)
-  const monthInputRef = useRef(null)
+  const [dialogClosing, setDialogClosing] = useState(false)
+  const [showMonthPicker, setShowMonthPicker] = useState(false)
+
+  const dialogRef = useRef(null)
+  const dialogCloseTimerRef = useRef(null)
   const isAllClear = (kpis?.reservadoPila || 0) <= 0
 
   const selectedPlatformData = PLATFORM_OPTIONS.find((platform) => platform.label === selectedPlatform) || PLATFORM_OPTIONS[0]
@@ -36,138 +44,226 @@ export default function D3PagarPILA() {
     window.open(selectedPlatformData.url, '_blank', 'noopener,noreferrer')
   }
 
+  const closeConfirmDialog = useCallback((cb) => {
+    if (!showConfirmDialog || dialogClosing) {
+      if (cb) cb()
+      return
+    }
+    const reducedMotion = typeof window !== 'undefined'
+      && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+    if (reducedMotion) {
+      setShowConfirmDialog(false)
+      setDialogClosing(false)
+      if (cb) cb()
+      return
+    }
+
+    setDialogClosing(true)
+    const dialogEl = dialogRef.current
+    if (dialogEl && typeof dialogEl.animate === 'function') {
+      dialogEl.style.animation = 'none'
+      dialogEl.animate(
+        [
+          { opacity: 1, transform: 'translateY(0) scale(1)' },
+          { opacity: 0, transform: 'translateY(8px) scale(0.95)' },
+        ],
+        { duration: 180, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }
+      )
+    }
+    if (dialogCloseTimerRef.current) clearTimeout(dialogCloseTimerRef.current)
+    dialogCloseTimerRef.current = setTimeout(() => {
+      setShowConfirmDialog(false)
+      setDialogClosing(false)
+      if (cb) cb()
+    }, 180)
+  }, [showConfirmDialog, dialogClosing])
+
+  useEffect(() => {
+    if (!showConfirmDialog) return
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') closeConfirmDialog()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [showConfirmDialog, closeConfirmDialog])
+
+  useEffect(() => () => {
+    if (dialogCloseTimerRef.current) clearTimeout(dialogCloseTimerRef.current)
+  }, [])
+
+  useEffect(() => {
+    if (paid || isAllClear) {
+      const body = document.querySelector('.q-body')
+      if (body) body.scrollTop = 0
+    }
+  }, [paid, isAllClear])
+
   const registerManualPayment = () => {
     const periodLabel = formatContributionPeriod(periodValue)
-    // Only pay if there is a debt
-    if ((kpis?.reservadoPila || 0) > 0) {
-      payPila(kpis.reservadoPila, periodLabel)
-    }
-    setShowConfirmDialog(false)
-    setPaid(true)
-    showToast({ type: 'success', message: 'Registro manual de PILA guardado' })
-    const isMaze = window.location.pathname.includes('/maze/') || window.location.search.includes('mazeTask=')
-    if (isMaze) setMazePilaPaid(true)
+    closeConfirmDialog(() => {
+      if ((kpis?.reservadoPila || 0) > 0) {
+        payPila(kpis.reservadoPila, periodLabel)
+      }
+      setPaid(true)
+      showToast({ type: 'success', message: 'Registro manual de PILA guardado' })
+      const isMaze = window.location.pathname.includes('/maze/') || window.location.search.includes('mazeTask=')
+      if (isMaze) setMazePilaPaid(true)
+    })
   }
 
   const openMonthPicker = () => {
-    const input = monthInputRef.current
-    if (!input) return
-    if (typeof input.showPicker === 'function') {
-      input.showPicker()
-      return
-    }
-    input.focus()
-    input.click()
+    setShowMonthPicker(true)
   }
-
-  const fmt = n => '$' + Math.abs(n).toLocaleString('es-CO')
 
   if (paid || isAllClear) {
     const periodLabel = formatContributionPeriod(periodValue)
     return (
-      <div className="q-body-inner" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flex: 1, textAlign: 'center', minHeight: 400 }}>
-        <div style={{ width: 80, height: 80, borderRadius: '50%', background: 'var(--fin-income-dim)', border: '2px solid var(--fin-income-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 'var(--s5)', animation: 'resultPop .4s var(--ease-spring) both' }}>
-          <IconCheck />
-        </div>
-        <h2 style={{ fontSize: 'var(--t-xl)', fontWeight: 900, color: 'var(--txt)', marginBottom: 'var(--s2)', fontFamily: 'var(--font-display)' }}>Estás al día</h2>
-        <p style={{ fontSize: 'var(--t-sm)', color: 'var(--txt-m)', marginBottom: 'var(--s2)', fontFamily: 'var(--font-body)' }}>
-          No tienes saldos pendientes por pagar de PILA en este momento.
-        </p>
-        {paid && (
-          <p style={{ fontSize: 'var(--t-xs)', color: 'var(--txt-f)', marginBottom: 'var(--s6)', fontFamily: 'var(--font-body)' }}>
-            Registro guardado · {periodLabel}
-          </p>
-        )}
-        {!paid && <div style={{ marginBottom: 'var(--s6)' }} />}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s2)', width: '100%' }}>
-          <button className="btn btn-secondary btn-full" onClick={() => navigate('I5')}>Ver historial PILA →</button>
-          <button className="btn btn-ghost btn-full" onClick={() => navigate('D1')}>Volver al inicio</button>
-        </div>
+      <div className="q-body-inner">
+        <StatusCard
+          variant="success"
+          eyebrow="Seguridad social"
+          title="Estás al día"
+          description="No tienes saldos pendientes por pagar de PILA en este momento."
+          meta={paid ? `Registro guardado · ${periodLabel}` : 'Sin pagos pendientes'}
+          actions={
+            <>
+              <button type="button" className="btn btn-primary btn-full" onClick={() => navigate('I5')}>
+                Ver historial PILA →
+              </button>
+              <button type="button" className="btn btn-ghost btn-full" onClick={() => switchTab(0)}>
+                Volver al inicio
+              </button>
+            </>
+          }
+        />
       </div>
     )
   }
 
   // Desglose PILA: salud 12.5% + pensión 16% + ARL N1 0.522% = 29.022% del IBC
-  const TOTAL_PILA_RATE = 12.5 + 16 + 0.522  // 29.022
-  const deuda   = kpis.reservadoPila
-  const salud   = Math.round(deuda * (12.5   / TOTAL_PILA_RATE))
-  const pension = Math.round(deuda * (16     / TOTAL_PILA_RATE))
-  const arl     = deuda - salud - pension // residual para evitar redondeo
+  const TOTAL_PILA_RATE = 12.5 + 16 + 0.522
+  const deuda = kpis.reservadoPila
+  const salud = Math.round(deuda * (12.5 / TOTAL_PILA_RATE))
+  const pension = Math.round(deuda * (16 / TOTAL_PILA_RATE))
+  const arl = deuda - salud - pension
+  const pct = (v) => (deuda > 0 ? Math.round((v / deuda) * 100) : 0)
+
+  const pilaSegments = [
+    { key: 'salud', label: 'Salud', pct: pct(salud), value: `${pct(salud)}%`, color: '#B8F200' },
+    { key: 'pension', label: 'Pensión', pct: pct(pension), value: `${pct(pension)}%`, color: '#FBBF24' },
+    { key: 'arl', label: 'ARL', pct: pct(arl), value: `${pct(arl)}%`, color: 'rgba(255,255,255,0.55)' },
+  ]
 
   return (
     <div className="q-body-inner">
       {showConfirmDialog && (
-        <div className="dialog-overlay">
-          <div className="dialog">
-            <div className="dialog-body">
-              <div className="dialog-icon-wrap" style={{ background: 'var(--fin-reserve-dim)', border: '1px solid var(--fin-reserve-border)' }}>
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--fin-reserve)" strokeWidth="2">
-                  <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-                  <line x1="12" y1="9" x2="12" y2="13" />
-                  <line x1="12" y1="17" x2="12.01" y2="17" />
-                </svg>
-              </div>
-              <div className="dialog-title">¿Ya pagaste en {selectedPlatform}?</div>
-              <div className="dialog-desc">
-                Quadra solo guardará el registro manual de {fmt(deuda)} para {formatContributionPeriod(periodValue)}. No hará transferencias ni procesará el pago por ti.
-              </div>
+        <div
+          className="dialog-overlay"
+          style={dialogClosing ? { animation: 'fabFadeOut 180ms ease both', pointerEvents: 'none' } : undefined}
+          onClick={() => closeConfirmDialog()}
+        >
+          <div
+            ref={dialogRef}
+            className="dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Confirmar pago en ${selectedPlatform}`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div
+              className="dialog-icon-wrap dialog-icon"
+              style={{ background: 'rgba(217, 119, 6, 0.12)', color: '#D97706' }}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+                <line x1="12" y1="9" x2="12" y2="13" />
+                <line x1="12" y1="17" x2="12.01" y2="17" />
+              </svg>
             </div>
-            <div className="dialog-actions">
-              <button className="dbtn dbtn-primary" onClick={registerManualPayment}>Sí, registrar en Quadra</button>
-              <button className="dbtn dbtn-ghost" onClick={() => setShowConfirmDialog(false)}>Cancelar</button>
+            <div className="dialog-title">¿Ya pagaste en {selectedPlatform}?</div>
+            <div className="dialog-desc">
+              Quadra solo guardará el registro manual de {formatExact(deuda)} para {formatContributionPeriod(periodValue)}. No hará transferencias ni procesará el pago por ti.
+            </div>
+            <div className="dialog-btns">
+              <button type="button" className="dbtn dbtn-primary" onClick={registerManualPayment}>
+                Sí, registrar en Quadra
+              </button>
+              <button type="button" className="dbtn dbtn-ghost" onClick={() => closeConfirmDialog()}>
+                Cancelar
+              </button>
             </div>
           </div>
         </div>
       )}
 
-      <div className="banner banner-info" style={{ marginBottom: 'var(--s6)' }}>
-        <div className="banner-icon" style={{ background: 'rgba(189,243,0,0.12)', border: '1px solid rgba(189,243,0,0.22)' }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--volt-text)" strokeWidth="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <div className="hero-card">
+        <div className="hero-eye">Total a pagar PILA</div>
+        <div className="hero-amount">{formatExact(deuda)}</div>
+        <div className="hero-sub">
+          Quadra ya reservó este valor por ti · {formatContributionPeriod(periodValue)}
         </div>
-        <div className="banner-content">
-          <div className="banner-title">Pago PILA</div>
-          <div className="banner-desc">Tienes un saldo acumulado por declarar. Quadra ya reservó este valor por ti.</div>
-        </div>
+        <DistributionBar tone="dark" segments={pilaSegments} />
       </div>
 
-      <div className="desglose mb6">
+      <div className="desglose">
         <div className="tx-drow">
-          <div className="tx-drow-l" style={{ color: 'var(--txt-2)' }}><div className="drow-dot" style={{ background: 'var(--fin-reserve)' }} />Salud (12.5% IBC)</div>
-          <div className="tx-drow-v" style={{ color: 'var(--fin-reserve)' }}>{fmt(salud)}</div>
+          <div className="tx-drow-l"><span className="drow-dot" style={{ background: 'var(--fin-income)' }} />Salud (12.5% IBC)</div>
+          <div className="tx-drow-v">{formatExact(salud)}</div>
         </div>
         <div className="tx-drow">
-          <div className="tx-drow-l" style={{ color: 'var(--txt-2)' }}><div className="drow-dot" style={{ background: 'var(--fin-reserve)' }} />Pensión (16% IBC)</div>
-          <div className="tx-drow-v" style={{ color: 'var(--fin-reserve)' }}>{fmt(pension)}</div>
+          <div className="tx-drow-l"><span className="drow-dot" style={{ background: '#D97706' }} />Pensión (16% IBC)</div>
+          <div className="tx-drow-v">{formatExact(pension)}</div>
         </div>
         <div className="tx-drow">
-          <div className="tx-drow-l" style={{ color: 'var(--txt-2)' }}><div className="drow-dot" style={{ background: 'var(--fin-reserve)' }} />ARL Nivel I (0.522% IBC)</div>
-          <div className="tx-drow-v" style={{ color: 'var(--fin-reserve)' }}>{fmt(arl)}</div>
+          <div className="tx-drow-l"><span className="drow-dot" style={{ background: 'var(--txt-m)' }} />ARL Nivel I (0.522% IBC)</div>
+          <div className="tx-drow-v">{formatExact(arl)}</div>
         </div>
         <div className="dtotal">
           <div className="dtotal-l">Total a pagar PILA</div>
-          <div className="dtotal-v" style={{ color: 'var(--fin-reserve)' }}>{fmt(deuda)}</div>
+          <div className="tx-drow-v">{formatExact(deuda)}</div>
         </div>
       </div>
 
-      <div className="field mb4">
+      <div className="field">
         <label className="field-label">Plataforma de pago</label>
-        <select
-          className="q-input"
-          style={{ height: 52, paddingRight: 'var(--s4)' }}
-          value={selectedPlatform}
-          onChange={(event) => setSelectedPlatform(event.target.value)}
+        <div
+          className="seg"
+          style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 4, marginTop: 4 }}
+          role="radiogroup"
+          aria-label="Plataforma de pago"
         >
-          {PLATFORM_OPTIONS.map((platform) => (
-            <option key={platform.label}>{platform.label}</option>
-          ))}
-        </select>
+          {PLATFORM_OPTIONS.map((platform) => {
+            const active = selectedPlatform === platform.label
+            return (
+              <button
+                key={platform.label}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                className={`seg-btn ${active ? 'active' : ''}`}
+                style={{
+                  borderBottom: 'none',
+                  height: 36,
+                  padding: '0 6px',
+                  fontSize: 12,
+                  minWidth: 0,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+                onClick={() => setSelectedPlatform(platform.label)}
+              >
+                {platform.label}
+              </button>
+            )
+          })}
+        </div>
       </div>
 
-      <div className="field mb6">
+      <div className="field">
         <label className="field-label">Período de cotización</label>
         <div
-          className="date-btn"
-          style={{ marginTop: 'var(--s1)' }}
+          className={`date-btn${showMonthPicker ? ' open' : ''}`}
           onClick={openMonthPicker}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
@@ -179,23 +275,22 @@ export default function D3PagarPILA() {
           tabIndex={0}
           aria-label="Seleccionar período de cotización"
         >
-          <input
-            ref={monthInputRef}
-            className="date-native-input"
-            type="month"
-            value={periodValue}
-            onChange={(e) => setPeriodValue(e.target.value)}
-            aria-hidden="true"
-            tabIndex={-1}
-          />
           <span className="sel">{formatContributionPeriod(periodValue)}</span>
           <IconCalendar />
         </div>
+        <DatePickerSheet
+          open={showMonthPicker}
+          onClose={() => setShowMonthPicker(false)}
+          value={periodValue}
+          onChange={setPeriodValue}
+          mode="month"
+          title="Período de cotización"
+        />
       </div>
 
-      <div className="banner banner-warn" style={{ marginBottom: 'var(--s4)' }}>
-        <div className="banner-icon" style={{ background: 'var(--fin-reserve-dim)', border: '1px solid var(--fin-reserve-border)' }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--fin-reserve)" strokeWidth="2">
+      <div className="banner banner-warn">
+        <div className="banner-icon" style={{ background: 'rgba(217, 119, 6, 0.12)', color: '#D97706' }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
             <line x1="12" y1="9" x2="12" y2="13" />
             <line x1="12" y1="17" x2="12.01" y2="17" />
@@ -207,10 +302,24 @@ export default function D3PagarPILA() {
         </div>
       </div>
 
-      <button className="btn btn-primary btn-full" onClick={openPaymentPlatform}>Ir a {selectedPlatform}</button>
-      <button className="btn btn-secondary btn-full" style={{ marginTop: 'var(--s2)' }} onClick={() => setShowConfirmDialog(true)}>
-        Ya pagué, registrar en Quadra
-      </button>
+      <div className="q-status-actions">
+        <button type="button" className="btn btn-primary btn-full" onClick={openPaymentPlatform}>
+          Ir a {selectedPlatform}
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary btn-full"
+          onClick={() => {
+            setDialogClosing(false)
+            setShowConfirmDialog(true)
+          }}
+        >
+          Ya pagué, registrar en Quadra
+        </button>
+        <button type="button" className="btn btn-ghost btn-full" onClick={() => navigate('I5')}>
+          Ver historial PILA →
+        </button>
+      </div>
     </div>
   )
 }

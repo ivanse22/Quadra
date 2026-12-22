@@ -3,7 +3,7 @@ import { supabase } from '../../../lib/supabase'
 import { useAppStore } from '../../../store/useAppStore'
 
 export default function B1Login() {
-  const { navigate, setSession, loadUserData, switchTab } = useAppStore()
+  const { navigate, loadUserData, switchTab } = useAppStore()
 
   const [email, setEmail]       = useState('')
   const [password, setPassword] = useState('')
@@ -20,12 +20,14 @@ export default function B1Login() {
       const { data, error: authError } = await supabase.auth.signInWithPassword({ email, password })
 
       if (authError) {
-        if (authError.message?.toLowerCase().includes('invalid login credentials') ||
-            authError.message?.toLowerCase().includes('wrong password') ||
-            authError.message?.toLowerCase().includes('invalid password')) {
+        const msg = authError.message?.toLowerCase() || ''
+        if (
+          msg.includes('invalid login credentials') ||
+          msg.includes('wrong password') ||
+          msg.includes('invalid password')
+        ) {
           setError('password')
-        } else if (authError.message?.toLowerCase().includes('user not found') ||
-                   authError.message?.toLowerCase().includes('no user')) {
+        } else if (msg.includes('user not found') || msg.includes('no user')) {
           setError('notfound')
         } else {
           setError('network')
@@ -38,9 +40,7 @@ export default function B1Login() {
       }
       switchTab(0)
     } catch {
-      // Demo/prototype mode — no real Supabase configured
-      setSession({ user: { email }, mock: true })
-      switchTab(0)
+      setError('network')
     } finally {
       setLoading(false)
     }
@@ -48,25 +48,29 @@ export default function B1Login() {
 
   const errorMsg = {
     notfound: 'No encontramos esa cuenta. ¿Quieres crear una nueva?',
-    password:  'Contraseña incorrecta. Puedes intentarlo de nuevo o recuperarla.',
-    network:   'Sin conexión. Revisa tu red e intenta de nuevo.',
+    password: 'Contraseña incorrecta. Puedes intentarlo de nuevo o recuperarla.',
+    network:  'Sin conexión. Revisa tu red e intenta de nuevo.',
   }[error]
 
   return (
-    <div className="ob-screen">
-      <div className="ob-screen-main">
-        <h1 className="ob-question" style={{ marginBottom: 'var(--s2)' }}>
+    <div className="ob-screen" style={{ gap: 14 }}>
+      <div>
+        <h1 className="ob-question" style={{ margin: '0 0 6px' }}>
           Bienvenido de nuevo.
         </h1>
-        <p className="ob-context">Entra con tu email y contraseña de Quadra.</p>
+        <p style={{ fontSize: 14, color: 'var(--txt-2)', lineHeight: 1.45, margin: 0 }}>
+          Entra con tu email y contraseña de Quadra.
+        </p>
+      </div>
 
-        <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s4)', marginTop: 'var(--s5)' }}>
-          {/* Email */}
+      <div className="card" style={{ padding: 20 }}>
+        <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div className="field">
-            <label className="field-label">Email</label>
+            <label className="field-label" htmlFor="b1-email">Email</label>
             <input
+              id="b1-email"
               type="email"
-              className="q-input"
+              className={`q-input${error === 'notfound' ? ' err' : ''}`}
               value={email}
               onChange={(e) => { setEmail(e.target.value); setError(null) }}
               placeholder="tu@correo.com"
@@ -75,28 +79,36 @@ export default function B1Login() {
             />
           </div>
 
-          {/* Contraseña */}
           <div className="field">
-            <label className="field-label">Contraseña</label>
+            <label className="field-label" htmlFor="b1-pwd">Contraseña</label>
             <div style={{ position: 'relative' }}>
               <input
+                id="b1-pwd"
                 type={showPwd ? 'text' : 'password'}
-                className="q-input"
+                className={`q-input${error === 'password' ? ' err' : ''}`}
                 value={password}
                 onChange={(e) => { setPassword(e.target.value); setError(null) }}
                 placeholder="••••••••"
                 autoComplete="current-password"
-                style={{ paddingRight: '44px' }}
+                style={{ paddingRight: 68 }}
                 required
               />
               <button
                 type="button"
-                onClick={() => setShowPwd(v => !v)}
+                onClick={() => setShowPwd((v) => !v)}
                 style={{
-                  position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)',
-                  background: 'none', border: 'none', cursor: 'pointer',
-                  color: 'var(--txt-m)', padding: 4, lineHeight: 1, fontSize: 13,
-                  fontFamily: 'var(--font-body)', fontWeight: 600,
+                  position: 'absolute',
+                  right: 10,
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  background: 'transparent',
+                  border: 'none',
+                  cursor: 'pointer',
+                  color: 'var(--txt-2)',
+                  padding: '6px 8px',
+                  lineHeight: 1,
+                  fontSize: 13,
+                  fontWeight: 600,
                 }}
                 aria-label={showPwd ? 'Ocultar contraseña' : 'Mostrar contraseña'}
               >
@@ -105,39 +117,57 @@ export default function B1Login() {
             </div>
           </div>
 
-          {/* Error inline */}
           {errorMsg && (
-            <p style={{ fontSize: 'var(--t-sm)', color: 'var(--fin-deduct)', fontFamily: 'var(--font-body)', marginTop: 'calc(var(--s2) * -1)', lineHeight: 1.4 }}>
-              {errorMsg}
-            </p>
+            <div
+              role="alert"
+              style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 8,
+                padding: '10px 12px',
+                borderRadius: 14,
+                background: 'var(--fin-deduct-dim)',
+                color: 'var(--fin-deduct)',
+                fontSize: 13,
+                fontWeight: 500,
+                lineHeight: 1.4,
+              }}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 1 }}>
+                <circle cx="12" cy="12" r="9" />
+                <line x1="12" y1="8" x2="12" y2="12" />
+                <line x1="12" y1="16" x2="12.01" y2="16" />
+              </svg>
+              <span>{errorMsg}</span>
+            </div>
           )}
 
           <button
             type="submit"
             className="btn btn-primary btn-full"
             disabled={loading}
-            style={{ marginTop: 'var(--s2)', opacity: loading ? 0.6 : 1 }}
+            style={{ marginTop: 4 }}
           >
             {loading ? 'Entrando...' : 'Entrar'}
           </button>
         </form>
+      </div>
 
-        <div style={{ textAlign: 'center', marginTop: 'var(--s5)', display: 'flex', flexDirection: 'column', gap: 'var(--s2)' }}>
-          <button
-            className="btn btn-ghost"
-            onClick={() => navigate('B2')}
-            style={{ fontSize: 'var(--t-sm)' }}
-          >
-            Olvidé mi contraseña
-          </button>
-          <button
-            className="btn btn-ghost"
-            onClick={() => navigate('O1C')}
-            style={{ fontSize: 'var(--t-sm)', color: 'var(--volt-text)', fontWeight: 700 }}
-          >
-            ¿No tienes cuenta? Crear una
-          </button>
-        </div>
+      <div style={{ marginTop: 'auto', paddingTop: 4, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <button
+          type="button"
+          className="btn btn-secondary btn-full"
+          onClick={() => navigate('O1C')}
+        >
+          ¿No tienes cuenta? Crear una
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost btn-full"
+          onClick={() => navigate('B2')}
+        >
+          Olvidé mi contraseña
+        </button>
       </div>
     </div>
   )

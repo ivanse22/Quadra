@@ -61,15 +61,12 @@ export default function Header() {
     )
   }
 
-  // Header C — Title left (listas)
-  if (['I1','I4','I5','A1','A2','A4','A5','C2'].includes(s)) {
-    const annualMonthTitle = selectedAnnualMonth != null
-      ? `${MONTH_LABELS[selectedAnnualMonth]} ${new Date().getFullYear()}`
-      : `${MONTH_LABELS[new Date().getMonth()]} ${new Date().getFullYear()}`
+  // Header C — Title left (solo raíces de tab: I1, A1, C1 cuando no hay historial)
+  if (['I1','A1'].includes(s) || (s === 'C1' && screenHistory.length === 0)) {
     const titles = {
-      I1: 'Mis Ingresos', I4: 'Total ganado', I5: 'Historial PILA',
-      A1: 'Mi Año', A2: annualMonthTitle,
-      A4: 'Reserva declaración', A5: 'Proyección', C2: 'Alertas',
+      I1: 'Mis Ingresos',
+      A1: 'Mi Año',
+      C1: 'Mis datos',
     }
     return (
       <header className="q-header">
@@ -91,12 +88,15 @@ export default function Header() {
   }
 
   // Header B — Back + title centered
+  const annualMonthTitle = selectedAnnualMonth != null
+    ? `${MONTH_LABELS[selectedAnnualMonth]} ${new Date().getFullYear()}`
+    : `${MONTH_LABELS[new Date().getMonth()]} ${new Date().getFullYear()}`
   const titles = {
     O1C:'Crea tu cuenta', O2:'¿Cómo tributas?', O3:'Retención', O4:'Salud y pensión', O5:'Resumen',
     D2:'Entender mis descuentos', D3:'Pagar PILA', D4:'Reserva declaración',
-    I2:'Nuevo pago', I3:'Detalle del pago', I5:'Historial PILA',
-    A3:'Resumen anual', A6:'Proyectar ingresos', A7:'Exportar resumen', A8:'Calendario',
-    C1:'Mis datos', C4:'Agregar cuenta',
+    I2:'Nuevo pago', I3:'Detalle del pago', I4:'Total ganado', I5:'Historial PILA',
+    A2: annualMonthTitle, A3:'Resumen anual', A4:'Reserva declaración', A5:'Proyección', A6:'Proyectar ingresos', A7:'Exportar resumen', A8:'Calendario',
+    C1:'Mis datos', C2:'Alertas', C4:'Agregar cuenta',
   }
 
   return (

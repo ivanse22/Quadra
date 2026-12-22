@@ -112,8 +112,9 @@ const computeKpis = (payments) => {
         acc.pilaReservadaMes  += (p.pila  || 0)
       }
     } else if (p.type === 'pila') {
-      acc.reservadoPila -= (p.pila      || 0)
-      acc.disponibleHoy += (p.disponible|| 0)
+      // La PILA ya se descontó de `disponible` al registrar cada ingreso;
+      // al pagarla solo se libera la reserva acumulada (`reservadoPila`).
+      acc.reservadoPila -= (p.pila || 0)
     }
     return acc
   }, {
@@ -311,7 +312,7 @@ export const useAppStore = create(
           pila:       amount,
           reserva:    0,
           retencion:  0,
-          disponible: -amount,
+          disponible: 0,
           date:       new Date().toISOString().split('T')[0],
           dateLabel:  formatDateLabel(new Date().toISOString().split('T')[0]),
           periodLabel: period,
@@ -339,7 +340,7 @@ export const useAppStore = create(
             retencion:    0,
             pila:         amount,
             reserva:      0,
-            disponible:   -amount,
+            disponible:   0,
             date:         payment.date,
             date_label:   payment.dateLabel,
             type:         'pila',

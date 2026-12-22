@@ -1,20 +1,15 @@
 import { useMemo } from 'react'
 import { useAppStore } from '../../../store/useAppStore'
 import { getPaymentDateLabel, toSafeDate } from '../../../lib/dateUtils'
+import { formatCompact as fmtCompact, formatExact as fmtCurrency } from '../../../lib/formatUtils'
 import ContextualHelp from '../../ui/ContextualHelp'
+import DistributionBar from '../../ui/DistributionBar'
+import StatusCard from '../../ui/StatusCard'
 
 const MONTH_LABELS_SHORT = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
 
-const fmtCurrency = (n) => '$' + Math.round(n || 0).toLocaleString('es-CO')
-const fmtCompact = (n) => {
-  if (!n) return '$0'
-  if (n >= 1000000) return `$${(n / 1000000).toFixed(1)}M`
-  if (n >= 1000) return `$${(n / 1000).toFixed(0)}k`
-  return fmtCurrency(n)
-}
-
 export default function A3TotalAnio() {
-  const { navigate, payments, monthlyData } = useAppStore()
+  const { navigate, switchTab, payments, monthlyData } = useAppStore()
   const now = new Date()
   const currentYear = now.getFullYear()
   const currentMonth = now.getMonth()
@@ -55,76 +50,104 @@ export default function A3TotalAnio() {
       averageMonth: monthsWithIncome > 0 ? grossTotal / monthsWithIncome : 0,
       bestMonthLabel: bestMonth?.amount
         ? `${bestMonth.month} · ${fmtCompact(bestMonth.amount)}`
-        : 'Sin ingresos aun',
+        : 'Sin ingresos aún',
       latestPaymentLabel: latestPayment
         ? `${latestPayment.client} · ${getPaymentDateLabel(latestPayment)}`
-        : 'Aun no has registrado pagos este año',
+        : 'Aún no has registrado pagos este año',
     }
   }, [payments, monthlyData, currentMonth, currentYear])
 
+  if (summary.paymentCount === 0) {
+    return (
+      <div className="q-body-inner">
+        <StatusCard
+          variant="empty"
+          eyebrow={summary.rangeLabel}
+          title="Sin ingresos registrados"
+          description="Este resumen se llenará automáticamente cuando registres tus primeros pagos del año."
+          icon={(
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="12" width="4" height="9" rx="1" />
+              <rect x="10" y="7" width="4" height="14" rx="1" />
+              <rect x="17" y="3" width="4" height="18" rx="1" />
+            </svg>
+          )}
+          actions={(
+            <>
+              <button type="button" className="btn btn-primary btn-full" onClick={() => navigate('I2')}>
+                Registrar primer pago
+              </button>
+              <button type="button" className="btn btn-secondary btn-full" onClick={() => switchTab(2)}>
+                Volver a Mi Año
+              </button>
+            </>
+          )}
+        />
+      </div>
+    )
+  }
+
+  const pct = (value) => (summary.grossTotal > 0 ? Math.round((value / summary.grossTotal) * 100) : 0)
+  const barSegments = [
+    { key: 'disp', label: 'Disp.', pct: pct(summary.disponibleTotal), value: `${pct(summary.disponibleTotal)}%`, color: '#B8F200' },
+    ...(summary.retencionTotal > 0 ? [{ key: 'ret', label: 'Ret.', pct: pct(summary.retencionTotal), value: `${pct(summary.retencionTotal)}%`, color: '#F87171' }] : []),
+    ...(summary.pilaTotal > 0 ? [{ key: 'pila', label: 'PILA', pct: pct(summary.pilaTotal), value: `${pct(summary.pilaTotal)}%`, color: '#FBBF24' }] : []),
+    ...(summary.reservaTotal > 0 ? [{ key: 'res', label: 'Renta', pct: pct(summary.reservaTotal), value: `${pct(summary.reservaTotal)}%`, color: 'rgba(255,255,255,0.55)' }] : []),
+  ]
+
   const breakdownRows = [
-    { label: 'Ingresado bruto', value: fmtCurrency(summary.grossTotal), color: 'var(--txt)' },
-    { label: 'Retención total', value: `-${fmtCurrency(summary.retencionTotal)}`, color: 'var(--fin-deduct)' },
-    { label: 'PILA total', value: `-${fmtCurrency(summary.pilaTotal)}`, color: 'var(--fin-reserve)' },
-    { label: 'Reserva renta', value: `-${fmtCurrency(summary.reservaTotal)}`, color: 'var(--fin-reserve)' },
+    { label: 'Ingresado bruto', value: fmtCurrency(summary.grossTotal), color: 'var(--fin-income)' },
+    { label: 'Retención total', value: `−${fmtCurrency(summary.retencionTotal)}`, color: 'var(--fin-deduct)' },
+    { label: 'PILA total', value: `−${fmtCurrency(summary.pilaTotal)}`, color: '#D97706' },
+    { label: 'Reserva renta', value: `−${fmtCurrency(summary.reservaTotal)}`, color: 'var(--txt-2)', target: 'D4' },
   ]
 
   return (
     <div className="q-body-inner">
-      <div className="hero-card mb5">
+      <div className="hero-card">
         <div className="hero-eye">{summary.rangeLabel}</div>
-        <div
-          className="hero-amount"
-          style={{
-            fontSize: 'var(--t-hero)',
-            fontWeight: 900,
-            lineHeight: 0.92,
-            letterSpacing: '-0.05em',
-            fontVariantNumeric: 'tabular-nums',
-          }}
-        >
-          {fmtCurrency(summary.grossTotal)}
-        </div>
+        <div className="hero-amount">{fmtCurrency(summary.grossTotal)}</div>
         <div className="hero-sub">
-          {summary.paymentCount > 0
-            ? `Ingresado bruto real · ${summary.paymentCount} ${summary.paymentCount === 1 ? 'pago registrado' : 'pagos registrados'}`
-            : 'Este resumen se llenara con tus pagos del año.'}
+          Ingresado bruto real · {summary.paymentCount} {summary.paymentCount === 1 ? 'pago registrado' : 'pagos registrados'}
         </div>
-        <div className="hero-breakdown">
-          <div>
-            <div className="hero-bk-lbl">Disponible acumulado</div>
-            <div className="hero-bk-val" style={{ color: 'var(--volt-text)' }}>{fmtCurrency(summary.disponibleTotal)}</div>
+        {summary.grossTotal > 0 && (
+          <div style={{ marginTop: 14 }}>
+            <DistributionBar tone="dark" segments={barSegments} />
           </div>
-          <div>
-            <div className="hero-bk-lbl">Retención total</div>
-            <div className="hero-bk-val" style={{ color: 'var(--fin-deduct)' }}>{fmtCurrency(summary.retencionTotal)}</div>
-          </div>
-          <div>
-            <div className="hero-bk-lbl">PILA separada</div>
-            <div className="hero-bk-val" style={{ color: 'var(--fin-reserve)' }}>{fmtCurrency(summary.pilaTotal)}</div>
-          </div>
-        </div>
+        )}
       </div>
 
-      <div className="desglose mb5">
+      <div className="desglose">
         <div className="card-title">Desglose del total anual</div>
-        <div className="card-sub" style={{ marginTop: 'var(--s1)' }}>
-          Lo que ingreso, lo que separaste y lo que realmente puedes contar como disponible acumulado.
+        <div className="card-sub" style={{ marginTop: 4 }}>
+          Lo que ingresó, lo que separaste y lo que realmente puedes contar como disponible acumulado.
         </div>
-        <div style={{ marginTop: 'var(--s4)' }}>
-          {breakdownRows.map((row) => {
-            if (row.label === 'Reserva renta') {
+        <div style={{ marginTop: 14 }}>
+          {breakdownRows.map((row, idx) => {
+            const isLast = idx === breakdownRows.length - 1
+            if (row.target) {
               return (
                 <button
                   key={row.label}
                   type="button"
                   className="tx-drow"
-                  onClick={() => navigate('D4')}
-                  style={{ width: '100%', textAlign: 'left', cursor: 'pointer', background: 'none', border: 'none', borderBottom: '1px solid var(--border)' }}
+                  onClick={() => navigate(row.target)}
+                  style={{
+                    width: '100%',
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                    background: 'none',
+                    borderTop: 'none',
+                    borderLeft: 'none',
+                    borderRight: 'none',
+                    borderBottom: isLast ? 'none' : undefined,
+                  }}
                 >
-                  <div className="tx-drow-l" style={{ color: 'var(--txt-2)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <div className="tx-drow-l" style={{ color: 'var(--txt-2)' }}>
                     {row.label}
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--txt-f)" strokeWidth="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--txt-f)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="9 18 15 12 9 6" />
+                    </svg>
                   </div>
                   <div className="tx-drow-v" style={{ color: row.color }}>{row.value}</div>
                 </button>
@@ -142,27 +165,26 @@ export default function A3TotalAnio() {
           term="Retención en la fuente"
           explanation="Es un anticipo del impuesto de renta que tu cliente te descuenta al pagarte. No es un gasto tuyo — es un pago adelantado que el gobierno te reconoce al declarar. Quadra la calcula automáticamente según tu tarifa configurada en perfil."
         />
-        <div className="card-sub" style={{ marginTop: 'var(--s4)' }}>
+        <div className="card-sub" style={{ marginTop: 14 }}>
           Disponible acumulado = ingreso bruto menos retención, PILA y reserva que ya separaste este año.
         </div>
         <div className="dtotal">
           <div className="dtotal-l">Disponible real acumulado</div>
-          <div className="dtotal-v">{fmtCurrency(summary.disponibleTotal)}</div>
+          <div className="dtotal-v" style={{ color: 'var(--txt)' }}>{fmtCurrency(summary.disponibleTotal)}</div>
         </div>
       </div>
 
-      <div className="card mb5 annual-insights-card">
-        <div className="annual-insights-head">
-          <div className="card-title">Lectura rápida del año</div>
+      <div className="card annual-insights-card">
+        <div className="annual-insights-head" style={{ marginBottom: 14 }}>
+          <div className="card-title" style={{ fontWeight: 700 }}>Lectura rápida del año</div>
         </div>
-        <div className="annual-insights-divider" />
         <div className="annual-insights-list">
           <div className="annual-insight-row">
             <div className="annual-insight-copy">
               <div className="annual-insight-label">Mejor mes</div>
               <div className="annual-insight-note">El mes con mayor ingreso bruto registrado.</div>
             </div>
-            <div className="annual-insight-metric">{summary.bestMonthLabel}</div>
+            <div className="annual-insight-metric" style={{ fontWeight: 700 }}>{summary.bestMonthLabel}</div>
           </div>
 
           <div className="annual-insight-row">
@@ -170,7 +192,7 @@ export default function A3TotalAnio() {
               <div className="annual-insight-label">Promedio mensual</div>
               <div className="annual-insight-note">Tu ritmo promedio de ingreso en el año.</div>
             </div>
-            <div className="annual-insight-metric">{fmtCompact(summary.averageMonth)}</div>
+            <div className="annual-insight-metric" style={{ fontWeight: 700 }}>{fmtCompact(summary.averageMonth)}</div>
           </div>
 
           <div className="annual-insight-row annual-insight-row--stacked">
@@ -181,13 +203,13 @@ export default function A3TotalAnio() {
       </div>
 
       <div className="annual-actions">
-        <button className="btn btn-primary btn-full" onClick={() => navigate(summary.paymentCount > 0 ? 'I1' : 'I2')}>
-          {summary.paymentCount > 0 ? 'Ver movimientos del año' : 'Registrar primer pago'}
+        <button type="button" className="btn btn-primary btn-full" onClick={() => switchTab(1)}>
+          Ver movimientos del año
         </button>
-        <button className="btn btn-secondary btn-full" onClick={() => navigate(summary.paymentCount > 0 ? 'A7' : 'A1')}>
-          {summary.paymentCount > 0 ? 'Exportar resumen' : 'Volver a Mi Año'}
+        <button type="button" className="btn btn-secondary btn-full" onClick={() => navigate('A7')}>
+          Exportar resumen
         </button>
-        <button className="btn btn-ghost btn-full" onClick={() => navigate('I4')}>
+        <button type="button" className="btn btn-ghost btn-full" onClick={() => navigate('I4')}>
           Ver indicadores del total
         </button>
       </div>

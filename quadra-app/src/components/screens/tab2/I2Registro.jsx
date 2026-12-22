@@ -1,28 +1,37 @@
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useAppStore } from '../../../store/useAppStore'
 import { calcularPago } from '../../../lib/calculadoraFinanciera'
 import { formatDateButtonLabel, formatDateLabel, toDateInputValue } from '../../../lib/dateUtils'
+import { formatExact, getAvatarStyle, getInitials } from '../../../lib/formatUtils'
 import AmountField from '../../ui/AmountField'
 import ContextualHelp from '../../ui/ContextualHelp'
-import { IconAlertTriangle, IconCalendar, IconCheck } from '../../ui/Icons'
+import DistributionBar from '../../ui/DistributionBar'
+import DatePickerSheet from '../../ui/DatePickerSheet'
+import { IconAlertTriangle, IconCalendar } from '../../ui/Icons'
 
 const METHODS = ['Transferencia', 'PSE', 'Wise', 'Efectivo']
+const TASAS_CAMBIO = { COP: 1, USD: 4000, EUR: 4560 }
+const DIALOG_CLOSE_MS = 200
 
 export default function I2Registro() {
   const { navigate, addPayment, showToast, profile, kpis, payments } = useAppStore()
-  const [amount, setAmount]           = useState(0)
-  const [client, setClient]           = useState('')
+  const [amount, setAmount] = useState(0)
+  const [client, setClient] = useState('')
   const [showSuggestions, setShowSuggestions] = useState(false)
-  const [currency, setCurrency]       = useState('COP')
-  const [method, setMethod]           = useState('Transferencia')
+  const [currency, setCurrency] = useState('COP')
+  const [method, setMethod] = useState('Transferencia')
   const [paymentDate, setPaymentDate] = useState(() => toDateInputValue(new Date()))
-  const [showDialog, setShowDialog]   = useState(false)
-  const [btnState, setBtnState]       = useState('default') // default | loading | success
+  const [showDialog, setShowDialog] = useState(false)
+  const [dialogClosing, setDialogClosing] = useState(false)
+  const [btnState, setBtnState] = useState('default') // default | loading | success
   const [pilaExpanded, setPilaExpanded] = useState(false)
-  const dateInputRef = useRef(null)
+  const [showDatePicker, setShowDatePicker] = useState(false)
 
-  // Autocomplete de clientes (top 8 por frecuencia)
+  const overlayRef = useRef(null)
+  const dialogRef = useRef(null)
+  const closeTimerRef = useRef(null)
+
   const uniqueClients = useMemo(() => {
     const freq = {}
     payments
@@ -39,85 +48,139 @@ export default function I2Registro() {
     return uniqueClients.filter((c) => c.toLowerCase().includes(client.toLowerCase()) && c !== client)
   }, [client, uniqueClients])
 
-  const tasasCambio = { COP: 1, USD: 4000, EUR: 4560 }
-
   const calc = useMemo(() =>
-    calcularPago(amount, currency, tasasCambio[currency], profile, kpis),
+    calcularPago(amount, currency, TASAS_CAMBIO[currency], profile, kpis),
     [amount, currency, profile, kpis]
   )
 
-  // Porcentajes para la mini barra de preview
   const gross = calc.pago_cop || 0
-  const pctDisp = gross > 0 ? Math.round((calc.disponible  / gross) * 100) : 0
-  const pctRet  = gross > 0 ? Math.round((calc.retencion   / gross) * 100) : 0
-  const pctPila = gross > 0 ? Math.round((calc.pila        / gross) * 100) : 0
-  const pctRes  = gross > 0 ? Math.round((calc.reserva     / gross) * 100) : 0
+  const pctDisp = gross > 0 ? Math.round((calc.disponible / gross) * 100) : 0
+  const pctRet = gross > 0 ? Math.round((calc.retencion / gross) * 100) : 0
+  const pctPila = gross > 0 ? Math.round((calc.pila / gross) * 100) : 0
+  const pctRes = gross > 0 ? Math.round((calc.reserva / gross) * 100) : 0
 
-  const handleConfirm = () => { if (!amount) return; setShowDialog(true) }
+  const closeDialog = useCallback(() => {
+    if (dialogClosing) return
+    setDialogClosing(true)
+    if (overlayRef.current) {
+      overlayRef.current.style.transition = `opacity ${DIALOG_CLOSE_MS}ms ease`
+      overlayRef.current.style.opacity = '0'
+    }
+    if (dialogRef.current) {
+      dialogRef.current.style.transition = `transform ${DIALOG_CLOSE_MS}ms cubic-bezier(0.4, 0, 1, 1), opacity ${DIALOG_CLOSE_MS}ms ease`
+      dialogRef.current.style.transform = 'translateY(8px) scale(0.95)'
+      dialogRef.current.style.opacity = '0'
+    }
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
+    closeTimerRef.current = setTimeout(() => {
+      setShowDialog(false)
+      setDialogClosing(false)
+    }, DIALOG_CLOSE_MS)
+  }, [dialogClosing])
+
+  useEffect(() => () => {
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
+  }, [])
+
+  useEffect(() => {
+    if (!showDialog) return
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        closeDialog()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [showDialog, closeDialog])
+
+  const handleConfirm = () => {
+    if (!amount) return
+    setDialogClosing(false)
+    setShowDialog(true)
+  }
 
   const openDatePicker = () => {
-    const input = dateInputRef.current
-    if (!input) return
-    if (typeof input.showPicker === 'function') { input.showPicker(); return }
-    input.focus(); input.click()
+    setShowDatePicker(true)
   }
 
   const executeConfirm = () => {
     setShowDialog(false)
-    setBtnState('loading')
-    setTimeout(() => {
-      setBtnState('success')
-      addPayment({
-        id:             Date.now(),
-        client,
-        method,
-        currency,
-        originalAmount: currency !== 'COP' ? amount : null,
-        gross:          calc.pago_cop,
-        retencion:      calc.retencion,
-        pila:           calc.pila,
-        reserva:        calc.reserva,
-        disponible:     calc.disponible,
-        date:           paymentDate,
-        dateLabel:      formatDateLabel(paymentDate),
-        pilaDetalle:    calc.pilaDetalle,
-        retencionDetalle: calc.retencionDetalle,
-      })
-      showToast({ type: 'success', message: 'Pago guardado correctamente' })
-      setTimeout(() => navigate('I2R'), 400)
-    }, 1200)
+    setDialogClosing(false)
+    setBtnState('success')
+    addPayment({
+      id: Date.now(),
+      client,
+      method,
+      currency,
+      originalAmount: currency !== 'COP' ? amount : null,
+      gross: calc.pago_cop,
+      retencion: calc.retencion,
+      pila: calc.pila,
+      reserva: calc.reserva,
+      disponible: calc.disponible,
+      date: paymentDate,
+      dateLabel: formatDateLabel(paymentDate),
+      pilaDetalle: calc.pilaDetalle,
+      retencionDetalle: calc.retencionDetalle,
+    })
+    showToast({ type: 'success', message: 'Pago guardado correctamente' })
+    setTimeout(() => navigate('I2R'), 220)
   }
 
-  const phoneEl = document.querySelector('.q-phone')
+  const hasPilaWarning = calc.warnings.some((w) => w.id === 'PILA_ALTA' || w.id === 'PILA_MIN')
+  const otherWarnings = calc.warnings.filter((w) => w.id !== 'PILA_ALTA' && w.id !== 'PILA_MIN')
+  const phoneEl = typeof document !== 'undefined' ? document.querySelector('.q-phone') : null
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
 
-      {/* ── Dialog de confirmación — portado a .q-phone para cubrir exactamente el frame ── */}
+      {/* ── Dialog de confirmación — portado a .q-phone ── */}
       {showDialog && phoneEl && createPortal(
-        <div className="dialog-overlay">
-          <div className="dialog">
+        <div ref={overlayRef} className="dialog-overlay" onClick={closeDialog}>
+          <div
+            ref={dialogRef}
+            className="dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label="¿Confirmar este pago?"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="dialog-body">
-              <div className="dialog-icon-wrap" style={{ background: 'var(--volt-dim)', border: '1px solid var(--volt-border)' }}>
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--volt-text)" strokeWidth="2">
-                  <line x1="12" y1="2" x2="12" y2="22"/>
-                  <path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/>
+              <div
+                className="dialog-icon"
+                style={{
+                  background: '#B8F200',
+                  color: '#0B0F14',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  margin: '0 auto 14px',
+                }}
+              >
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="12" y1="2" x2="12" y2="22" />
+                  <path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" />
                 </svg>
               </div>
               <div className="dialog-title">¿Confirmar este pago?</div>
               <div className="dialog-desc">
                 <strong>
                   {currency !== 'COP' ? `${currency} ${amount.toLocaleString('es-CO')} → ` : ''}
-                  ${calc.pago_cop.toLocaleString('es-CO')} COP
+                  {formatExact(calc.pago_cop)} COP
                 </strong>
                 {client ? <> de <strong>{client}</strong></> : null}
                 {' · '}{formatDateButtonLabel(paymentDate)}
                 <br />Quadra calculará tu disponible real al instante.
               </div>
             </div>
-            <div className="dialog-actions">
-              <button className="dbtn dbtn-primary" onClick={executeConfirm}>Sí, calcular</button>
-              <button className="dbtn dbtn-ghost" onClick={() => setShowDialog(false)}>Cancelar</button>
+            <div className="dialog-btns">
+              <button type="button" className="dbtn dbtn-primary" onClick={executeConfirm}>
+                Confirmar pago
+              </button>
+              <button type="button" className="dbtn dbtn-ghost" onClick={closeDialog}>
+                Cancelar
+              </button>
             </div>
           </div>
         </div>,
@@ -125,290 +188,398 @@ export default function I2Registro() {
       )}
 
       {/* ── Formulario ── */}
-      <div style={{ flex: 1, padding: 'var(--screen-pt) var(--screen-px) 0' }}>
-        <AmountField
-          onChange={setAmount}
-          currency={currency}
-          onCurrencyChange={setCurrency}
-          exchangeRates={tasasCambio}
-          showCalculatingHint={btnState === 'loading'}
-        />
-        <p style={{ fontSize: 'var(--t-xs)', color: 'var(--txt-f)', fontFamily: 'var(--font-body)', marginTop: 4 }}>
-          Ingresa el valor bruto de tu factura o pago recibido.
-          {currency !== 'COP' && ' El cálculo se hace en COP con la tasa de referencia del día.'}
-        </p>
+      <div className="q-body-inner" style={{ flex: 1 }}>
+        <div>
+          <AmountField
+            onChange={setAmount}
+            currency={currency}
+            onCurrencyChange={setCurrency}
+            exchangeRates={TASAS_CAMBIO}
+            showCalculatingHint={btnState === 'loading'}
+          />
+          <p style={{ fontSize: 12, color: 'var(--txt-m)', marginTop: 6, lineHeight: 1.45 }}>
+            Ingresa el valor bruto de tu factura o pago recibido.
+            {currency !== 'COP' && ' El cálculo se hace en COP con la tasa de referencia del día.'}
+          </p>
+        </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s5)', marginTop: 'var(--s6)' }}>
-
-
-          {/* Método de pago */}
-          <div className="field">
-            <label className="field-label">Método de pago</label>
-            <div className="seg-ctrl" style={{ marginTop: 'var(--s1)' }}>
-              {METHODS.map((m) => (
-                <button
-                  key={m}
-                  className={`seg-btn${method === m ? ' active' : ''}`}
-                  onClick={() => setMethod(m)}
-                >
-                  {m}
-                </button>
-              ))}
-            </div>
+        {/* Método de pago */}
+        <div className="field">
+          <label className="field-label">Método de pago</label>
+          <div className="i2-methods-grid" role="radiogroup" aria-label="Método de pago">
+            {METHODS.map((m) => (
+              <button
+                key={m}
+                type="button"
+                role="radio"
+                aria-checked={method === m}
+                className={`i2-method-pill${method === m ? ' active' : ''}`}
+                onClick={() => setMethod(m)}
+              >
+                {m}
+              </button>
+            ))}
           </div>
+        </div>
 
-          {/* Cliente */}
-          <div className="field" style={{ position: 'relative' }}>
-            <label className="field-label">Cliente</label>
-            <span className="field-sub">Como aparece en tu factura</span>
-            <input
-              className="q-input"
-              style={{ marginTop: 'var(--s1)' }}
-              value={client}
-              onChange={(e) => { setClient(e.target.value); setShowSuggestions(true) }}
-              onFocus={() => setShowSuggestions(true)}
-              onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
-              placeholder="Nombre del cliente"
-              autoComplete="off"
-            />
-            {uniqueClients.length > 0 && !showSuggestions && !client && (
-              <span style={{ display: 'block', fontSize: 'var(--t-xs)', color: 'var(--txt-m)', marginTop: 4, fontFamily: 'var(--font-body)' }}>
-                Toca para ver clientes anteriores
-              </span>
-            )}
-            {showSuggestions && suggestions.length > 0 && (
-              <div style={{
-                position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 20,
-                background: 'var(--bg)', border: '1px solid var(--border)',
-                borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-lg)',
-                marginTop: 4, overflow: 'hidden',
-              }}>
-                {suggestions.map((c, i) => (
+        {/* Cliente */}
+        <div className="field" style={{ position: 'relative' }}>
+          <label className="field-label">Cliente</label>
+          <span className="field-sub">Como aparece en tu factura</span>
+          <input
+            className="q-input"
+            style={{ marginTop: 4 }}
+            value={client}
+            onChange={(e) => { setClient(e.target.value); setShowSuggestions(true) }}
+            onFocus={() => setShowSuggestions(true)}
+            onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
+            placeholder="Nombre del cliente"
+            autoComplete="off"
+          />
+          {uniqueClients.length > 0 && !showSuggestions && !client && (
+            <span style={{ display: 'block', fontSize: 12, color: 'var(--txt-m)', marginTop: 4 }}>
+              Toca para ver clientes anteriores
+            </span>
+          )}
+          {showSuggestions && suggestions.length > 0 && (
+            <div
+              className="card"
+              style={{
+                position: 'absolute',
+                top: '100%',
+                left: 0,
+                right: 0,
+                zIndex: 20,
+                padding: 0,
+                borderRadius: 18,
+                marginTop: 6,
+                overflow: 'hidden',
+              }}
+            >
+              {suggestions.map((c, i) => {
+                const avatarTone = getAvatarStyle(c)
+                const isLast = i === suggestions.length - 1
+                return (
                   <button
-                    key={i}
+                    key={c}
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => { setClient(c); setShowSuggestions(false) }}
                     style={{
-                      display: 'flex', alignItems: 'center', gap: 10,
-                      width: '100%', textAlign: 'left',
-                      padding: '10px 14px', background: 'none', border: 'none',
-                      borderBottom: i < suggestions.length - 1 ? '1px solid var(--border)' : 'none',
+                      position: 'relative',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      width: '100%',
+                      textAlign: 'left',
+                      padding: '10px 14px',
+                      background: 'transparent',
+                      border: 'none',
                       cursor: 'pointer',
                     }}
                   >
-                    {/* Avatar inicial */}
-                    <div className="i2-client-avatar">
-                      {c.charAt(0).toUpperCase()}
+                    <div
+                      style={{
+                        width: 32,
+                        height: 32,
+                        borderRadius: 11,
+                        background: avatarTone.bg,
+                        color: avatarTone.fg,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                        fontSize: 12,
+                        fontWeight: 700,
+                      }}
+                    >
+                      {getInitials(c)}
                     </div>
-                    <span style={{ fontFamily: 'var(--font-body)', fontSize: 'var(--t-sm)', color: 'var(--txt)', fontWeight: 500 }}>
+                    <span style={{ fontSize: 14, color: 'var(--txt)', fontWeight: 500 }}>
                       {c}
                     </span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Fecha */}
-          <div className="field">
-            <label className="field-label">Fecha del pago</label>
-            <div
-              className="date-btn"
-              style={{ marginTop: 'var(--s1)' }}
-              onClick={openDatePicker}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDatePicker() } }}
-              role="button"
-              tabIndex={0}
-              aria-label="Seleccionar fecha del pago"
-            >
-              <input
-                ref={dateInputRef}
-                className="date-native-input"
-                type="date"
-                value={paymentDate}
-                onChange={(e) => setPaymentDate(e.target.value)}
-                aria-hidden="true"
-                tabIndex={-1}
-              />
-              <span className="sel">{formatDateButtonLabel(paymentDate)}</span>
-              <IconCalendar />
-            </div>
-          </div>
-
-          {/* ── Preview card premium ── */}
-          {calc.pago_cop > 0 && (
-            <div className="i2-preview-card">
-              <div className="i2-preview-header">Vista previa del cálculo</div>
-
-              {/* Mini barra proporcional */}
-              <div style={{ marginBottom: 'var(--s4)' }}>
-                <div className="i1-breakdown-bar">
-                  <div className="i1-breakdown-seg" style={{ width: `${pctDisp}%`, background: 'var(--fin-income)' }} />
-                  <div className="i1-breakdown-seg" style={{ width: `${pctRet}%`,  background: 'var(--fin-deduct)' }} />
-                  <div className="i1-breakdown-seg" style={{ width: `${pctPila}%`, background: 'var(--fin-reserve)' }} />
-                  <div className="i1-breakdown-seg" style={{ width: `${pctRes}%`,  background: 'var(--volt-border)' }} />
-                </div>
-                <div className="i1-breakdown-legend">
-                  <div className="i1-breakdown-item">
-                    <div className="i1-breakdown-dot" style={{ background: 'var(--fin-income)' }} />
-                    Disponible {pctDisp}%
-                  </div>
-                  {calc.retencion > 0 && (
-                    <div className="i1-breakdown-item">
-                      <div className="i1-breakdown-dot" style={{ background: 'var(--fin-deduct)' }} />
-                      Retención {pctRet}%
-                    </div>
-                  )}
-                  {calc.pila > 0 && (
-                    <div className="i1-breakdown-item">
-                      <div className="i1-breakdown-dot" style={{ background: 'var(--fin-reserve)' }} />
-                      PILA {pctPila}%
-                    </div>
-                  )}
-                  {calc.reserva > 0 && (
-                    <div className="i1-breakdown-item">
-                      <div className="i1-breakdown-dot" style={{ background: 'var(--volt-border)' }} />
-                      Reserva {pctRes}%
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Disponible hero */}
-              <div style={{ marginBottom: 'var(--s3)' }}>
-                <div style={{ fontSize: 'var(--t-xs)', color: 'var(--txt-m)', fontFamily: 'var(--font-body)', marginBottom: 2 }}>Disponible exacto</div>
-                <div style={{ fontSize: 'var(--t-2xl)', fontWeight: 900, fontFamily: 'var(--font-display)', color: 'var(--volt-text)', letterSpacing: '-0.04em', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
-                  ${calc.disponible.toLocaleString('es-CO')}
-                </div>
-                <div style={{ fontSize: 'var(--t-xs)', color: 'var(--txt-m)', fontFamily: 'var(--font-body)', marginTop: 3 }}>
-                  De ${calc.pago_cop.toLocaleString('es-CO')} brutos COP
-                </div>
-              </div>
-
-              {/* Desglose línea por línea */}
-              <div style={{ display: 'flex', flexDirection: 'column', borderTop: '1px solid var(--border)', paddingTop: 'var(--s3)', gap: 0 }}>
-
-                {/* Retención */}
-                {calc.retencion > 0 && (
-                  <div style={{ padding: 'var(--s2) 0', borderBottom: '1px solid var(--border)' }}>
-                    <div className="tx-drow" style={{ border: 'none', padding: 0 }}>
-                      <div className="tx-drow-l" style={{ color: 'var(--txt-2)', fontSize: 'var(--t-sm)' }}>Retención en la fuente</div>
-                      <div className="tx-drow-v" style={{ color: 'var(--fin-deduct)', fontSize: 'var(--t-sm)' }}>
-                        −${calc.retencion.toLocaleString('es-CO')}
-                      </div>
-                    </div>
-                    <ContextualHelp
-                      term="¿Qué es la retención?"
-                      explanation="Tu cliente descuenta este porcentaje directamente al pagarte. Es un anticipo del impuesto de renta — no es un gasto extra. Al declarar, el gobierno lo reconoce como pago adelantado."
-                    />
-                  </div>
-                )}
-
-                {/* PILA con toggle para desglose */}
-                {calc.pila > 0 && (
-                  <div style={{ borderBottom: '1px solid var(--border)' }}>
-                    <button className="i2-pila-toggle" onClick={() => setPilaExpanded((v) => !v)}>
-                      <div className="tx-drow-l" style={{ color: 'var(--txt-2)', fontSize: 'var(--t-sm)', flex: 1, textAlign: 'left' }}>
-                        PILA (seg. social, este pago)
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ color: 'var(--fin-reserve)', fontSize: 'var(--t-sm)', fontWeight: 700, fontFamily: 'var(--font-display)', fontVariantNumeric: 'tabular-nums' }}>
-                          −${calc.pila.toLocaleString('es-CO')}
-                        </span>
-                        <svg
-                          width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--txt-m)" strokeWidth="2.5"
-                          style={{ transform: pilaExpanded ? 'rotate(180deg)' : 'none', transition: 'transform 200ms var(--ease-out)', flexShrink: 0 }}
-                        >
-                          <polyline points="6,9 12,15 18,9" />
-                        </svg>
-                      </div>
-                    </button>
-
-                    {/* Desglose PILA colapsable */}
-                    {pilaExpanded && calc.pilaDetalle && (
-                      <div style={{ paddingBottom: 'var(--s3)', paddingLeft: 'var(--s2)', borderTop: '1px solid var(--border)', paddingTop: 'var(--s2)' }}>
-                        <p className="i2-legal-hint" style={{ marginBottom: 'var(--s2)' }}>
-                          PILA es mensual sobre el total del mes (todos tus clientes). IBC = 40% del total, con piso 1 SMMLV y tope 25 SMMLV.
-                        </p>
-                        {[
-                          { l: `IBC del mes`, v: `$${calc.pilaDetalle.ibc.toLocaleString('es-CO')}`, c: 'var(--txt-2)' },
-                          { l: 'Salud 12,5%', v: `−$${calc.pilaDetalle.salud.toLocaleString('es-CO')}`, c: 'var(--fin-reserve)' },
-                          { l: 'Pensión 16%', v: `−$${calc.pilaDetalle.pension.toLocaleString('es-CO')}`, c: 'var(--fin-reserve)' },
-                          { l: 'ARL', v: `−$${calc.pilaDetalle.arl.toLocaleString('es-CO')}`, c: 'var(--fin-reserve)' },
-                        ].map(({ l, v, c }) => (
-                          <div key={l} style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', fontSize: 'var(--t-xs)', fontFamily: 'var(--font-body)' }}>
-                            <span style={{ color: 'var(--txt-m)' }}>{l}</span>
-                            <span style={{ color: c, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{v}</span>
-                          </div>
-                        ))}
-                      </div>
+                    {!isLast && (
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          position: 'absolute',
+                          left: 56,
+                          right: 14,
+                          bottom: 0,
+                          height: 1,
+                          background: 'var(--c-divider, rgba(11, 15, 20, 0.06))',
+                        }}
+                      />
                     )}
-                  </div>
-                )}
-
-                {/* Reserva renta */}
-                {calc.reserva > 0 && (
-                  <div style={{ padding: 'var(--s2) 0', borderBottom: '1px solid var(--border)' }}>
-                    <div className="tx-drow" style={{ border: 'none', padding: 0 }}>
-                      <div className="tx-drow-l" style={{ color: 'var(--txt-2)', fontSize: 'var(--t-sm)' }}>Reserva para declaración de renta</div>
-                      <div className="tx-drow-v" style={{ color: 'var(--fin-reserve)', fontSize: 'var(--t-sm)' }}>
-                        −${calc.reserva.toLocaleString('es-CO')}
-                      </div>
-                    </div>
-                    <ContextualHelp
-                      term="¿Por qué se reserva esto?"
-                      explanation="Quadra separa automáticamente una parte de cada pago para que tengas dinero disponible cuando llegue tu declaración de renta en agosto. No lo pierdes — es tuyo, solo está separado."
-                    />
-                  </div>
-                )}
-
-                {/* Disponible total */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 'var(--s3) 0 0', marginTop: 2 }}>
-                  <span style={{ fontFamily: 'var(--font-body)', fontSize: 'var(--t-sm)', fontWeight: 700, color: 'var(--txt)' }}>Lo que es tuyo hoy</span>
-                  <span style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--t-md)', fontWeight: 900, color: 'var(--volt-text)', fontVariantNumeric: 'tabular-nums' }}>
-                    ${calc.disponible.toLocaleString('es-CO')}
-                  </span>
-                </div>
-              </div>
-
-              {/* Advertencias */}
-              {calc.warnings.some((w) => w.id === 'PILA_ALTA' || w.id === 'PILA_MIN') && (
-                <div style={{ marginTop: 'var(--s3)', padding: 'var(--s3)', background: 'var(--bg-subtle)', border: '1px solid var(--fin-reserve)', borderRadius: 'var(--r-md)' }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--fin-reserve)', fontFamily: 'var(--font-body)', marginBottom: 2, display: 'flex', alignItems: 'center', gap: 4 }}>
-                    <IconAlertTriangle size={12} /> Seguridad social del mes
-                  </div>
-                  <div style={{ fontSize: 10, color: 'var(--txt-2)', fontFamily: 'var(--font-body)', lineHeight: 1.5 }}>
-                    Tus aportes de PILA para este mes superan el valor de este pago. El disponible hoy es $0. El balance se ajustará con tus próximos ingresos del mes.
-                  </div>
-                </div>
-              )}
-              {calc.warnings.filter((w) => w.id !== 'PILA_ALTA' && w.id !== 'PILA_MIN').length > 0 && (
-                <div style={{ marginTop: 'var(--s3)', paddingTop: 'var(--s3)', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  {calc.warnings
-                    .filter((w) => w.id !== 'PILA_ALTA' && w.id !== 'PILA_MIN')
-                    .map((w, i) => (
-                      <div key={i} style={{ fontSize: 10, color: 'var(--txt-2)', fontFamily: 'var(--font-body)' }}>• {w.msg}</div>
-                    ))}
-                </div>
-              )}
+                  </button>
+                )
+              })}
             </div>
           )}
         </div>
+
+        {/* Fecha */}
+        <div className="field">
+          <label className="field-label">Fecha del pago</label>
+          <div
+            className={`date-btn${showDatePicker ? ' open' : ''}`}
+            style={{ marginTop: 4 }}
+            onClick={openDatePicker}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDatePicker() } }}
+            role="button"
+            tabIndex={0}
+            aria-label="Seleccionar fecha del pago"
+          >
+            <span className="sel">{formatDateButtonLabel(paymentDate)}</span>
+            <IconCalendar />
+          </div>
+          <DatePickerSheet
+            open={showDatePicker}
+            onClose={() => setShowDatePicker(false)}
+            value={paymentDate}
+            onChange={setPaymentDate}
+            mode="date"
+            title="Fecha del pago"
+          />
+        </div>
+
+        {/* ── Preview Obsidian Hero + Breakdown DS v2 ── */}
+        {calc.pago_cop > 0 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 4 }}>
+            <div className="hero-card" style={{ padding: '20px 20px 18px' }}>
+              <div className="hero-eye" style={{ marginBottom: 8 }}>
+                Vista previa del cálculo
+              </div>
+              <div
+                style={{
+                  fontSize: 'var(--type-hero, 32px)',
+                  fontWeight: 700,
+                  color: '#FFFFFF',
+                  letterSpacing: '-0.04em',
+                  lineHeight: 1.05,
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                {formatExact(calc.disponible)}
+              </div>
+              <div
+                style={{
+                  fontSize: 12.5,
+                  color: 'rgba(255, 255, 255, 0.68)',
+                  marginTop: 5,
+                  marginBottom: 16,
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                Disponible neto de {formatExact(calc.pago_cop)} brutos COP
+              </div>
+              <DistributionBar
+                tone="dark"
+                segments={[
+                  { key: 'disp', label: 'Disp.', pct: pctDisp, value: `${pctDisp}%`, color: '#A3E635' },
+                  ...(calc.retencion > 0 ? [{ key: 'ret', label: 'Ret.', pct: pctRet, value: `${pctRet}%`, color: '#EF4444' }] : []),
+                  ...(calc.pila > 0 ? [{ key: 'pila', label: 'PILA', pct: pctPila, value: `${pctPila}%`, color: '#F59E0B' }] : []),
+                  ...(calc.reserva > 0 ? [{ key: 'res', label: 'Renta', pct: pctRes, value: `${pctRes}%`, color: '#64748B' }] : []),
+                ]}
+              />
+            </div>
+
+            {(calc.retencion > 0 || calc.pila > 0 || calc.reserva > 0 || hasPilaWarning || otherWarnings.length > 0) && (
+              <div className="card i2-preview-card" style={{ padding: '16px 18px' }}>
+                <div className="i2-preview-header" style={{ marginBottom: 8 }}>
+                  Descuentos estimados
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                  {calc.retencion > 0 && (
+                    <div
+                      style={{
+                        padding: '10px 0',
+                        borderBottom:
+                          calc.pila > 0 || calc.reserva > 0
+                            ? '1px solid var(--c-divider, rgba(11, 15, 20, 0.06))'
+                            : 'none',
+                      }}
+                    >
+                      <div className="tx-drow" style={{ border: 'none', padding: 0, alignItems: 'center' }}>
+                        <div className="tx-drow-l" style={{ color: 'var(--txt-2)' }}>Retención en la fuente</div>
+                        <div className="tx-drow-v" style={{ color: '#DC2626' }}>
+                          −{formatExact(calc.retencion)}
+                        </div>
+                      </div>
+                      <div style={{ marginTop: 4 }}>
+                        <ContextualHelp
+                          term="¿Qué es la retención?"
+                          explanation="Tu cliente descuenta este porcentaje directamente al pagarte. Es un anticipo del impuesto de renta — no es un gasto extra. Al declarar, el gobierno lo reconoce como pago adelantado."
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {calc.pila > 0 && (
+                    <div
+                      style={{
+                        borderBottom:
+                          calc.reserva > 0
+                            ? '1px solid var(--c-divider, rgba(11, 15, 20, 0.06))'
+                            : 'none',
+                      }}
+                    >
+                      <button
+                        type="button"
+                        className="i2-pila-toggle"
+                        style={{ padding: '11px 0' }}
+                        onClick={() => setPilaExpanded((v) => !v)}
+                        aria-expanded={pilaExpanded}
+                      >
+                        <span
+                          className="tx-drow-l"
+                          style={{
+                            color: 'var(--txt-2)',
+                            flex: 1,
+                            textAlign: 'left',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 5,
+                          }}
+                        >
+                          PILA (seg. social, este pago)
+                          <svg
+                            width="13"
+                            height="13"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="var(--txt-m)"
+                            strokeWidth="2.4"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            style={{ transform: pilaExpanded ? 'rotate(180deg)' : 'none', transition: 'transform 200ms ease', flexShrink: 0 }}
+                          >
+                            <polyline points="6 9 12 15 18 9" />
+                          </svg>
+                        </span>
+                        <span style={{ color: '#D97706', fontSize: 14.5, fontWeight: 600, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
+                          −{formatExact(calc.pila)}
+                        </span>
+                      </button>
+
+                      {pilaExpanded && calc.pilaDetalle && (
+                        <div
+                          style={{
+                            padding: '10px 12px',
+                            marginBottom: 10,
+                            borderRadius: 14,
+                            background: 'var(--surf-1)',
+                          }}
+                        >
+                          <p className="i2-legal-hint" style={{ marginBottom: 8 }}>
+                            PILA es mensual sobre el total del mes (todos tus clientes). IBC = 40% del total, con piso 1 SMMLV y tope 25 SMMLV.
+                          </p>
+                          {[
+                            { l: 'IBC del mes', v: formatExact(calc.pilaDetalle.ibc), c: 'var(--txt-2)' },
+                            { l: 'Salud 12,5%', v: `−${formatExact(calc.pilaDetalle.salud)}`, c: '#D97706' },
+                            { l: 'Pensión 16%', v: `−${formatExact(calc.pilaDetalle.pension)}`, c: '#D97706' },
+                            { l: 'ARL', v: `−${formatExact(calc.pilaDetalle.arl)}`, c: '#D97706' },
+                          ].map(({ l, v, c }) => (
+                            <div key={l} style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', fontSize: 12 }}>
+                              <span style={{ color: 'var(--txt-m)' }}>{l}</span>
+                              <span style={{ color: c, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{v}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {calc.reserva > 0 && (
+                    <div style={{ padding: '10px 0' }}>
+                      <div className="tx-drow" style={{ border: 'none', padding: 0, alignItems: 'center' }}>
+                        <div className="tx-drow-l" style={{ color: 'var(--txt-2)' }}>Reserva para declaración de renta</div>
+                        <div className="tx-drow-v" style={{ color: 'var(--txt)' }}>
+                          −{formatExact(calc.reserva)}
+                        </div>
+                      </div>
+                      <div style={{ marginTop: 4 }}>
+                        <ContextualHelp
+                          term="¿Por qué se reserva esto?"
+                          explanation="Quadra separa automáticamente una parte de cada pago para que tengas dinero disponible cuando llegue tu declaración de renta en agosto. No lo pierdes — es tuyo, solo está separado."
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {hasPilaWarning && (
+                  <div
+                    style={{
+                      marginTop: 12,
+                      padding: '12px 14px',
+                      background: 'rgba(217, 119, 6, 0.10)',
+                      borderRadius: 14,
+                    }}
+                  >
+                    <div
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 700,
+                        color: '#D97706',
+                        marginBottom: 4,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 6,
+                      }}
+                    >
+                      <IconAlertTriangle size={14} />
+                      Seguridad social del mes
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--txt-2)', lineHeight: 1.45 }}>
+                      {calc.disponible <= 0
+                        ? 'Tus aportes de PILA para este mes superan el valor de este pago, por lo que el disponible hoy es $0. El balance se ajustará con tus próximos ingresos del mes.'
+                        : `Tus aportes de PILA para este mes representan una parte importante de este pago. Tu disponible hoy es ${formatExact(calc.disponible)}.`}
+                    </div>
+                  </div>
+                )}
+
+                {otherWarnings.length > 0 && (
+                  <div
+                    style={{
+                      marginTop: 12,
+                      paddingTop: 10,
+                      borderTop: '1px solid var(--c-divider, rgba(11, 15, 20, 0.06))',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 4,
+                    }}
+                  >
+                    {otherWarnings.map((w) => (
+                      <div key={w.id || w.msg} style={{ fontSize: 12, color: 'var(--txt-2)', lineHeight: 1.4 }}>
+                        {w.msg}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* ── Botón sticky ── */}
-      <div className="q-sticky-footer">
+      <div className="q-sticky-footer" style={{ position: 'sticky', bottom: 0, zIndex: 10 }}>
         <button
+          type="button"
           className={`btn-confirm${btnState === 'loading' ? ' loading' : ''}${btnState === 'success' ? ' success' : ''}`}
           onClick={handleConfirm}
           disabled={!amount || btnState !== 'default'}
         >
           {btnState === 'loading' && <span className="spin" />}
-          {btnState === 'success' && <IconCheck />}
-          {btnState === 'default'  && 'Confirmar y calcular'}
-          {btnState === 'loading'  && 'Calculando tu disponible...'}
-          {btnState === 'success'  && 'Guardado'}
+          {btnState === 'success' && (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+          )}
+          {btnState === 'default' && 'Confirmar pago'}
+          {btnState === 'loading' && 'Calculando tu disponible...'}
+          {btnState === 'success' && 'Guardado'}
         </button>
       </div>
     </div>

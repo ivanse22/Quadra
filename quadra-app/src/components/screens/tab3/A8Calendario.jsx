@@ -1,58 +1,56 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useAppStore } from '../../../store/useAppStore'
-import { formatCalendarEventMeta, formatMonthYearLabel, getPaymentDateLabel, toSafeDate } from '../../../lib/dateUtils'
-import { IconArrowLeft, IconArrowRight, IconBell, IconCalendar, IconClock, IconShield, IconX } from '../../ui/Icons'
+import {
+  formatCalendarEventMeta,
+  formatDateLabel,
+  formatMonthYearLabel,
+  getPaymentDateLabel,
+  toSafeDate,
+} from '../../../lib/dateUtils'
+import { formatExact } from '../../../lib/formatUtils'
+import { DIAN_DATES } from '../../../lib/notifications'
+import '../../../styles/calendar-v2.css'
 
-const WEEK_DAYS = ['DOM', 'LUN', 'MAR', 'MIE', 'JUE', 'VIE', 'SAB']
-const MONTHS_SHORT = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
+const WEEK_DAYS = ['D', 'L', 'M', 'M', 'J', 'V', 'S']
 const DEFAULT_FILTERS = ['income', 'pila', 'renta', 'vencimiento']
-const EVENT_PRIORITY = ['renta', 'pila', 'vencimiento', 'income']
 
-const EVENT_META = {
+const getEventMeta = (isDark) => ({
   income: {
     label: 'Pago',
-    dotClassName: 'calendar-day-dot payment',
-    cardClassName: 'calendar-sheet-event payment',
+    color: isDark ? '#4ADE80' : '#16A34A',
+    bg: isDark ? 'rgba(74, 222, 128, 0.14)' : 'rgba(22, 163, 74, 0.12)',
   },
   pila: {
     label: 'PILA',
-    dotClassName: 'calendar-day-dot pila',
-    cardClassName: 'calendar-sheet-event pila',
+    color: isDark ? '#FBBF24' : '#D97706',
+    bg: isDark ? 'rgba(251, 191, 36, 0.14)' : 'rgba(217, 119, 6, 0.12)',
   },
   renta: {
     label: 'Renta',
-    dotClassName: 'calendar-day-dot renta',
-    cardClassName: 'calendar-sheet-event renta',
+    color: isDark ? '#94A3B8' : '#334155',
+    bg: isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(51, 65, 85, 0.10)',
   },
   vencimiento: {
     label: 'Vencimiento',
-    dotClassName: 'calendar-day-dot vencimiento',
-    cardClassName: 'calendar-sheet-event vencimiento',
+    color: isDark ? '#F87171' : '#EF4444',
+    bg: isDark ? 'rgba(248, 113, 113, 0.14)' : 'rgba(239, 68, 68, 0.10)',
   },
-}
+})
 
 const startOfMonth = (date) => new Date(date.getFullYear(), date.getMonth(), 1)
 const addMonths = (date, offset) => new Date(date.getFullYear(), date.getMonth() + offset, 1)
-const isSameMonth = (left, right) => left.getFullYear() === right.getFullYear() && left.getMonth() === right.getMonth()
-const isSameDay = (left, right) => left.getFullYear() === right.getFullYear() && left.getMonth() === right.getMonth() && left.getDate() === right.getDate()
+const isSameMonth = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth()
+const isSameDay = (a, b) => isSameMonth(a, b) && a.getDate() === b.getDate()
 
 const getDayKey = (date) => {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
 }
 
-const formatMoney = (value) => {
-  const amount = Math.round(Math.abs(value || 0))
-  return `$${amount.toLocaleString('es-CO')}`
-}
-
-const formatCountLabel = (count, singular, plural) => `${count} ${count === 1 ? singular : plural}`
-
-const formatFullDate = (date) => {
-  if (!(date instanceof Date) || Number.isNaN(date.getTime())) return 'Sin fecha'
-  return `${date.getDate()} ${MONTHS_SHORT[date.getMonth()]} ${date.getFullYear()}`
+const haptic = (ms = 8) => {
+  if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(ms)
 }
 
 const buildFiscalEvents = (visibleMonth, profile, alerts) => {
@@ -68,9 +66,11 @@ const buildFiscalEvents = (visibleMonth, profile, alerts) => {
       date: pilaDate,
       type: 'pila',
       title: 'Revisar y pagar PILA',
-      description: alerts?.pila ? 'Tus alertas están activas para este aporte mensual.' : 'Se recomienda revisar salud y pensión en esta fecha.',
+      description: alerts?.pila ? 'Alerta activa para este aporte mensual.' : 'Salud y pensión del mes.',
       source: 'system',
       amount: null,
+      target: 'D3',
+      cta: 'Pagar PILA',
     })
   }
 
@@ -82,23 +82,30 @@ const buildFiscalEvents = (visibleMonth, profile, alerts) => {
       date: rentaDate,
       type: 'renta',
       title: 'Separar reserva para renta',
-      description: alerts?.renta ? 'Quadra puede recordarte esta preparación.' : 'Fecha sugerida para revisar tu fondo de declaración.',
+      description: 'Revisa tu fondo para la declaración.',
       source: 'system',
       amount: null,
+      target: 'D4',
+      cta: 'Ver reserva',
     })
   }
 
   if (alerts?.vencimientos) {
-    const dueDate = new Date(year, month, 28)
-    items.push({
-      id: `vencimiento-${year}-${month}`,
-      dateKey: getDayKey(dueDate),
-      date: dueDate,
-      type: 'vencimiento',
-      title: 'Revisar vencimientos del mes',
-      description: 'Confirma pagos, reservas y obligaciones cercanas antes del cierre.',
-      source: 'system',
-      amount: null,
+    DIAN_DATES.forEach(({ date, title }) => {
+      const dianDate = toSafeDate(date)
+      if (!dianDate || dianDate.getFullYear() !== year || dianDate.getMonth() !== month) return
+      items.push({
+        id: `dian-${date}`,
+        dateKey: getDayKey(dianDate),
+        date: dianDate,
+        type: 'vencimiento',
+        title,
+        description: 'Fecha oficial de la DIAN.',
+        source: 'system',
+        amount: null,
+        target: 'D4',
+        cta: 'Ver renta',
+      })
     })
   }
 
@@ -123,17 +130,22 @@ const buildMonthCells = (visibleMonth) => {
   })
 }
 
-const getPrimaryEvent = (events) => {
-  if (!events?.length) return null
-  return [...events].sort((left, right) => EVENT_PRIORITY.indexOf(left.type) - EVENT_PRIORITY.indexOf(right.type))[0]
-}
+const EventIcon = ({ type }) => (
+  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+    {type === 'income' && <><polyline points="23 6 13.5 15.5 8.5 10.5 1 18" /><polyline points="17 6 23 6 23 12" /></>}
+    {type === 'pila' && <><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="m9 12 2 2 4-4" /></>}
+    {type === 'renta' && <path d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11" />}
+    {type === 'vencimiento' && <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="12" y1="12" x2="12" y2="16" /><line x1="12" y1="18" x2="12.01" y2="18" /></>}
+  </svg>
+)
 
 export default function A8Calendario() {
-  const { payments, profile, alerts } = useAppStore()
+  const { payments, profile, alerts, navigate, setSelectedPayment, theme } = useAppStore()
+  const isDark = theme === 'dark'
+  const eventMeta = useMemo(() => getEventMeta(isDark), [isDark])
   const today = useMemo(() => new Date(), [])
   const [visibleMonth, setVisibleMonth] = useState(() => startOfMonth(today))
   const [selectedDateKey, setSelectedDateKey] = useState(() => getDayKey(today))
-  const [isSheetOpen, setIsSheetOpen] = useState(false)
   const [activeFilters, setActiveFilters] = useState(DEFAULT_FILTERS)
 
   useEffect(() => {
@@ -143,282 +155,329 @@ export default function A8Calendario() {
     return () => cancelAnimationFrame(frameId)
   }, [selectedDateKey, visibleMonth])
 
-  useEffect(() => {
-    if (!isSheetOpen) return undefined
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape') setIsSheetOpen(false)
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isSheetOpen])
-
-  const paymentEvents = useMemo(() => {
-    return payments
+  const paymentEvents = useMemo(() => (
+    payments
       .filter((payment) => payment.date)
       .map((payment) => {
         const date = toSafeDate(payment.date)
         if (!date) return null
+        const isPila = payment.type === 'pila'
         return {
           id: `payment-${payment.id}`,
+          paymentId: payment.id,
           dateKey: getDayKey(date),
           date,
-          type: payment.type === 'renta' ? 'renta' : payment.type === 'pila' ? 'pila' : 'income',
-          title: payment.type === 'pila' ? payment.client || 'Pago de PILA' : payment.client || 'Pago registrado',
-          description: payment.type === 'pila'
-            ? `Movimiento por ${formatMoney(payment.pila || 0)}`
-            : `${getPaymentDateLabel(payment)} · Disponible ${formatMoney(payment.disponible || 0)}`,
+          type: payment.type === 'renta' ? 'renta' : isPila ? 'pila' : 'income',
+          title: isPila ? payment.client || 'Pago de PILA' : payment.client || 'Pago registrado',
+          description: isPila ? 'Pago de seguridad social' : getPaymentDateLabel(payment),
           source: 'payment',
-          amount: payment.type === 'pila' ? payment.pila || 0 : payment.gross || 0,
+          amount: isPila ? payment.pila || 0 : payment.gross || 0,
+          target: 'I3',
+          cta: 'Ver detalle',
         }
       })
       .filter(Boolean)
-  }, [payments])
+  ), [payments])
 
   const fiscalEvents = useMemo(() => buildFiscalEvents(visibleMonth, profile, alerts), [visibleMonth, profile, alerts])
 
-  const monthEvents = useMemo(() => {
-    return [...paymentEvents, ...fiscalEvents]
-      .filter((event) => event.date.getFullYear() === visibleMonth.getFullYear() && event.date.getMonth() === visibleMonth.getMonth())
+  const monthEvents = useMemo(() => (
+    [...paymentEvents, ...fiscalEvents]
+      .filter((e) => e.date.getFullYear() === visibleMonth.getFullYear() && e.date.getMonth() === visibleMonth.getMonth())
       .sort((a, b) => a.date - b.date)
-  }, [paymentEvents, fiscalEvents, visibleMonth])
+  ), [paymentEvents, fiscalEvents, visibleMonth])
 
-  const filteredMonthEvents = useMemo(() => {
-    return monthEvents.filter((event) => activeFilters.includes(event.type))
-  }, [monthEvents, activeFilters])
+  const filteredMonthEvents = useMemo(
+    () => monthEvents.filter((e) => activeFilters.includes(e.type)),
+    [monthEvents, activeFilters]
+  )
 
-  const eventsByDay = useMemo(() => {
-    return filteredMonthEvents.reduce((acc, event) => {
+  const eventsByDay = useMemo(() => (
+    filteredMonthEvents.reduce((acc, event) => {
       if (!acc[event.dateKey]) acc[event.dateKey] = []
       acc[event.dateKey].push(event)
       return acc
     }, {})
-  }, [filteredMonthEvents])
+  ), [filteredMonthEvents])
 
   const monthCells = useMemo(() => buildMonthCells(visibleMonth), [visibleMonth])
-  const selectedDate = toSafeDate(selectedDateKey)
   const selectedDayEvents = eventsByDay[selectedDateKey] || []
-  const nextEvent = filteredMonthEvents.find((event) => event.date >= today) || filteredMonthEvents[0] || null
-  const monthStats = useMemo(() => {
-    const counts = filteredMonthEvents.reduce((acc, event) => {
-      acc[event.type] = (acc[event.type] || 0) + 1
-      return acc
-    }, {})
-    return {
-      total: filteredMonthEvents.length,
-      totalAvailable: monthEvents.length,
-      pagos: counts.income || 0,
-      obligaciones: (counts.pila || 0) + (counts.renta || 0) + (counts.vencimiento || 0),
-    }
-  }, [filteredMonthEvents, monthEvents])
-  const highlights = filteredMonthEvents.slice(0, 3)
 
-  const handleSelectDay = (dayKey) => {
-    setSelectedDateKey(dayKey)
-    setIsSheetOpen(true)
-  }
-
-  const toggleFilter = (filterKey) => {
+  const toggleFilter = (key) => {
+    haptic(6)
     setActiveFilters((current) => {
-      if (current.includes(filterKey)) {
+      if (current.includes(key)) {
         if (current.length === 1) return current
-        return current.filter((item) => item !== filterKey)
+        return current.filter((item) => item !== key)
       }
-      return [...current, filterKey]
+      return [...current, key]
     })
   }
 
+  const handleOpenEvent = (event) => {
+    haptic(8)
+    if (event.paymentId) {
+      setSelectedPayment(event.paymentId)
+      navigate('I3')
+      return
+    }
+    if (event.target) navigate(event.target)
+  }
+
+  const monthKey = `${visibleMonth.getFullYear()}-${visibleMonth.getMonth()}`
+
   return (
-    <div className="q-body-inner calendar-page">
-      <div className="card calendar-shell">
-        <div className="calendar-shell-head">
-          <button className="calendar-nav-btn" onClick={() => { setVisibleMonth((current) => addMonths(current, -1)); setIsSheetOpen(false) }} aria-label="Mes anterior">
-            <IconArrowLeft />
-          </button>
-          <div className="calendar-shell-title-wrap">
-            <div className="calendar-shell-kicker">Calendario financiero</div>
-            <div className="calendar-shell-title">{formatMonthYearLabel(visibleMonth)}</div>
+    <div className="cal2-page">
+      {/* Main Clean Calendar Card */}
+      <div className="cal2-card" style={{ borderRadius: 22 }}>
+        <div className="cal2-head">
+          <div className="cal2-month">{formatMonthYearLabel(visibleMonth)}</div>
+          <div className="cal2-head-actions">
+            <button
+              type="button"
+              className="cal2-today-pill"
+              onClick={() => {
+                haptic(6)
+                setVisibleMonth(startOfMonth(today))
+                setSelectedDateKey(getDayKey(today))
+              }}
+            >
+              Hoy
+            </button>
+            <button
+              type="button"
+              className="cal2-nav-btn"
+              onClick={() => { haptic(6); setVisibleMonth((c) => addMonths(c, -1)) }}
+              aria-label="Mes anterior"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M15 18l-6-6 6-6" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className="cal2-nav-btn"
+              onClick={() => { haptic(6); setVisibleMonth((c) => addMonths(c, 1)) }}
+              aria-label="Mes siguiente"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M9 18l6-6-6-6" />
+              </svg>
+            </button>
           </div>
-          <button className="calendar-nav-btn" onClick={() => { setVisibleMonth((current) => addMonths(current, 1)); setIsSheetOpen(false) }} aria-label="Mes siguiente">
-            <IconArrowRight />
-          </button>
         </div>
 
-        <div className="calendar-meta-row">
-          <button
-            className="calendar-meta-pill calendar-meta-pill--today"
-            onClick={() => {
-              const currentMonth = startOfMonth(today)
-              setVisibleMonth(currentMonth)
-              setSelectedDateKey(getDayKey(today))
-              setIsSheetOpen(false)
-            }}
-          >
-            Hoy {today.getDate()}
-          </button>
-          {nextEvent && (
-            <div className="calendar-meta-pill">
-              Próximo: {nextEvent.title}
-            </div>
-          )}
-        </div>
-
-        <div className="calendar-grid-head">
-          {WEEK_DAYS.map((day) => (
-            <div key={day} className="calendar-grid-head-cell">{day}</div>
+        <div className="cal2-weekdays">
+          {WEEK_DAYS.map((day, idx) => (
+            <span key={idx} className="cal2-weekday">{day}</span>
           ))}
         </div>
 
-        <div className="calendar-grid">
+        <div className="cal2-grid" key={monthKey}>
           {monthCells.map((cell) => {
             const isToday = isSameDay(cell.date, today)
             const isSelected = cell.key === selectedDateKey
             const dayEvents = eventsByDay[cell.key] || []
-            const primaryEvent = getPrimaryEvent(dayEvents)
-            const secondaryEvents = dayEvents
-              .filter((event) => event.id !== primaryEvent?.id)
-              .sort((left, right) => EVENT_PRIORITY.indexOf(left.type) - EVENT_PRIORITY.indexOf(right.type))
-            const extraCount = Math.max(0, secondaryEvents.length - 2)
 
             return (
-              <div key={cell.key} className={`calendar-day-slot${cell.inCurrentMonth ? '' : ' muted'}`}>
-                <button
-                  className={`calendar-day${isToday ? ' today' : ''}${isSelected ? ' selected' : ''}${primaryEvent ? ` is-${primaryEvent.type}` : ''}`}
-                  onClick={() => handleSelectDay(cell.key)}
-                  aria-label={`${cell.dayNumber} ${formatMonthYearLabel(cell.date)}`}
+              <button
+                key={cell.key}
+                type="button"
+                className={[
+                  'cal2-day-cell',
+                  !cell.inCurrentMonth ? 'is-muted' : '',
+                  isToday ? 'is-today' : '',
+                  isSelected ? 'is-selected' : '',
+                ].filter(Boolean).join(' ')}
+                onClick={() => {
+                  haptic(6)
+                  setSelectedDateKey(cell.key)
+                }}
+                aria-label={`${cell.dayNumber} ${formatMonthYearLabel(cell.date)}`}
+              >
+                <span
+                  className="cal2-day-num"
+                  style={isToday && isSelected ? { boxShadow: '0 0 0 2px #B8F200' } : undefined}
                 >
-                  <span className="calendar-day-number">{cell.dayNumber}</span>
-                </button>
-                <span className="calendar-day-markers" aria-hidden="true">
-                  {secondaryEvents.slice(0, 2).map((event) => (
-                    <span key={event.id} className={EVENT_META[event.type]?.dotClassName || 'calendar-day-dot'} />
-                  ))}
-                  {extraCount > 0 && <span className="calendar-day-more">+{extraCount}</span>}
+                  {cell.dayNumber}
                 </span>
-              </div>
+                <span className="cal2-dots" aria-hidden="true">
+                  {dayEvents.slice(0, 3).map((ev) => (
+                    <span
+                      key={ev.id}
+                      className="cal2-dot"
+                      style={{ background: eventMeta[ev.type]?.color || '#94A3B8' }}
+                    />
+                  ))}
+                </span>
+              </button>
             )
           })}
         </div>
+      </div>
 
-        <div className="calendar-legend">
-          {Object.entries(EVENT_META).map(([key, meta]) => (
+      {/* Single-Row Clean Filter Pills */}
+      <div className="cal2-filters" role="group" aria-label="Filtrar eventos">
+        {Object.entries(eventMeta).map(([key, meta]) => {
+          const active = activeFilters.includes(key)
+          return (
             <button
               key={key}
               type="button"
-              className={`calendar-legend-chip${activeFilters.includes(key) ? ' is-active' : ' is-inactive'}`}
+              className={`cal2-chip ${active ? 'is-active' : ''}`}
               onClick={() => toggleFilter(key)}
-              aria-pressed={activeFilters.includes(key)}
+              aria-pressed={active}
             >
-              <span className={meta.dotClassName} />
+              <span className="cal2-chip-dot" style={{ background: meta.color }} />
               {meta.label}
             </button>
-          ))}
-        </div>
+          )
+        })}
       </div>
 
-      <div className="card calendar-summary-card">
-        <div className="calendar-summary-head">
-          <div>
-            <div className="card-title">Vista rápida</div>
-            <div className="card-sub">
-              {monthStats.total > 0
-                ? `${formatCountLabel(monthStats.total, 'evento visible', 'eventos visibles')} este mes`
-                : monthStats.totalAvailable > 0
-                  ? 'No hay eventos visibles con los filtros actuales'
-                  : 'Aún no tienes eventos visibles este mes'}
-            </div>
-          </div>
-          <span className="calendar-summary-badge">
-            {formatCountLabel(monthStats.pagos, 'pago', 'pagos')}
+      {/* Selected Day Inline Agenda */}
+      <section className="cal2-section">
+        <div className="cal2-section-head">
+          <span className="cal2-section-title">
+            {formatDateLabel(selectedDateKey)}
+          </span>
+          <span className="cal2-section-meta">
+            {selectedDayEvents.length === 0 ? 'Libre' : `${selectedDayEvents.length} ${selectedDayEvents.length === 1 ? 'evento' : 'eventos'}`}
           </span>
         </div>
 
-        <div className="calendar-summary-stats">
-          <div className="calendar-stat-card">
-            <div className="calendar-stat-label">Pagos</div>
-            <div className="calendar-stat-value">{monthStats.pagos}</div>
-          </div>
-          <div className="calendar-stat-card">
-            <div className="calendar-stat-label">Obligaciones</div>
-            <div className="calendar-stat-value">{monthStats.obligaciones}</div>
-          </div>
-        </div>
-
-        <div className="calendar-upcoming-list">
-          {highlights.map((event) => (
-            <button
-              key={event.id}
-              className="calendar-upcoming-row"
-              onClick={() => {
-                setSelectedDateKey(event.dateKey)
-                setIsSheetOpen(true)
-              }}
-            >
-              <div className="calendar-upcoming-copy">
-                <div className="calendar-upcoming-date">{formatCalendarEventMeta(event.date)}</div>
-                <div className="calendar-upcoming-title">{event.title}</div>
+        <div className="cal2-agenda-card">
+          {selectedDayEvents.length === 0 ? (
+            <div className="cal2-empty" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 12 }}>
+              <div>
+                <div className="cal2-empty-title">Día despejado</div>
+                <div className="cal2-empty-sub">Sin pagos ni recordatorios para esta fecha.</div>
               </div>
-              <span className="calendar-upcoming-pill">{event.source === 'payment' ? 'Real' : 'Quadra'}</span>
-            </button>
-          ))}
-          {highlights.length === 0 && (
-            <div className="calendar-empty-copy">Cuando registres pagos o actives alertas, los hitos del mes aparecerán aquí.</div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="cal2-empty-btn"
+                  onClick={() => { haptic(8); navigate('I2') }}
+                >
+                  + Registrar pago
+                </button>
+                <button
+                  type="button"
+                  className="cal2-chip"
+                  style={{ height: 35, padding: '0 14px', background: 'var(--surf-2)', color: 'var(--txt)', boxShadow: 'none' }}
+                  onClick={() => { haptic(8); navigate('D3') }}
+                >
+                  Pagar PILA
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {selectedDayEvents.map((ev) => {
+                const meta = eventMeta[ev.type] || eventMeta.income
+                return (
+                  <button
+                    key={ev.id}
+                    type="button"
+                    className="cal2-event-row"
+                    onClick={() => handleOpenEvent(ev)}
+                  >
+                    <span className="cal2-event-icon" style={{ background: meta.bg, color: meta.color }}>
+                      <EventIcon type={ev.type} />
+                    </span>
+                    <span className="cal2-event-body">
+                      <div className="cal2-event-title">{ev.title}</div>
+                      <div className="cal2-event-sub">{ev.description}</div>
+                    </span>
+                    <span className="cal2-event-right">
+                      {ev.amount != null && (
+                        <span
+                          className={`cal2-event-amt ${ev.type === 'income' ? 'is-income' : ''}`}
+                          style={ev.type === 'income' ? { color: meta.color } : undefined}
+                        >
+                          {ev.type === 'income' ? '+' : '−'}{formatExact(ev.amount)}
+                        </span>
+                      )}
+                      <span className="cal2-event-cta">{ev.cta} ›</span>
+                    </span>
+                  </button>
+                )
+              })}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '12px 14px',
+                  borderTop: '1px solid var(--border)',
+                }}
+              >
+                <button
+                  type="button"
+                  className="cal2-empty-btn"
+                  onClick={() => { haptic(8); navigate('I2') }}
+                >
+                  + Registrar pago
+                </button>
+                <button
+                  type="button"
+                  className="cal2-chip"
+                  style={{ height: 35, padding: '0 14px', background: 'var(--surf-2)', color: 'var(--txt)', boxShadow: 'none' }}
+                  onClick={() => { haptic(8); navigate('D3') }}
+                >
+                  Pagar PILA
+                </button>
+              </div>
+            </>
           )}
         </div>
-      </div>
+      </section>
 
-      {isSheetOpen && (
-        <>
-          <button className="calendar-sheet-backdrop" aria-label="Cerrar detalle del día" onClick={() => setIsSheetOpen(false)} />
-          <div className="calendar-day-sheet" role="dialog" aria-modal="true" aria-label="Detalle del día">
-            <div className="calendar-day-sheet-handle" />
-            <div className="calendar-day-sheet-head">
-              <div>
-                <div className="calendar-day-sheet-kicker">
-                  <IconClock />
-                  {selectedDate ? formatCalendarEventMeta(selectedDate) : 'Sin fecha'}
-                </div>
-                <div className="calendar-day-sheet-title">
-                  {selectedDate ? formatFullDate(selectedDate) : 'Detalle del día'}
-                </div>
-              </div>
-              <button className="calendar-sheet-close" onClick={() => setIsSheetOpen(false)} aria-label="Cerrar detalle">
-                <IconX />
-              </button>
-            </div>
-
-            {selectedDayEvents.length === 0 ? (
-              <div className="calendar-empty-state">
-                <div className="calendar-empty-icon">
-                  <IconBell />
-                </div>
-                <div>
-                  <div className="calendar-empty-title">Día despejado</div>
-                  <div className="calendar-empty-copy">No hay pagos ni recordatorios para esta fecha. Puedes usarla como espacio libre de obligaciones.</div>
-                </div>
-              </div>
-            ) : (
-              <div className="calendar-sheet-event-list">
-                {selectedDayEvents.map((event) => (
-                  <div key={event.id} className={EVENT_META[event.type]?.cardClassName || 'calendar-sheet-event'}>
-                    <div className="calendar-sheet-event-icon">
-                      {event.source === 'payment' ? <IconCalendar /> : <IconShield />}
-                    </div>
-                    <div className="calendar-sheet-event-copy">
-                      <div className="calendar-sheet-event-topline">
-                        <span className="calendar-sheet-event-title">{event.title}</span>
-                        <span className="calendar-sheet-event-type">{EVENT_META[event.type]?.label || 'Evento'}</span>
-                      </div>
-                      <div className="calendar-sheet-event-description">{event.description}</div>
-                      {event.amount != null && (
-                        <div className="calendar-sheet-event-amount">{formatMoney(event.amount)}</div>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+      {/* Month Highlights */}
+      {filteredMonthEvents.length > 0 && (
+        <section className="cal2-section">
+          <div className="cal2-section-head">
+            <span className="cal2-section-title">Este mes</span>
+            <span className="cal2-section-meta">
+              {filteredMonthEvents.length} {filteredMonthEvents.length === 1 ? 'movimiento' : 'movimientos'}
+            </span>
           </div>
-        </>
+          <div className="cal2-agenda-card">
+            {filteredMonthEvents.slice(0, 5).map((ev) => {
+              const meta = eventMeta[ev.type] || eventMeta.income
+              return (
+                <button
+                  key={ev.id}
+                  type="button"
+                  className="cal2-event-row"
+                  onClick={() => {
+                    haptic(8)
+                    setSelectedDateKey(ev.dateKey)
+                    handleOpenEvent(ev)
+                  }}
+                >
+                  <span className="cal2-event-icon" style={{ background: meta.bg, color: meta.color }}>
+                    <EventIcon type={ev.type} />
+                  </span>
+                  <span className="cal2-event-body">
+                    <div className="cal2-event-title">{ev.title}</div>
+                    <div className="cal2-event-sub">{formatCalendarEventMeta(ev.date)}</div>
+                  </span>
+                  <span className="cal2-event-right">
+                    {ev.amount != null && (
+                      <span
+                        className={`cal2-event-amt ${ev.type === 'income' ? 'is-income' : ''}`}
+                        style={ev.type === 'income' ? { color: meta.color } : undefined}
+                      >
+                        {ev.type === 'income' ? '+' : '−'}{formatExact(ev.amount)}
+                      </span>
+                    )}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </section>
       )}
     </div>
   )

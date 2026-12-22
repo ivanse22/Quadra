@@ -18,50 +18,97 @@ export default function O4PILA() {
   }
 
   return (
-    <div className="ob-screen">
-      {/* Progreso */}
-      <div style={{ marginBottom: 'var(--s4)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--s2)' }}>
-          <span style={{ fontFamily: 'var(--font-body)', fontSize: 'var(--t-xs)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--txt-m)' }}>Paso 3 de 3</span>
-          <span style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--t-xs)', fontWeight: 700, color: 'var(--volt-text)' }}>100%</span>
+    <div className="ob-screen" style={{ gap: 16 }}>
+      {/* Progreso DS v2 */}
+      <div style={{ flexShrink: 0 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+          <span style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--txt-m)' }}>
+            Paso 3 de 3
+          </span>
+          <span
+            style={{
+              background: 'var(--surf-2)',
+              color: 'var(--txt)',
+              borderRadius: 9999,
+              padding: '3px 9px',
+              fontSize: 11,
+              fontWeight: 700,
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            100%
+          </span>
         </div>
-        <div className="progress-bar" style={{ margin: 0 }}><div className="progress-fill" style={{ width: '100%' }} /></div>
+        <div style={{ height: 6, borderRadius: 9999, background: 'var(--surf-2)', overflow: 'hidden' }}>
+          <div style={{ width: '100%', height: '100%', borderRadius: 9999, background: '#B8F200', transition: 'width 260ms var(--ease-out)' }} />
+        </div>
       </div>
 
-      <div className="ob-screen-main">
-        <h1 className="ob-question">¿Cómo manejas salud y pensión?</h1>
-        <p className="ob-context">Quadra puede apartar lo necesario de cada pago para que no te coja desprevenido a fin de mes.</p>
+      <div className="ob-screen-main" style={{ gap: 12 }}>
+        <h1 className="ob-question" style={{ margin: 0 }}>¿Cómo manejas salud y pensión?</h1>
+        <p style={{ fontSize: 14, color: 'var(--txt-2)', lineHeight: 1.45, margin: 0 }}>
+          Quadra puede apartar lo necesario de cada pago para que llegues sin sorpresas a fin de mes.
+        </p>
 
-        <div className="ob-options">
-          {OPTIONS.map(opt => (
-            <div key={opt.id}>
-              <div
-                className={`ob-option${selected === opt.id ? ' selected' : ''}`}
-                onClick={() => setSelected(opt.id)}
-              >
-                <div className="ob-radio">
-                  {selected === opt.id && <div className="ob-radio-dot" />}
-                </div>
-                <div>
-                  <div className="ob-option-title">{opt.title}</div>
-                  <div className="ob-option-desc">{opt.desc}</div>
-                </div>
+        <div className="ob-options" role="radiogroup" aria-label="¿Cómo manejas salud y pensión?" style={{ marginTop: 4 }}>
+          {OPTIONS.map((opt) => {
+            const isSelected = selected === opt.id
+            return (
+              <div key={opt.id}>
+                <button
+                  type="button"
+                  className={`ob-option q-opt-card ${isSelected ? 'selected is-selected' : ''}`}
+                  onClick={() => setSelected(opt.id)}
+                  aria-pressed={isSelected}
+                >
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: 22,
+                      height: 22,
+                      borderRadius: '50%',
+                      flexShrink: 0,
+                      marginTop: 1,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      background: isSelected ? '#B8F200' : 'var(--surf-2)',
+                      color: '#0B0F14',
+                      transition: 'background 150ms ease, transform 150ms ease',
+                    }}
+                  >
+                    {isSelected && (
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    )}
+                  </span>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--txt)', lineHeight: 1.3 }}>
+                      {opt.title}
+                    </div>
+                    <div style={{ fontSize: 13, color: 'var(--txt-2)', lineHeight: 1.45, marginTop: 3 }}>
+                      {opt.desc}
+                    </div>
+                  </div>
+                </button>
+                {opt.id === 'no' && isSelected && (
+                  <div className="ctx-help-body" style={{ marginTop: 8 }}>
+                    Si ganas más de $1.750.905 al mes, cotizar es obligatorio. Quadra te recuerda.
+                  </div>
+                )}
               </div>
-              {opt.id === 'no' && selected === 'no' && (
-                <p style={{ fontSize: 'var(--t-xs)', color: 'var(--txt-m)', fontFamily: 'var(--font-body)', marginTop: 'var(--s2)', marginBottom: 'var(--s2)', paddingLeft: 'var(--s2)', borderLeft: '2px solid var(--border)', lineHeight: 1.45 }}>
-                  Si ganas más de $1.750.905 al mes, cotizar es obligatorio. Quadra te recuerda.
-                </p>
-              )}
-            </div>
-          ))}
+            )
+          })}
         </div>
       </div>
 
-      <div className="ob-screen-actions">
+      <div className="ob-screen-actions" style={{ paddingTop: 8 }}>
         <button
+          type="button"
           className="btn btn-primary btn-full"
           onClick={handleContinue}
-          style={{ opacity: selected === null ? 0.5 : 1 }}
+          disabled={selected === null}
         >
           Listo, ver mi perfil
         </button>

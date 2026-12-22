@@ -72,7 +72,8 @@ export function calcularPago(pagoBruto, moneda, tasaCambio, profile, kpis) {
     retencion = 0; // Régimen Simple no sufre retención directa
   } else if (pago_cop >= (2 * CONSTANTES.UVT)) {
     if (tipo_ingreso === 'servicios') {
-      const tarifa = parseFloat(profile?.retencion) || 4; // 4% declarante, 6% no declarante
+      const parsed = parseFloat(profile?.retencion);
+      const tarifa = Number.isFinite(parsed) ? parsed : 4; // 4% declarante, 6% no declarante
       retencion = Math.round(pago_cop * (tarifa / 100));
     } else {
       // Honorarios: salta a 11% al cruzar 3300 UVT acumulados en el año
@@ -81,7 +82,8 @@ export function calcularPago(pagoBruto, moneda, tasaCambio, profile, kpis) {
         retencion = Math.round(pago_cop * 0.11);
         warnings.push({ id: 'RET_11', msg: 'Has superado 3.300 UVT acumulados. Tu retención ahora es del 11%.' });
       } else {
-        const tarifa = parseFloat(profile?.retencion) || 10;
+        const parsed = parseFloat(profile?.retencion);
+        const tarifa = Number.isFinite(parsed) ? parsed : 10;
         retencion = Math.round(pago_cop * (tarifa / 100));
       }
     }
@@ -202,4 +204,51 @@ export function calcularPago(pagoBruto, moneda, tasaCambio, profile, kpis) {
     pilaDetalle,
     retencionDetalle,
   };
+}
+
+/**
+ * Calcula la meta anual estimada de reserva para declaración de renta
+ * usando la misma lógica fiscal (Régimen Simple / Art. 241 ET) que `calcularPago`.
+ * Evita metas contradictorias entre D4Reserva, A4ReservaSaldo y D1Home.
+ */
+export function calcularMetaRenta(ytd, profile, retencionesYTD = 0) {
+  const mesActual = Math.max(new Date().getMonth() + 1, 1);
+  const proyeccionAnual = ytd > 0 ? Math.round((ytd / mesActual) * 12) : 0;
+  const regimen = profile?.regimen || 'ordinario';
+  const umbralDeclarante = CONSTANTES.UMBRAL_DECLARANTE_UVT * CONSTANTES.UVT;
+
+  if (proyeccionAnual === 0) {
+    return { proyeccionAnual: 0, metaRenta: 0, debeDeclarar: false };
+  }
+
+  if (regimen === 'simple') {
+    let tarifaSimple = 0.020;
+    if (proyeccionAnual > 994000000)      tarifaSimple = 0.037;
+    else if (proyeccionAnual > 454000000) tarifaSimple = 0.035;
+    else if (proyeccionAnual > 214000000) tarifaSimple = 0.033;
+    else if (proyeccionAnual > 89000000)  tarifaSimple = 0.028;
+    return {
+      proyeccionAnual,
+      metaRenta: Math.round(proyeccionAnual * tarifaSimple),
+      debeDeclarar: true,
+    };
+  }
+
+  const debeDeclarar = proyeccionAnual >= umbralDeclarante || Boolean(profile?.es_declarante);
+  if (!debeDeclarar) {
+    return { proyeccionAnual, metaRenta: 0, debeDeclarar: false };
+  }
+
+  const uvtGravable = (proyeccionAnual * 0.75) / CONSTANTES.UVT;
+  let impuestoUVT = 0;
+  if (uvtGravable > 31000)      impuestoUVT = (uvtGravable - 31000) * 0.39 + 10352;
+  else if (uvtGravable > 18970) impuestoUVT = (uvtGravable - 18970) * 0.37 + 5901;
+  else if (uvtGravable > 8670)  impuestoUVT = (uvtGravable - 8670)  * 0.35 + 2296;
+  else if (uvtGravable > 4100)  impuestoUVT = (uvtGravable - 4100)  * 0.33 + 788;
+  else if (uvtGravable > 1700)  impuestoUVT = (uvtGravable - 1700)  * 0.28 + 116;
+  else if (uvtGravable > 1090)  impuestoUVT = (uvtGravable - 1090)  * 0.19;
+
+  const impuestoEstimado = impuestoUVT * CONSTANTES.UVT;
+  const metaRenta = Math.round(Math.max(impuestoEstimado - (retencionesYTD || 0), 0));
+  return { proyeccionAnual, metaRenta, debeDeclarar: true };
 }

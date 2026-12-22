@@ -57,23 +57,23 @@ export default function O1CreaCuenta() {
   }
 
   const errorMsg = {
-    exists:  'Ese correo ya está registrado. Inicia sesión o usa otro email.',
-    weak:   'La contraseña debe tener al menos 6 caracteres.',
+    exists: 'Ese correo ya está registrado. Inicia sesión o usa otro email.',
+    weak: 'La contraseña debe tener al menos 6 caracteres.',
     network: 'No se pudo completar el registro. Revisa tu conexión e inténtalo de nuevo.',
   }[error]
 
   return (
-    <div className="ob-screen">
-      <div className="ob-screen-main">
-        <h1 className="ob-question" style={{ marginBottom: 'var(--s2)' }}>
-          Crea tu cuenta
-        </h1>
-        <p className="ob-context">Nombre, correo y contraseña. Luego afinamos tu perfil fiscal.</p>
+    <div className="ob-screen" style={{ gap: 14 }}>
+      <p style={{ fontSize: 14, color: 'var(--txt-2)', lineHeight: 1.45, margin: 0 }}>
+        Nombre, correo y contraseña. Luego afinamos tu perfil fiscal.
+      </p>
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s4)', marginTop: 'var(--s5)' }}>
+      <div className="card" style={{ padding: 20 }}>
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div className="field">
-            <label className="field-label">Nombre</label>
+            <label className="field-label" htmlFor="o1c-name">Nombre</label>
             <input
+              id="o1c-name"
               type="text"
               className="q-input"
               value={name}
@@ -85,10 +85,11 @@ export default function O1CreaCuenta() {
           </div>
 
           <div className="field">
-            <label className="field-label">Correo</label>
+            <label className="field-label" htmlFor="o1c-email">Correo</label>
             <input
+              id="o1c-email"
               type="email"
-              className="q-input"
+              className={`q-input${error === 'exists' ? ' err' : ''}`}
               value={email}
               onChange={(e) => { setEmail(e.target.value); setError(null) }}
               placeholder="tu@correo.com"
@@ -98,17 +99,18 @@ export default function O1CreaCuenta() {
           </div>
 
           <div className="field">
-            <label className="field-label">Contraseña</label>
+            <label className="field-label" htmlFor="o1c-pwd">Contraseña</label>
             <div style={{ position: 'relative' }}>
               <input
+                id="o1c-pwd"
                 type={showPwd ? 'text' : 'password'}
-                className="q-input"
+                className={`q-input${error === 'weak' ? ' err' : ''}`}
                 value={password}
                 onChange={(e) => { setPassword(e.target.value); setError(null) }}
                 placeholder="Mínimo 6 caracteres"
                 autoComplete="new-password"
                 minLength={6}
-                style={{ paddingRight: '44px' }}
+                style={{ paddingRight: 68 }}
                 required
               />
               <button
@@ -116,17 +118,16 @@ export default function O1CreaCuenta() {
                 onClick={() => setShowPwd((v) => !v)}
                 style={{
                   position: 'absolute',
-                  right: 12,
+                  right: 10,
                   top: '50%',
                   transform: 'translateY(-50%)',
-                  background: 'none',
+                  background: 'transparent',
                   border: 'none',
                   cursor: 'pointer',
-                  color: 'var(--txt-m)',
-                  padding: 4,
+                  color: 'var(--txt-2)',
+                  padding: '6px 8px',
                   lineHeight: 1,
                   fontSize: 13,
-                  fontFamily: 'var(--font-body)',
                   fontWeight: 600,
                 }}
                 aria-label={showPwd ? 'Ocultar contraseña' : 'Mostrar contraseña'}
@@ -137,28 +138,49 @@ export default function O1CreaCuenta() {
           </div>
 
           {errorMsg && (
-            <p
+            <div
+              role="alert"
               style={{
-                fontSize: 'var(--t-sm)',
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 8,
+                padding: '10px 12px',
+                borderRadius: 14,
+                background: 'var(--fin-deduct-dim)',
                 color: 'var(--fin-deduct)',
-                fontFamily: 'var(--font-body)',
-                marginTop: 'calc(var(--s2) * -1)',
+                fontSize: 13,
+                fontWeight: 500,
                 lineHeight: 1.4,
               }}
             >
-              {errorMsg}
-            </p>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 1 }}>
+                <circle cx="12" cy="12" r="9" />
+                <line x1="12" y1="8" x2="12" y2="12" />
+                <line x1="12" y1="16" x2="12.01" y2="16" />
+              </svg>
+              <span>{errorMsg}</span>
+            </div>
           )}
 
           <button
             type="submit"
             className="btn btn-primary btn-full"
             disabled={loading}
-            style={{ marginTop: 'var(--s2)', opacity: loading ? 0.6 : 1 }}
+            style={{ marginTop: 4 }}
           >
             {loading ? 'Creando cuenta...' : 'Continuar'}
           </button>
         </form>
+      </div>
+
+      <div style={{ marginTop: 'auto', paddingTop: 4, display: 'flex', justifyContent: 'center' }}>
+        <button
+          type="button"
+          className="btn btn-ghost"
+          onClick={() => navigate('B1')}
+        >
+          ¿Ya tienes cuenta? Iniciar sesión
+        </button>
       </div>
     </div>
   )

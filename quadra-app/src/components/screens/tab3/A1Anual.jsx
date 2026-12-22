@@ -1,11 +1,10 @@
 import { useAppStore } from '../../../store/useAppStore'
+import { formatCompact, formatExact } from '../../../lib/formatUtils'
 const MONTH_LABELS_SHORT = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic']
 
 export default function A1Anual() {
   const { monthlyData, kpis, navigate, setSelectedAnnualMonth } = useAppStore()
   const max = Math.max(...monthlyData.map(m => m.amount), 1)
-  const fmt = n => n >= 1000000 ? `$${(n/1000000).toFixed(1)}M` : n >= 1000 ? `$${(n/1000).toFixed(0)}k` : '$0'
-  const fmtFull = n => '$' + Math.round(n).toLocaleString('es-CO')
 
   const ytd = kpis?.ytd || 0
   const currentYear = new Date().getFullYear()
@@ -15,7 +14,6 @@ export default function A1Anual() {
   const mesesConIngresos = realMonths.length || 1
 
   const bestMonthIdx = monthlyData.reduce((bestIdx, m, i) => m.amount > (monthlyData[bestIdx]?.amount || 0) ? i : bestIdx, -1)
-  const bestLabel = bestMonthIdx >= 0 ? `${MONTH_LABELS_SHORT[bestMonthIdx]} — ${fmt(monthlyData[bestMonthIdx].amount)}` : '—'
 
   const promedio = ytd / mesesConIngresos
   const proyeccion = promedio * 12
@@ -42,8 +40,8 @@ export default function A1Anual() {
 
         {/* Zone B — KPI principal (grows to fill vertical space) */}
         <div className="hero-card-kpi">
-          <div className="hero-amount hero-amount--lg">
-            {ytd > 0 ? fmtFull(ytd) : '$0'}
+          <div className="hero-amount">
+            {ytd > 0 ? formatExact(ytd) : '$0'}
           </div>
           <div className="hero-kpi-sublabel">Ingreso bruto acumulado</div>
           <div className="hero-sub" style={{ marginBottom: 0 }}>{rangoLabel}</div>
@@ -58,10 +56,10 @@ export default function A1Anual() {
             </span>
           </div>
           <div className="hero-year-bar-wrap">
-            <div className="hero-year-bar-track">
+            <div className="hero-year-bar-track" style={{ height: 6 }}>
               <div className="hero-year-bar-calendar" style={{ width: `${yearPct}%` }} />
               <div className="hero-year-bar-fill" style={{ width: `${realPct}%` }} />
-              <div className="hero-year-bar-dot" style={{ left: `${yearPct}%` }} />
+              <div className="hero-year-bar-dot" style={{ left: `${yearPct}%`, width: 12, height: 12, border: 'none' }} />
             </div>
           </div>
           <div className="hero-month-dots">
@@ -76,9 +74,9 @@ export default function A1Anual() {
                     'hero-month-dot',
                     hasFunds  ? 'hero-month-dot--filled'  : '',
                     isCurrent ? 'hero-month-dot--current' : '',
-                    isFuture  ? 'hero-month-dot--future'  : '',
                   ].filter(Boolean).join(' ')}
-                  title={`${MONTH_LABELS_SHORT[i]}${hasFunds ? ': ' + fmt(m.amount) : ''}`}
+                  style={{ border: 'none', ...(isFuture ? { opacity: 0.45 } : {}) }}
+                  title={`${MONTH_LABELS_SHORT[i]}${hasFunds ? ': ' + formatCompact(m.amount) : ''}`}
                 />
               )
             })}
@@ -100,21 +98,26 @@ export default function A1Anual() {
               </div>
               {bestMonthIdx >= 0 && (
                 <div className="hero-stat-sub hero-stat-sub--income">
-                  {fmt(monthlyData[bestMonthIdx].amount)}
+                  {formatCompact(monthlyData[bestMonthIdx].amount)}
                 </div>
               )}
             </div>
             <div className="hero-stat">
               <div className="hero-stat-lbl">Promedio</div>
-              <div className="hero-stat-val">{fmt(promedio)}</div>
+              <div className="hero-stat-val">{formatCompact(promedio)}</div>
             </div>
             <div className="hero-stat hero-stat--highlight">
               <div className="hero-stat-lbl">Proyección</div>
-              <div className="hero-stat-val hero-stat-val--projection">{fmt(proyeccion)}</div>
+              <div className="hero-stat-val hero-stat-val--projection">{formatCompact(proyeccion)}</div>
             </div>
           </div>
         ) : (
-          <div className="hero-empty-hint">Registra tu primer ingreso para ver estadísticas</div>
+          <div
+            className="hero-empty-hint"
+            style={{ color: 'rgba(255, 255, 255, 0.72)', borderTopColor: 'rgba(255, 255, 255, 0.12)' }}
+          >
+            Registra tu primer ingreso para ver estadísticas
+          </div>
         )}
       </div>
 
@@ -146,16 +149,18 @@ export default function A1Anual() {
               return (
                 <button
                   key={i}
-                  className={`bar-col${isActive ? ' is-active' : ''}${isProjEmpty ? ' is-projected' : ''}`}
+                  type="button"
+                  className={`bar-col${isActive ? ' is-active' : ''}`}
+                  style={isProjEmpty ? { opacity: 0.58 } : undefined}
                   onClick={() => {
                     if (m.projected) return
                     setSelectedAnnualMonth(i)
                     navigate('A2')
                   }}
                   disabled={m.projected}
-                  aria-label={`${m.month}: ${m.amount > 0 ? fmt(m.amount) : 'Proyectado'}`}
+                  aria-label={`${m.month}: ${m.amount > 0 ? formatCompact(m.amount) : 'Proyectado'}`}
                 >
-                  <div className="bar-value">{m.amount > 0 ? fmt(m.amount) : ''}</div>
+                  <div className="bar-value">{m.amount > 0 ? formatCompact(m.amount) : ''}</div>
                   <div className="bar-track">
                     <div className="bar-fill" style={{ height: `${percent}%` }} />
                   </div>
@@ -166,13 +171,13 @@ export default function A1Anual() {
           </div>
         </div>
         <div className="year-chart-legend">
-          <span className="year-chart-chip"><span className="year-chart-dot real" />Real</span>
-          <span className="year-chart-chip"><span className="year-chart-dot active" />Mes actual</span>
-          <span className="year-chart-chip"><span className="year-chart-dot projected" />Proyectado</span>
+          <span className="year-chart-chip"><span className="year-chart-dot real" style={{ width: 6, height: 6, borderRadius: 9999 }} />Real</span>
+          <span className="year-chart-chip"><span className="year-chart-dot active" style={{ width: 6, height: 6, borderRadius: 9999 }} />Mes actual</span>
+          <span className="year-chart-chip"><span className="year-chart-dot projected" style={{ width: 6, height: 6, borderRadius: 9999 }} />Proyectado</span>
         </div>
       </div>
 
-      <button className="btn btn-secondary btn-full" onClick={() => navigate('A3')}>Ver resumen anual</button>
+      <button type="button" className="btn btn-secondary btn-full" onClick={() => navigate('A3')}>Ver resumen anual</button>
     </div>
   )
 }

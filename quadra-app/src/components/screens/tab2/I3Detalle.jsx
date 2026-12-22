@@ -1,15 +1,60 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useAppStore } from '../../../store/useAppStore'
 import { getPaymentDateLabel } from '../../../lib/dateUtils'
+import { formatExact } from '../../../lib/formatUtils'
+import ContextualHelp from '../../ui/ContextualHelp'
+import StatusCard from '../../ui/StatusCard'
+
+const DIALOG_CLOSE_MS = 200
+const fmt = (n) => formatExact(Math.abs(n || 0))
+const fmtSigned = (n) => (Number(n) < 0 ? '−' : '') + fmt(n)
+
+function TlIcon({ type, isLast }) {
+  const color = isLast ? '#0B0F14' : 'var(--txt-m)'
+  if (type === 'doc') {
+    return (
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
+        <polyline points="14 2 14 8 20 8" />
+      </svg>
+    )
+  }
+  if (type === 'calc') {
+    return (
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="4" y="2" width="16" height="20" rx="2" />
+        <line x1="8" y1="6" x2="16" y2="6" />
+        <line x1="8" y1="10" x2="16" y2="10" />
+        <line x1="8" y1="14" x2="12" y2="14" />
+      </svg>
+    )
+  }
+  if (type === 'shield') {
+    return (
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+      </svg>
+    )
+  }
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="20 6 9 17 4 12" />
+    </svg>
+  )
+}
 
 export default function I3Detalle() {
-  const { payments, selectedPaymentId, navigate, removePayment, showToast } = useAppStore()
-  const [tab, setTab]               = useState('timeline')
+  const { payments, selectedPaymentId, navigate, switchTab, removePayment, showToast } = useAppStore()
+  const [tab, setTab] = useState('timeline')
   const [showDelDialog, setShowDelDialog] = useState(false)
+  const [dialogClosing, setDialogClosing] = useState(false)
+  const overlayRef = useRef(null)
+  const dialogRef = useRef(null)
+  const closeTimerRef = useRef(null)
 
-  const p              = payments.find((x) => x.id === selectedPaymentId) || payments[0]
-  const isPilaPayment  = p?.type === 'pila'
-  const fmt            = (n) => '$' + Math.round(Math.abs(n || 0)).toLocaleString('es-CO')
+  const p = payments.find((x) => x.id === selectedPaymentId) || payments[0]
+  const isPilaPayment = p?.type === 'pila'
   const paymentDateLabel = getPaymentDateLabel(p)
 
   const paymentMethodLabel = useMemo(() => {
@@ -26,190 +71,296 @@ export default function I3Detalle() {
       return [
         {
           icon: 'doc',
-          date:  paymentDateLabel,
+          date: paymentDateLabel,
           label: 'Quadra registró tu pago de PILA',
-          note:  [p.periodLabel ? `Período ${p.periodLabel}` : null, paymentMethodLabel].filter(Boolean).join(' · '),
-          last:  false,
+          note: [p.periodLabel ? `Período ${p.periodLabel}` : null, paymentMethodLabel].filter(Boolean).join(' · '),
+          last: false,
         },
         {
           icon: 'shield',
-          date:  paymentDateLabel,
+          date: paymentDateLabel,
           label: `Se pagó ${fmt(p.pila)} de seguridad social`,
-          note:  'Este movimiento usa el dinero que Quadra ya había reservado para tu PILA.',
-          last:  false,
+          note: 'Este movimiento usa el dinero que Quadra ya había reservado para tu PILA.',
+          last: false,
         },
         {
           icon: 'check',
-          date:  paymentDateLabel,
-          label: `Impacto en tu disponible: ${fmt(p.disponible)}`,
-          note:  'El saldo disponible baja porque este pago ya fue ejecutado.',
-          last:  true,
+          date: paymentDateLabel,
+          label: `Impacto en tu disponible: ${fmtSigned(p.disponible)}`,
+          note: Number(p.disponible) < 0 ? 'El saldo disponible baja porque este pago ya fue ejecutado.' : 'Ya estaba reservado al registrar tus ingresos.',
+          last: true,
         },
       ]
     }
     return [
       {
         icon: 'doc',
-        date:  paymentDateLabel,
+        date: paymentDateLabel,
         label: 'Quadra registró tu pago',
-        note:  `${p.client} · ${paymentMethodLabel}`,
-        last:  false,
+        note: [p.client, paymentMethodLabel].filter(Boolean).join(' · '),
+        last: false,
       },
       {
         icon: 'calc',
-        date:  paymentDateLabel,
+        date: paymentDateLabel,
         label: 'Cálculo completado',
-        note:  `Retención: ${fmt(p.retencion)} · PILA: ${fmt(p.pila)} · Reserva: ${fmt(p.reserva)}. Ver pestaña Detalles para IBC y aportes.`,
-        last:  false,
+        note: `Retención ${fmt(p.retencion)} · PILA ${fmt(p.pila)} · Renta ${fmt(p.reserva)}`,
+        last: false,
       },
       {
         icon: 'check',
-        date:  paymentDateLabel,
+        date: paymentDateLabel,
         label: `Tu disponible real: ${fmt(p.disponible)}`,
-        note:  'Este es el dinero que puedes usar hoy después de separar tus obligaciones.',
-        last:  true,
+        note: 'Libre para usar hoy después de separar tus obligaciones.',
+        last: true,
       },
     ]
-  }, [p, paymentDateLabel, paymentMethodLabel])
+  }, [p, isPilaPayment, paymentDateLabel, paymentMethodLabel])
+
+  const closeDelDialog = useCallback(() => {
+    if (dialogClosing) return
+    setDialogClosing(true)
+    if (overlayRef.current) {
+      overlayRef.current.style.transition = `opacity ${DIALOG_CLOSE_MS}ms ease`
+      overlayRef.current.style.opacity = '0'
+    }
+    if (dialogRef.current) {
+      dialogRef.current.style.transition = `transform ${DIALOG_CLOSE_MS}ms cubic-bezier(0.4, 0, 1, 1), opacity ${DIALOG_CLOSE_MS}ms ease`
+      dialogRef.current.style.transform = 'translateY(8px) scale(0.95)'
+      dialogRef.current.style.opacity = '0'
+    }
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
+    closeTimerRef.current = setTimeout(() => {
+      setShowDelDialog(false)
+      setDialogClosing(false)
+    }, DIALOG_CLOSE_MS)
+  }, [dialogClosing])
+
+  useEffect(() => () => {
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
+  }, [])
+
+  useEffect(() => {
+    if (!showDelDialog) return
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        closeDelDialog()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [showDelDialog, closeDelDialog])
 
   const handleDelete = () => {
     setShowDelDialog(false)
+    setDialogClosing(false)
     if (p?.id) removePayment(p.id)
     showToast({ type: 'success', message: 'Pago eliminado' })
-    navigate('I1')
+    switchTab(1)
   }
 
-  // Íconos para cada paso del timeline
-  const TlIcon = ({ type, isLast }) => {
-    const color = isLast ? '#fff' : 'var(--txt-m)'
-    if (type === 'doc') return (
-      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.5">
-        <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/>
-      </svg>
-    )
-    if (type === 'calc') return (
-      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.5">
-        <rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="12" y2="14"/>
-      </svg>
-    )
-    if (type === 'shield') return (
-      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.5">
-        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-      </svg>
-    )
-    // check
+  if (!p) {
     return (
-      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="3">
-        <polyline points="20,6 9,17 4,12"/>
-      </svg>
+      <div className="q-body-inner">
+        <StatusCard
+          variant="empty"
+          title="Movimiento no encontrado"
+          description="Este pago ya no está disponible o fue eliminado."
+          actions={(
+            <button type="button" className="btn btn-primary btn-full" onClick={() => switchTab(1)}>
+              Volver a Mis Ingresos
+            </button>
+          )}
+        />
+      </div>
     )
   }
 
-  if (!p) return null
+  const phoneEl = typeof document !== 'undefined' ? document.querySelector('.q-phone') : null
 
   return (
-    <div style={{ position: 'relative' }}>
-
-      {/* ── Dialog eliminar ── */}
-      {showDelDialog && (
-        <div className="dialog-overlay">
-          <div className="dialog">
+    <div className="q-body-inner">
+      {/* ── Dialog eliminar — portado a .q-phone ── */}
+      {showDelDialog && phoneEl && createPortal(
+        <div ref={overlayRef} className="dialog-overlay" onClick={closeDelDialog}>
+          <div
+            ref={dialogRef}
+            className="dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label="¿Eliminar este pago?"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="dialog-body">
-              <div className="dialog-icon-wrap" style={{ background: 'rgba(220,38,38,0.08)', border: '1px solid rgba(220,38,38,0.18)' }}>
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--fin-deduct)" strokeWidth="2">
-                  <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/>
+              <div
+                className="dialog-icon"
+                style={{
+                  background: 'rgba(239, 68, 68, 0.12)',
+                  color: '#EF4444',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  margin: '0 auto 14px',
+                }}
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="3 6 5 6 21 6" />
+                  <path d="M19 6l-1 14H6L5 6" />
                 </svg>
               </div>
               <div className="dialog-title">¿Eliminar este pago?</div>
               <div className="dialog-desc">Esta acción no se puede deshacer. El cálculo será revertido.</div>
             </div>
-            <div className="dialog-actions">
-              <button className="dbtn dbtn-destructive" onClick={handleDelete}>Sí, eliminar</button>
-              <button className="dbtn dbtn-ghost" onClick={() => setShowDelDialog(false)}>Cancelar</button>
+            <div className="dialog-btns">
+              <button type="button" className="dbtn dbtn-danger" onClick={handleDelete}>
+                Sí, eliminar
+              </button>
+              <button type="button" className="dbtn dbtn-ghost" onClick={closeDelDialog}>
+                Cancelar
+              </button>
             </div>
           </div>
-        </div>
+        </div>,
+        phoneEl
       )}
 
-      {/* ── Header premium ── */}
-      <div className="i3-header-card">
-        {/* Ícono de tipo */}
-        <div
-          className="i3-header-icon"
-          style={{ background: isPilaPayment ? 'rgba(180,83,9,0.10)' : 'rgba(22,163,74,0.10)' }}
-        >
-          {isPilaPayment ? (
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--fin-reserve)" strokeWidth="2">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-            </svg>
-          ) : (
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--fin-income)" strokeWidth="2">
-              <path d="M18 15l-6-6-6 6"/>
-            </svg>
-          )}
+      {/* ── Obsidian Hero Card ── */}
+      <div className="hero-card">
+        <div style={{ marginBottom: 14 }}>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '5px 12px',
+              borderRadius: 9999,
+              background: isPilaPayment ? 'rgba(251, 191, 36, 0.18)' : 'rgba(184, 242, 0, 0.16)',
+              color: isPilaPayment ? '#FBBF24' : '#B8F200',
+              fontSize: 12,
+              fontWeight: 700,
+            }}
+          >
+            {isPilaPayment ? (
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                <path d="m9 12 2 2 4-4" />
+              </svg>
+            ) : (
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+            )}
+            {isPilaPayment ? 'Pago PILA' : 'Disponible real'}
+          </span>
         </div>
 
-        {/* Monto principal */}
-        <div className="i3-header-amount" style={{ color: isPilaPayment ? 'var(--fin-reserve)' : 'var(--txt)' }}>
-          {isPilaPayment ? `−${fmt(p.pila)}` : fmt(p.gross)} COP
+        <div className="hero-amount">
+          {isPilaPayment ? `−${fmt(p.pila)}` : fmt(p.gross)}
         </div>
 
-        {/* Disponible real (solo ingresos) */}
-        {!isPilaPayment && (
-          <div className="i3-header-disponible">
-            Disponible real {fmt(p.disponible)}
+        {!isPilaPayment ? (
+          <div className="hero-sub">
+            Disponible real <strong style={{ color: '#B8F200', fontWeight: 700 }}>{fmt(p.disponible)}</strong> · COP
           </div>
+        ) : (
+          <div className="hero-sub">Seguridad social · COP</div>
         )}
 
-        {/* Chips de metadata */}
-        <div className="i3-header-chips">
-          {/* Cliente o período */}
-          <div className="i3-header-chip">
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 14 }}>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              padding: '5px 10px',
+              background: 'rgba(255, 255, 255, 0.09)',
+              borderRadius: 9999,
+              fontSize: 11.5,
+              fontWeight: 500,
+              color: 'rgba(255, 255, 255, 0.86)',
+            }}
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
             </svg>
             {isPilaPayment ? (p.periodLabel || 'Pago PILA') : (p.client || 'Sin cliente')}
-          </div>
-          {/* Fecha */}
-          <div className="i3-header-chip">
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+          </span>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              padding: '5px 10px',
+              background: 'rgba(255, 255, 255, 0.09)',
+              borderRadius: 9999,
+              fontSize: 11.5,
+              fontWeight: 500,
+              color: 'rgba(255, 255, 255, 0.86)',
+            }}
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="4" width="18" height="18" rx="2" />
+              <line x1="16" y1="2" x2="16" y2="6" />
+              <line x1="8" y1="2" x2="8" y2="6" />
+              <line x1="3" y1="10" x2="21" y2="10" />
             </svg>
             {paymentDateLabel}
-          </div>
-          {/* Método */}
-          <div className="i3-header-chip">
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/>
+          </span>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              padding: '5px 10px',
+              background: 'rgba(255, 255, 255, 0.09)',
+              borderRadius: 9999,
+              fontSize: 11.5,
+              fontWeight: 500,
+              color: 'rgba(255, 255, 255, 0.86)',
+            }}
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="1" y="4" width="22" height="16" rx="2" />
+              <line x1="1" y1="10" x2="23" y2="10" />
             </svg>
             {paymentMethodLabel}
-          </div>
+          </span>
         </div>
       </div>
 
-      {/* ── Tabs ── */}
-      <div style={{ padding: 'var(--s4) var(--s5)' }}>
-        <div className="seg-ctrl">
-          <button className={`seg-btn${tab === 'timeline' ? ' active' : ''}`} onClick={() => setTab('timeline')}>
-            Actualizaciones
-          </button>
-          <button className={`seg-btn${tab === 'details' ? ' active' : ''}`} onClick={() => setTab('details')}>
-            Detalles
-          </button>
-        </div>
+      {/* ── Segmented Switcher (.seg) ── */}
+      <div className="seg seg-ctrl" style={{ display: 'flex', gap: 4 }}>
+        <button
+          type="button"
+          className={`seg-btn${tab === 'timeline' ? ' active' : ''}`}
+          style={{ flex: 1, borderBottom: 'none', marginBottom: 0, height: 36 }}
+          onClick={() => setTab('timeline')}
+        >
+          Actualizaciones
+        </button>
+        <button
+          type="button"
+          className={`seg-btn${tab === 'details' ? ' active' : ''}`}
+          style={{ flex: 1, borderBottom: 'none', marginBottom: 0, height: 36 }}
+          onClick={() => setTab('details')}
+        >
+          Detalles
+        </button>
       </div>
 
-      {/* ── Timeline ── */}
+      {/* ── Timeline Tab ── */}
       {tab === 'timeline' && (
-        <div className="tx-timeline">
+        <div className="card tx-timeline" style={{ padding: '18px 16px' }}>
           {timelineItems.map((item, i) => (
             <div key={i} className="tl-row">
-              <div className="tl-left">
+              <div className="tl-left" style={{ width: 28 }}>
                 <div
                   className="tl-check"
                   style={item.last
-                    ? { background: 'var(--volt-text)', width: 26, height: 26 }
-                    : { background: 'var(--surf-2)', border: '1.5px solid var(--border)' }
+                    ? { background: '#B8F200', width: 28, height: 28, borderRadius: 10 }
+                    : { background: 'var(--surf-2)', width: 26, height: 26, borderRadius: 10, border: 'none' }
                   }
                 >
                   <TlIcon type={item.icon} isLast={item.last} />
@@ -217,7 +368,7 @@ export default function I3Detalle() {
                 {!item.last && <div className="tl-line-seg" />}
               </div>
               <div className="tl-content">
-                <div className="tl-date" style={item.last ? { color: 'var(--volt-text)' } : {}}>
+                <div className="tl-date" style={{ color: item.last ? '#16A34A' : 'var(--txt-m)' }}>
                   {item.date}
                 </div>
                 <div className="tl-label">
@@ -225,11 +376,7 @@ export default function I3Detalle() {
                 </div>
                 {item.note && (
                   <div
-                    className="tl-note"
-                    style={item.last
-                      ? { background: 'var(--volt-dim)', border: '1px solid var(--volt-border)', borderRadius: 'var(--r-md)', padding: '6px 8px', marginTop: 4 }
-                      : {}
-                    }
+                    className={item.last ? 'tl-note tl-note--final' : 'tl-note tl-note--subtle'}
                   >
                     {item.note}
                   </div>
@@ -240,30 +387,30 @@ export default function I3Detalle() {
         </div>
       )}
 
-      {/* ── Detalles ── */}
+      {/* ── Details Tab ── */}
       {tab === 'details' && (
-        <div className="tx-detail-data" style={{ padding: '0 var(--s5) var(--s5)' }}>
-          <div style={{ fontSize: 'var(--t-sm)', fontWeight: 700, color: 'var(--txt)', marginBottom: 'var(--s4)', fontFamily: 'var(--font-display)' }}>
+        <div className="card tx-detail-data">
+          <div className="card-title" style={{ marginBottom: 12 }}>
             {isPilaPayment ? 'Detalle del movimiento' : 'Detalles del cálculo'}
           </div>
 
           {isPilaPayment ? (
             [
-              { l: 'Valor pagado de PILA', v: `−${fmt(p.pila)}`, c: 'var(--fin-reserve)' },
-              { l: 'Impacto en disponible',  v: fmt(p.disponible), c: 'var(--fin-reserve)' },
-              { l: 'Retención aplicada',     v: fmt(p.retencion),  c: null },
-              { l: 'Reserva renta afectada', v: fmt(p.reserva),    c: null },
+              { l: 'Valor pagado de PILA', v: `−${fmt(p.pila)}`, c: '#D97706' },
+              { l: 'Impacto en disponible', v: fmtSigned(p.disponible), c: Number(p.disponible) < 0 ? '#D97706' : undefined },
+              { l: 'Retención aplicada', v: fmt(p.retencion) },
+              { l: 'Reserva renta afectada', v: fmt(p.reserva) },
             ].map((row, i, rows) => (
-              <div key={row.l} className="tx-drow" style={i === rows.length - 1 ? { borderBottom: 'none' } : {}}>
+              <div key={row.l} className="tx-drow" style={i === rows.length - 1 ? { borderBottom: 'none' } : undefined}>
                 <span className="tx-drow-l">{row.l}</span>
-                <span className="tx-drow-v" style={row.c ? { color: row.c } : {}}>{row.v}</span>
+                <span className="tx-drow-v" style={row.c ? { color: row.c } : undefined}>{row.v}</span>
               </div>
             ))
           ) : (
             <>
               <div className="tx-drow">
                 <span className="tx-drow-l">Pago bruto recibido</span>
-                <span className="tx-drow-v" style={{ color: 'var(--fin-income)' }}>{fmt(p.gross)}</span>
+                <span className="tx-drow-v" style={{ color: '#16A34A' }}>{fmt(p.gross)}</span>
               </div>
               <div className="tx-drow">
                 <div className="tx-drow-l" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
@@ -274,87 +421,126 @@ export default function I3Detalle() {
                     </span>
                   )}
                 </div>
-                <span className="tx-drow-v" style={{ color: 'var(--fin-deduct)' }}>−{fmt(p.retencion)}</span>
+                <span className="tx-drow-v" style={{ color: p.retencion > 0 ? '#DC2626' : 'var(--txt-m)' }}>
+                  {p.retencion > 0 ? `−${fmt(p.retencion)}` : '$0'}
+                </span>
               </div>
 
-              {/* PILA detalle o simple */}
               {p.pilaDetalle && p.pila > 0 ? (
-                <div className="card pila-mes-blk" style={{ margin: 'var(--s3) 0', padding: 'var(--s4)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', background: 'var(--bg-subtle)' }}>
-                  <div style={{ fontSize: 12, fontWeight: 800, fontFamily: 'var(--font-display)', marginBottom: 6 }}>PILA (seguridad social)</div>
-                  <p className="i3-legal-hint" style={{ fontSize: 10, lineHeight: 1.5, color: 'var(--txt-2)', marginBottom: 10 }}>
-                    Salud 12,5% y pensión 16% se aplican sobre el <strong>IBC</strong>, no sobre el 100% de la factura. IBC del mes = 40% de ingresos (con ajustes legales).
-                  </p>
+                <div
+                  className="pila-mes-blk"
+                  style={{
+                    margin: '10px 0',
+                    padding: '12px 14px',
+                    borderRadius: 16,
+                    background: 'var(--surf-1)',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--txt)' }}>
+                      PILA (seguridad social)
+                    </span>
+                  </div>
+                  <div style={{ marginBottom: 8 }}>
+                    <ContextualHelp
+                      term="¿Cómo se calcula el IBC?"
+                      explanation="Salud 12,5% y pensión 16% se aplican sobre el IBC (40% de tus ingresos con ajustes legales), no sobre el 100% de la factura."
+                    />
+                  </div>
                   {[
-                    { l: 'IBC del mes (base)', v: fmt(p.pilaDetalle.ibc), c: null },
-                    { l: 'Salud 12,5% del IBC', v: `−${fmt(p.pilaDetalle.salud)}`, c: 'var(--fin-reserve)' },
-                    { l: 'Pensión 16% del IBC', v: `−${fmt(p.pilaDetalle.pension)}`, c: 'var(--fin-reserve)' },
-                    { l: 'ARL riesgo I',         v: `−${fmt(p.pilaDetalle.arl)}`, c: 'var(--fin-reserve)' },
-                    { l: 'Obligación del mes',   v: `−${fmt(p.pilaDetalle.obligacionMensual)}`, c: null, bold: true },
+                    { l: 'IBC del mes (base)', v: fmt(p.pilaDetalle.ibc) },
+                    { l: 'Salud 12,5% del IBC', v: `−${fmt(p.pilaDetalle.salud)}`, c: '#D97706' },
+                    { l: 'Pensión 16% del IBC', v: `−${fmt(p.pilaDetalle.pension)}`, c: '#D97706' },
+                    { l: 'ARL riesgo I', v: `−${fmt(p.pilaDetalle.arl)}`, c: '#D97706' },
+                    { l: 'Obligación del mes', v: `−${fmt(p.pilaDetalle.obligacionMensual)}`, bold: true },
                     ...(p.pilaDetalle.yaReservadoMes > 0
                       ? [{ l: 'Ya reservado en el mes', v: `−${fmt(p.pilaDetalle.yaReservadoMes)}`, c: 'var(--txt-m)' }]
                       : []),
                   ].map(({ l, v, c, bold }) => (
                     <div key={l} className="tx-drow" style={{ border: 'none', padding: '3px 0' }}>
-                      <span className="tx-drow-l" style={bold ? { fontWeight: 800 } : {}}>{l}</span>
-                      <span className="tx-drow-v" style={{ ...(c ? { color: c } : {}), ...(bold ? { fontWeight: 800 } : {}) }}>{v}</span>
+                      <span className="tx-drow-l" style={bold ? { fontWeight: 600, color: 'var(--txt)' } : undefined}>{l}</span>
+                      <span className="tx-drow-v" style={{ ...(c ? { color: c } : undefined), ...(bold ? { fontWeight: 700 } : undefined) }}>{v}</span>
                     </div>
                   ))}
-                  <div className="tx-drow" style={{ border: 'none', padding: '6px 0 0', marginTop: 4, borderTop: '1px solid var(--border)' }}>
-                    <span className="tx-drow-l" style={{ fontWeight: 800 }}>Reservado en este pago</span>
-                    <span className="tx-drow-v" style={{ color: 'var(--fin-reserve)', fontWeight: 800 }}>−{fmt(p.pila)}</span>
+                  <div
+                    className="tx-drow"
+                    style={{
+                      border: 'none',
+                      padding: '8px 0 0',
+                      marginTop: 6,
+                      borderTop: '1px solid var(--c-divider, rgba(11, 15, 20, 0.06))',
+                    }}
+                  >
+                    <span className="tx-drow-l" style={{ fontWeight: 600, color: 'var(--txt)' }}>Reservado en este pago</span>
+                    <span className="tx-drow-v" style={{ color: '#D97706', fontWeight: 700 }}>−{fmt(p.pila)}</span>
                   </div>
                 </div>
               ) : p.pila > 0 ? (
                 <div className="tx-drow">
                   <span className="tx-drow-l">PILA (total reservado)</span>
-                  <span className="tx-drow-v" style={{ color: 'var(--fin-reserve)' }}>−{fmt(p.pila)}</span>
+                  <span className="tx-drow-v" style={{ color: '#D97706' }}>−{fmt(p.pila)}</span>
                 </div>
               ) : null}
 
               <div className="tx-drow">
                 <span className="tx-drow-l">Reserva declaración renta</span>
-                <span className="tx-drow-v" style={{ color: 'var(--fin-reserve)' }}>−{fmt(p.reserva)}</span>
+                <span className="tx-drow-v" style={{ color: p.reserva > 0 ? 'var(--txt)' : 'var(--txt-m)' }}>
+                  {p.reserva > 0 ? `−${fmt(p.reserva)}` : '$0'}
+                </span>
               </div>
-              <div className="tx-drow" style={{ borderBottom: 'none', background: 'var(--volt-dim)', borderRadius: 'var(--r-md)', padding: '10px 12px', marginTop: 'var(--s2)' }}>
-                <span className="tx-drow-l" style={{ fontWeight: 700, color: 'var(--volt-text)' }}>Disponible real</span>
-                <span className="tx-drow-v" style={{ color: 'var(--volt-text)', fontWeight: 900, fontSize: 'var(--t-md)' }}>{fmt(p.disponible)}</span>
+              <div
+                className="tx-drow"
+                style={{
+                  borderBottom: 'none',
+                  borderTop: '1px solid var(--c-divider, rgba(11, 15, 20, 0.06))',
+                  paddingTop: 12,
+                  marginTop: 4,
+                }}
+              >
+                <span className="tx-drow-l" style={{ fontWeight: 600, color: 'var(--txt)' }}>Disponible real</span>
+                <span className="tx-drow-v" style={{ color: 'var(--txt)', fontWeight: 700, fontSize: 16 }}>{fmt(p.disponible)}</span>
               </div>
             </>
           )}
 
           {/* Datos del pago */}
           <div className="card-divider" />
-          <div style={{ fontSize: 'var(--t-sm)', fontWeight: 700, color: 'var(--txt)', marginBottom: 'var(--s4)', fontFamily: 'var(--font-display)' }}>
+          <div className="card-title" style={{ marginBottom: 12 }}>
             Datos del pago
           </div>
           {(isPilaPayment
             ? [
                 { icon: 'user', l: 'Concepto', v: p.client || 'Pago PILA' },
-                { icon: 'cal',  l: 'Período',  v: p.periodLabel || 'Mes en curso' },
-                { icon: 'cal',  l: 'Fecha',    v: paymentDateLabel },
-                { icon: 'card', l: 'Método',   v: paymentMethodLabel },
+                { icon: 'cal', l: 'Período', v: p.periodLabel || 'Mes en curso' },
+                { icon: 'cal', l: 'Fecha', v: paymentDateLabel },
+                { icon: 'card', l: 'Método', v: paymentMethodLabel },
               ]
             : [
                 { icon: 'user', l: 'Cliente', v: p.client || '—' },
-                { icon: 'cal',  l: 'Fecha',   v: paymentDateLabel },
-                { icon: 'card', l: 'Método',  v: paymentMethodLabel },
+                { icon: 'cal', l: 'Fecha', v: paymentDateLabel },
+                { icon: 'card', l: 'Método', v: paymentMethodLabel },
               ]
           ).map((row, i, rows) => (
-            <div key={i} className="tx-drow" style={i === rows.length - 1 ? { borderBottom: 'none' } : {}}>
-              <span className="tx-drow-l" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <div key={row.l} className="tx-drow" style={i === rows.length - 1 ? { borderBottom: 'none' } : undefined}>
+              <span className="tx-drow-l" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 {row.icon === 'user' && (
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--txt-m)" strokeWidth="2">
-                    <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--txt-m)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" />
+                    <circle cx="12" cy="7" r="4" />
                   </svg>
                 )}
                 {row.icon === 'cal' && (
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--txt-m)" strokeWidth="2">
-                    <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--txt-m)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="2" />
+                    <line x1="16" y1="2" x2="16" y2="6" />
+                    <line x1="8" y1="2" x2="8" y2="6" />
+                    <line x1="3" y1="10" x2="21" y2="10" />
                   </svg>
                 )}
                 {row.icon === 'card' && (
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--txt-m)" strokeWidth="2">
-                    <rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--txt-m)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="1" y="4" width="22" height="16" rx="2" />
+                    <line x1="1" y1="10" x2="23" y2="10" />
                   </svg>
                 )}
                 {row.l}
@@ -365,17 +551,18 @@ export default function I3Detalle() {
         </div>
       )}
 
-      {/* ── Footer compacto ── */}
-      <div className="tx-detail-footer">
-        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 'var(--s3)', padding: 'var(--s2) 0' }}>
-          <button className="btn btn-ghost btn-sm" onClick={() => navigate('D2')}>
-            ¿Cómo se calculó esto?
-          </button>
-          <span style={{ color: 'var(--border-m)', fontSize: 'var(--t-sm)' }}>·</span>
-          <button className="btn btn-ghost btn-sm" style={{ color: 'var(--fin-deduct)' }} onClick={() => setShowDelDialog(true)}>
-            Eliminar
-          </button>
-        </div>
+      {/* ── Footer acciones DS v2 ── */}
+      <div className="i3-footer-actions">
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate('D2')}>
+          ¿Cómo se calculó esto?
+        </button>
+        <button
+          type="button"
+          className="btn btn-sm i3-delete-pill"
+          onClick={() => { setDialogClosing(false); setShowDelDialog(true) }}
+        >
+          Eliminar
+        </button>
       </div>
     </div>
   )

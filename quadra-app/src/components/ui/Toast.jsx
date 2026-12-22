@@ -1,13 +1,12 @@
 import { useAppStore } from '../../store/useAppStore'
-import { IconX, IconCheck, IconArrowUp, IconArrowDown, IconInfo, IconZap } from './Icons'
 
 export default function ToastContainer() {
   const { toasts, dismissToast } = useAppStore()
   if (toasts.length === 0) return null
 
   return (
-    <div className="toast-container">
-      {toasts.map(toast => (
+    <div className="q-toast-stack" aria-live="polite">
+      {toasts.map((toast) => (
         <ToastItem key={toast.id} toast={toast} onDismiss={() => dismissToast(toast.id)} />
       ))}
     </div>
@@ -15,32 +14,36 @@ export default function ToastContainer() {
 }
 
 export function ToastItem({ toast, onDismiss }) {
-  const variantClass = {
-    success: 'toast-success',
-    error:   'toast-error',
-    warning: 'toast-error',
-    info:    'toast-info',
-  }[toast.type] || 'toast-info'
+  const type = toast.type === 'warning' ? 'error' : (toast.type || 'info')
 
-  const ToastIcon = {
-    success: IconCheck,
-    error:   IconX,
-    info:    IconInfo,
-  }[toast.type] || IconInfo
+  const icon = type === 'success' ? (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="20 6 9 17 4 12"/>
+    </svg>
+  ) : type === 'error' ? (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round">
+      <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+    </svg>
+  ) : (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+      <circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/><circle cx="12" cy="8" r="0.5" fill="currentColor"/>
+    </svg>
+  )
 
   return (
-    <div className={`toast ${variantClass}`} role="alert">
-      <div className="toast-icon">
-        <ToastIcon />
-      </div>
-      <span className="toast-text">{toast.message}</span>
+    <div className={`q-toast is-${type}`} role="alert">
+      <span className="q-toast-dot">{icon}</span>
+      <span className="q-toast-msg">{toast.message}</span>
       {toast.action && (
-        <button type="button" className="toast-action" onClick={toast.action.fn}>{toast.action.label}</button>
+        <button type="button" className="q-toast-action" onClick={toast.action.fn}>
+          {toast.action.label}
+        </button>
       )}
-      <button className="toast-dismiss" onClick={onDismiss} aria-label="Cerrar">
-        <IconX />
+      <button type="button" className="q-toast-close" onClick={onDismiss} aria-label="Cerrar">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
       </button>
-      {toast.type !== 'error' && <div className="toast-progress" />}
     </div>
   )
 }

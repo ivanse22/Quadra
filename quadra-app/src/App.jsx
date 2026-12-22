@@ -12,12 +12,12 @@ const QUICK_ACTIONS = [
     id: 'nuevo-pago',
     label: 'Nuevo pago',
     desc: 'Registrar un ingreso',
-    color: 'var(--volt-text)',
-    bg: 'var(--volt-dim)',
-    border: 'var(--volt-border)',
+    color: '#0B0F14',
+    bg: '#B8F200',
+    border: 'transparent',
     icon: (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-        <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round">
+        <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
       </svg>
     ),
     action: (navigate) => navigate('I2'),
@@ -26,12 +26,13 @@ const QUICK_ACTIONS = [
     id: 'pagar-pila',
     label: 'Pagar PILA',
     desc: 'Salud y pensión',
-    color: 'var(--fin-reserve)',
-    bg: 'var(--fin-reserve-dim)',
-    border: 'var(--fin-reserve-border)',
+    color: '#D97706',
+    bg: 'rgba(217, 119, 6, 0.12)',
+    border: 'transparent',
     icon: (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        <path d="m9 12 2 2 4-4"/>
       </svg>
     ),
     action: (navigate) => navigate('D3'),
@@ -40,13 +41,12 @@ const QUICK_ACTIONS = [
     id: 'reserva-renta',
     label: 'Reserva renta',
     desc: 'Dinero para tu declaración',
-    color: 'var(--fin-income)',
-    bg: 'var(--fin-income-dim)',
-    border: 'var(--fin-income-border)',
+    color: '#334155',
+    bg: 'rgba(51, 65, 85, 0.10)',
+    border: 'transparent',
     icon: (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-        <path d="M9 12l2 2 4-4"/>
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11M8 14v3M12 14v3M16 14v3"/>
       </svg>
     ),
     action: (navigate) => navigate('D4'),
@@ -55,14 +55,13 @@ const QUICK_ACTIONS = [
     id: 'movimientos',
     label: 'Movimientos',
     desc: 'Ver todos los ingresos',
-    color: 'var(--txt)',
-    bg: 'var(--surf-1)',
-    border: 'var(--border)',
+    color: '#0369A1',
+    bg: 'rgba(14, 165, 233, 0.12)',
+    border: 'transparent',
     icon: (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-        <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/>
-        <line x1="8" y1="18" x2="21" y2="18"/>
-        <line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        <line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/>
+        <circle cx="4.5" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1" fill="currentColor" stroke="none"/>
       </svg>
     ),
     action: (navigate) => navigate('I1'),
@@ -172,12 +171,49 @@ export default function App() {
   const mazeTaskRef = useRef(getMazeTaskFromUrl())
   const [showInstallBanner, setShowInstallBanner] = useState(false)
   const [showQuickMenu, setShowQuickMenu] = useState(false)
+  const [sheetClosing, setSheetClosing] = useState(false)
   /** Evita tratar `session: null` inicial como cierre de sesión antes de getSession() */
   const [authReady, setAuthReady] = useState(false)
   const bodyRef = useRef(null)
-  const fabRef = useRef(null)
   const sheetRef = useRef(null)
+  const overlayRef = useRef(null)
+  const sheetCloseTimerRef = useRef(null)
   const sheetDragRef = useRef({ startY: null, startTime: null })
+
+  const closeQuickMenu = (cb) => {
+    if (!showQuickMenu || sheetClosing) {
+      if (cb) cb()
+      return
+    }
+    setSheetClosing(true)
+    if (sheetCloseTimerRef.current) clearTimeout(sheetCloseTimerRef.current)
+    sheetCloseTimerRef.current = setTimeout(() => {
+      setShowQuickMenu(false)
+      setSheetClosing(false)
+      if (cb) cb()
+    }, 200)
+  }
+
+  const toggleQuickMenu = () => {
+    if (showQuickMenu) closeQuickMenu()
+    else {
+      setSheetClosing(false)
+      setShowQuickMenu(true)
+    }
+  }
+
+  useEffect(() => {
+    if (!showQuickMenu) return
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') closeQuickMenu()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  })
+
+  useEffect(() => () => {
+    if (sheetCloseTimerRef.current) clearTimeout(sheetCloseTimerRef.current)
+  }, [])
 
   useEffect(() => {
     const mazeTask = mazeTaskRef.current
@@ -226,9 +262,15 @@ export default function App() {
   const onSheetPointerMove = (e) => {
     const { startY } = sheetDragRef.current
     if (startY === null || !sheetRef.current) return
-    const dy = Math.max(0, e.clientY - startY)
+    const rawDy = e.clientY - startY
+    const dy = rawDy >= 0 ? rawDy : -Math.pow(Math.abs(rawDy), 0.72) * 1.4
     sheetRef.current.style.transition = 'none'
     sheetRef.current.style.transform = `translateY(${dy}px)`
+    if (overlayRef.current) {
+      const fade = Math.max(0.15, 1 - Math.max(0, rawDy) / 220)
+      overlayRef.current.style.transition = 'none'
+      overlayRef.current.style.opacity = String(fade)
+    }
   }
   const onSheetPointerUp = (e) => {
     const { startY, startTime } = sheetDragRef.current
@@ -237,26 +279,22 @@ export default function App() {
     const dy = Math.max(0, e.clientY - startY)
     const dt = Date.now() - startTime
     const velocity = dt > 0 ? dy / dt : 0
-    if (dy > 80 || velocity > 0.5) {
-      sheetRef.current.style.transition = 'transform 220ms var(--ease-accel)'
-      sheetRef.current.style.transform = `translateY(100%)`
-      setTimeout(() => setShowQuickMenu(false), 220)
+    if (dy > 64 || velocity > 0.45) {
+      if (overlayRef.current) {
+        overlayRef.current.style.transition = ''
+        overlayRef.current.style.opacity = ''
+      }
+      sheetRef.current.style.transition = ''
+      sheetRef.current.style.transform = ''
+      closeQuickMenu()
     } else {
-      sheetRef.current.style.transition = 'transform 320ms var(--ease-spring)'
+      sheetRef.current.style.transition = 'transform 340ms cubic-bezier(0.34, 1.4, 0.64, 1)'
       sheetRef.current.style.transform = 'translateY(0)'
+      if (overlayRef.current) {
+        overlayRef.current.style.transition = 'opacity 220ms ease'
+        overlayRef.current.style.opacity = '1'
+      }
     }
-  }
-
-  // Spring-press animation handlers for the FAB button
-  const onFabDown = () => {
-    if (!fabRef.current) return
-    fabRef.current.style.transition = 'transform 80ms var(--ease-in)'
-    fabRef.current.style.transform = 'scale(0.87)'
-  }
-  const onFabUp = () => {
-    if (!fabRef.current) return
-    fabRef.current.style.transition = 'transform 500ms var(--ease-spring)'
-    fabRef.current.style.transform = 'scale(1)'
   }
 
   // Intercept the native A2HS prompt so we can trigger it on demand
@@ -418,7 +456,7 @@ export default function App() {
   const showFab = !NAV_HIDDEN_ON.includes(currentScreen)
 
   return (
-    <div className="q-phone" data-theme={theme}>
+    <div className={`q-phone ${(showQuickMenu && !sheetClosing) || notifDrawerOpen ? 'is-menu-open' : ''}`} data-theme={theme}>
       {currentScreen !== 'O1' && <StatusBar />}
       {showHeader(currentScreen) && <Header />}
       <div
@@ -429,57 +467,62 @@ export default function App() {
       >
         <Screen />
       </div>
-      <BottomNav onFabPress={() => setShowQuickMenu(v => !v)} fabOpen={showQuickMenu} />
+      <BottomNav onFabPress={toggleQuickMenu} fabOpen={showQuickMenu && !sheetClosing} />
 
       {/* ── Quick-action sheet ── */}
-      {showFab && (
+      {showFab && showQuickMenu && (
         <>
-          {showQuickMenu && (
+          <div
+            ref={overlayRef}
+            className={`fab-sheet-overlay ${sheetClosing ? 'is-closing' : ''}`}
+            onClick={() => closeQuickMenu()}
+            aria-hidden="true"
+          />
+          <div
+            ref={sheetRef}
+            className={`fab-sheet ${sheetClosing ? 'is-closing' : ''}`}
+            role="dialog"
+            aria-label="Acciones rápidas"
+          >
             <div
-              className="fab-sheet-overlay"
-              onClick={() => setShowQuickMenu(false)}
-              aria-hidden="true"
-            />
-          )}
-          {showQuickMenu && (
-            <div
-              ref={sheetRef}
-              className="fab-sheet"
-              role="dialog"
-              aria-label="Acciones rápidas"
+              className="fab-sheet-drag-zone"
+              onPointerDown={onSheetPointerDown}
+              onPointerMove={onSheetPointerMove}
+              onPointerUp={onSheetPointerUp}
             >
-              <div
-                className="fab-sheet-handle"
-                onPointerDown={onSheetPointerDown}
-                onPointerMove={onSheetPointerMove}
-                onPointerUp={onSheetPointerUp}
-              />
+              <div className="fab-sheet-handle" />
               <p className="fab-sheet-title">Acciones rápidas</p>
               <p className="fab-sheet-subtitle">Selecciona lo que quieres hacer</p>
-              <div className="fab-sheet-list">
-                {QUICK_ACTIONS.map((item) => (
-                  <button
-                    key={item.id}
-                    className="fab-sheet-option"
-                    style={{ '--item-color': item.color, '--item-bg': item.bg, '--item-border': item.border }}
-                    onClick={() => {
-                      setShowQuickMenu(false)
-                      item.action(navigate, switchTab)
-                    }}
-                  >
-                    <span className="fab-sheet-icon">{item.icon}</span>
-                    <span className="fab-sheet-text">
-                      <span className="fab-sheet-label">{item.label}</span>
-                      <span className="fab-sheet-desc">{item.desc}</span>
-                    </span>
-                    <svg className="fab-sheet-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M9 18l6-6-6-6"/>
-                    </svg>
-                  </button>
-                ))}
-              </div>
             </div>
-          )}
+            <div className="fab-sheet-list">
+              {QUICK_ACTIONS.map((item, idx) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="fab-sheet-option"
+                  style={{
+                    '--item-color': item.color,
+                    '--item-bg': item.bg,
+                    '--item-border': item.border,
+                    animationDelay: `${idx * 35}ms`,
+                  }}
+                  onClick={() => {
+                    if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(8)
+                    closeQuickMenu(() => item.action(navigate, switchTab))
+                  }}
+                >
+                  <span className="fab-sheet-icon">{item.icon}</span>
+                  <span className="fab-sheet-text">
+                    <span className="fab-sheet-label">{item.label}</span>
+                    <span className="fab-sheet-desc">{item.desc}</span>
+                  </span>
+                  <svg className="fab-sheet-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M9 18l6-6-6-6"/>
+                  </svg>
+                </button>
+              ))}
+            </div>
+          </div>
         </>
       )}
 

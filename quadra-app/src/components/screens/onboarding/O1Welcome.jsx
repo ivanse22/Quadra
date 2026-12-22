@@ -4,65 +4,88 @@ import heroImg from '../../../assets/hero-ob.jpg'
 
 export default function O1Welcome() {
   const { navigate } = useAppStore()
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, paddingBottom: 'var(--s6)' }}>
-      {/* Hero Image */}
-      <img
-        src={heroImg}
-        alt="Bienvenido a Quadra"
-        style={{ width: '100%', aspectRatio: '1/1', objectFit: 'cover', objectPosition: 'center', borderBottom: '1px solid var(--border)', marginBottom: 'var(--s6)' }}
-      />
+    <div className="ob-screen" style={{ gap: 16 }}>
+      {/* Borderless rounded hero image */}
+      <div
+        style={{
+          borderRadius: 24,
+          overflow: 'hidden',
+          boxShadow: 'var(--shadow-sm)',
+          flexShrink: 0,
+        }}
+      >
+        <img
+          src={heroImg}
+          alt="Bienvenido a Quadra"
+          style={{
+            width: '100%',
+            aspectRatio: '16/10',
+            maxHeight: 220,
+            objectFit: 'cover',
+            objectPosition: 'center',
+          }}
+        />
+      </div>
 
-      <div style={{ padding: '0 var(--s5)', flex: 1, display: 'flex', flexDirection: 'column' }}>
-        <div style={{ paddingBottom: 'var(--s6)' }}>
-          {/* Logo */}
-          <div style={{ marginBottom: 'var(--s4)' }}>
-            <QuadraLogo size={36} color="var(--txt)" />
-          </div>
-
-          {/* Slogan */}
-          <h1 style={{
-            fontSize: 'clamp(2.35rem, 9.8vw, 4.1rem)',
-            fontFamily: 'var(--font-display)',
-            fontWeight: 900,
-            letterSpacing: '-0.04em',
-            lineHeight: 0.95,
-            color: 'var(--txt)',
-            marginBottom: 'var(--s3)',
-          }}>
-            Tu plata<br />
-            <span style={{ color: 'var(--volt-text)' }}>por fin cuadra.</span>
-          </h1>
-
-          {/* Subtexto */}
-          <p style={{
-            fontSize: 'var(--t-md)',
-            color: 'var(--txt-2)',
-            fontFamily: 'var(--font-body)',
-            lineHeight: 1.45,
-            letterSpacing: '-0.01em',
-          }}>
-            Registra lo que te pagaron. Quadra calcula lo que realmente es tuyo.
-          </p>
+      {/* Obsidian Hero Card */}
+      <div className="hero-card" style={{ flexShrink: 0 }}>
+        <div style={{ marginBottom: 16 }}>
+          <QuadraLogo size={32} color="#FFFFFF" />
         </div>
 
-        {/* CTAs */}
-        <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 'var(--s3)' }}>
-          <button
-            className="btn btn-primary btn-full"
-            style={{ height: '60px', fontSize: 'var(--t-lg)' }}
-            onClick={() => navigate('O1C')}
-          >
-            Empezar →
-          </button>
-          <button
-            className="btn btn-ghost btn-full"
-            style={{ height: '52px', fontSize: 'var(--t-base)' }}
-            onClick={() => navigate('B1')}
-          >
-            Ya tengo cuenta
-          </button>
-        </div>
+        <h1
+          style={{
+            fontSize: 'clamp(1.95rem, 8.2vw, 2.45rem)',
+            fontWeight: 700,
+            letterSpacing: '-0.035em',
+            lineHeight: 1.06,
+            color: '#FFFFFF',
+            margin: '0 0 10px',
+          }}
+        >
+          Tu plata
+          <br />
+          <span style={{ color: '#B8F200' }}>por fin cuadra.</span>
+        </h1>
+
+        <p
+          style={{
+            fontSize: 14,
+            color: 'rgba(255, 255, 255, 0.72)',
+            lineHeight: 1.48,
+            margin: 0,
+          }}
+        >
+          Registra lo que te pagaron. Quadra calcula lo que realmente es tuyo.
+        </p>
+      </div>
+
+      {/* CTAs */}
+      <div
+        style={{
+          marginTop: 'auto',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 10,
+          flexShrink: 0,
+        }}
+      >
+        <button
+          type="button"
+          className="btn btn-primary btn-full"
+          onClick={() => navigate('O1C')}
+        >
+          Empezar →
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary btn-full"
+          onClick={() => navigate('B1')}
+        >
+          Ya tengo cuenta
+        </button>
       </div>
     </div>
   )

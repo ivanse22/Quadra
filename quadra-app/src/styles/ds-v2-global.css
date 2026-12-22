@@ -1,0 +1,1369 @@
+/* ================================================================
+   QUADRA DESIGN SYSTEM V2 — FULL APP HARMONIZATION
+   Visual language: Wise · Revolut · Global66 · Apple Card / iOS
+   Covers: Tab 1 (D2–D4), Tab 2 (I1–I5), Tab 3 (A1–A8), Tab 4 (C1–C4)
+   ================================================================ */
+
+/* ── Global Shell & Canvas ── */
+.q-phone {
+  background: #F2F4F7;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+[data-theme="dark"] .q-phone { background: #080A0D; }
+
+.q-body {
+  background: #F2F4F7;
+  outline: none;
+}
+[data-theme="dark"] .q-body { background: #080A0D; }
+
+.q-body-inner,
+.income-page {
+  padding: 12px 16px 116px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: v2ScreenIn 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.q-body-inner > *,
+.income-page > * {
+  flex-shrink: 0;
+}
+
+@keyframes v2ScreenIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Frosted Header ── */
+.q-header {
+  background: rgba(242, 244, 247, 0.86);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: none;
+}
+[data-theme="dark"] .q-header { background: rgba(8, 10, 13, 0.86); }
+.q-hdr-title-left,
+.q-hdr-title-center {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: #0B0F14;
+}
+[data-theme="dark"] .q-hdr-title-left,
+[data-theme="dark"] .q-hdr-title-center { color: #F5F7FA; }
+.q-hdr-back,
+.q-hdr-btn {
+  border-radius: 9999px;
+  transition: background 150ms ease, transform 120ms ease;
+}
+.q-hdr-back:active,
+.q-hdr-btn:active {
+  transform: scale(0.9);
+  background: rgba(11, 15, 20, 0.06);
+}
+[data-theme="dark"] .q-hdr-back:active,
+[data-theme="dark"] .q-hdr-btn:active { background: rgba(255, 255, 255, 0.10); }
+
+/* ── Elevated White Cards (zero harsh borders) ── */
+.card,
+.desglose,
+.tx-list,
+.preview,
+.banner {
+  background: #FFFFFF !important;
+  border: none !important;
+  border-radius: 22px !important;
+  box-shadow: 0 1px 2px rgba(11, 15, 20, 0.04), 0 6px 20px rgba(11, 15, 20, 0.04) !important;
+}
+[data-theme="dark"] .card,
+[data-theme="dark"] .desglose,
+[data-theme="dark"] .tx-list,
+[data-theme="dark"] .preview,
+[data-theme="dark"] .banner {
+  background: #13161B !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35) !important;
+}
+.card-title {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.banner-icon {
+  border: none !important;
+  border-radius: 12px !important;
+}
+.banner-title {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+.banner-desc {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* ── Obsidian Metal Hero Cards (D3, D4, I1, I4, I5, A1, A3, A4) ── */
+.hero-card,
+.income-summary-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 26px !important;
+  padding: 20px !important;
+  background: linear-gradient(155deg, #171D26 0%, #0B0F14 100%) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 16px 38px rgba(11, 15, 20, 0.22),
+    0 2px 6px rgba(11, 15, 20, 0.08) !important;
+  margin-bottom: 0 !important;
+}
+.hero-card::before,
+.income-summary-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(90% 90% at 100% 0%, rgba(184, 242, 0, 0.22) 0%, rgba(184, 242, 0, 0) 62%);
+  pointer-events: none;
+}
+.hero-card > *,
+.income-summary-card > * {
+  position: relative;
+  z-index: 1;
+}
+.hero-card .hero-eye,
+.income-summary-eyebrow {
+  color: rgba(255, 255, 255, 0.66) !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+}
+.hero-card .hero-amount,
+.hero-card .hero-amount--neutral,
+.income-summary-amount {
+  color: #FFFFFF !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.04em !important;
+  font-variant-numeric: tabular-nums !important;
+}
+.hero-card .hero-sub,
+.hero-card .hero-kpi-sublabel,
+.income-summary-sub,
+.income-summary-available-sub {
+  color: rgba(255, 255, 255, 0.64) !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+}
+.hero-card .hero-year-tag {
+  background: rgba(184, 242, 0, 0.16) !important;
+  color: #B8F200 !important;
+  border: none !important;
+  border-radius: 9999px !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-weight: 700 !important;
+}
+.hero-card .hero-breakdown {
+  border-top-color: rgba(255, 255, 255, 0.10) !important;
+}
+.hero-card .hero-bk-lbl,
+.hero-card .hero-year-progress-lbl,
+.hero-card .hero-year-progress-meta,
+.hero-card .hero-year-bar-labels {
+  color: rgba(255, 255, 255, 0.58) !important;
+}
+.hero-card .hero-bk-val {
+  color: #FFFFFF !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-weight: 700 !important;
+  font-variant-numeric: tabular-nums !important;
+}
+.hero-card .hero-year-bar-track {
+  background: rgba(255, 255, 255, 0.12) !important;
+}
+.hero-card .hero-year-bar-calendar {
+  background: rgba(255, 255, 255, 0.24) !important;
+}
+.hero-card .hero-year-bar-fill {
+  background: #B8F200 !important;
+}
+.hero-card .hero-year-bar-dot {
+  background: #FFFFFF !important;
+  box-shadow: 0 0 0 3px rgba(184, 242, 0, 0.45) !important;
+}
+.hero-card .hero-month-dot {
+  background: rgba(255, 255, 255, 0.14) !important;
+}
+.hero-card .hero-month-dot--filled {
+  background: rgba(184, 242, 0, 0.65) !important;
+}
+.hero-card .hero-month-dot--current {
+  background: #B8F200 !important;
+  box-shadow: 0 0 0 3px rgba(184, 242, 0, 0.28) !important;
+}
+
+/* ── A1Anual (Mi Año) — Stats, Herramientas & Bar Chart ── */
+.hero-stats-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  margin-top: 14px !important;
+}
+.hero-stat,
+.hero-stat--highlight {
+  grid-column: auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 14px !important;
+  padding: 10px 8px !important;
+  min-width: 0 !important;
+  gap: 4px !important;
+}
+.hero-stat-lbl {
+  color: rgba(255, 255, 255, 0.58) !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.03em !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+.hero-stat-val,
+.hero-stat-val--income,
+.hero-stat-val--projection {
+  color: #FFFFFF !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-weight: 700 !important;
+  font-size: 14px !important;
+  letter-spacing: -0.02em !important;
+  font-variant-numeric: tabular-nums !important;
+  white-space: nowrap !important;
+}
+.hero-stat--highlight .hero-stat-val--projection {
+  color: #B8F200 !important;
+}
+.hero-stat-sub--income {
+  color: #B8F200 !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+.cta-group {
+  background: #FFFFFF !important;
+  border: none !important;
+  border-radius: 22px !important;
+  padding: 14px 14px 10px !important;
+  box-shadow: 0 1px 2px rgba(11, 15, 20, 0.04), 0 6px 20px rgba(11, 15, 20, 0.04) !important;
+  margin-bottom: 0 !important;
+  display: flex;
+  flex-direction: column;
+  gap: 0 !important;
+}
+[data-theme="dark"] .cta-group {
+  background: #13161B !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+}
+.cta-group-label {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: #87909E !important;
+  padding: 0 4px 6px !important;
+}
+.year-projection-cta--compact {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  border-bottom: 1px solid rgba(11, 15, 20, 0.06) !important;
+  padding: 13px 4px !important;
+  box-shadow: none !important;
+  width: 100% !important;
+  text-align: left !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  transition: opacity 140ms ease !important;
+}
+.year-projection-cta--compact:last-child {
+  border-bottom: none !important;
+}
+.year-projection-cta--compact::after {
+  content: '›';
+  font-size: 18px;
+  color: #94A3B8;
+  line-height: 1;
+}
+.year-projection-cta--compact:active {
+  opacity: 0.6;
+}
+.year-projection-cta-title {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-size: 14.5px !important;
+  font-weight: 600 !important;
+  color: #0B0F14 !important;
+}
+[data-theme="dark"] .year-projection-cta-title { color: #F5F7FA !important; }
+[data-theme="dark"] .year-projection-cta--compact { border-bottom-color: rgba(255, 255, 255, 0.07) !important; }
+
+.year-chart-card {
+  margin-bottom: 0 !important;
+}
+.year-chart-scroll {
+  overflow-x: visible !important;
+  padding-bottom: 0 !important;
+}
+.year-chart-card .bar-chart {
+  display: grid !important;
+  grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+  gap: 4px !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  padding: 8px 0 4px !important;
+}
+.year-chart-card .bar-col {
+  min-width: 0 !important;
+  width: 100% !important;
+  padding: 0 !important;
+  gap: 4px !important;
+}
+.year-chart-card .bar-value {
+  display: none !important;
+}
+.year-chart-card .bar-track {
+  width: 100% !important;
+  max-width: 14px !important;
+  height: 112px !important;
+  margin: 0 auto !important;
+  background: #EBEEF3 !important;
+  border-radius: 9999px !important;
+}
+[data-theme="dark"] .year-chart-card .bar-track { background: #1E222A !important; }
+.year-chart-card .bar-fill {
+  background: #0B0F14 !important;
+  border-radius: 9999px !important;
+}
+[data-theme="dark"] .year-chart-card .bar-fill { background: rgba(255, 255, 255, 0.55) !important; }
+.year-chart-card .bar-col.is-active .bar-fill {
+  background: #B8F200 !important;
+}
+.year-chart-card .bar-lbl {
+  font-size: 9.5px !important;
+  font-weight: 600 !important;
+  color: #87909E !important;
+  letter-spacing: -0.02em !important;
+}
+.year-chart-card .bar-col.is-active .bar-lbl {
+  color: #0B0F14 !important;
+  font-weight: 700 !important;
+}
+[data-theme="dark"] .year-chart-card .bar-col.is-active .bar-lbl {
+  color: #B8F200 !important;
+}
+.year-chart-dot.real { background: #0B0F14 !important; }
+[data-theme="dark"] .year-chart-dot.real { background: rgba(255, 255, 255, 0.55) !important; }
+.year-chart-dot.active { background: #B8F200 !important; }
+.year-chart-dot.projected { background: #D1D5DB !important; border: none !important; }
+
+/* ── I1Pagos (Mis Ingresos) — Obsidian Summary + Modern Toolbar ── */
+.income-summary-card .trend-badge {
+  background: rgba(184, 242, 0, 0.16) !important;
+  color: #B8F200 !important;
+  border: none !important;
+}
+.income-summary-available-block {
+  border-top: 1px solid rgba(255, 255, 255, 0.10) !important;
+  padding-top: 12px !important;
+  margin-top: 12px !important;
+}
+.income-summary-available {
+  color: #B8F200 !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-weight: 700 !important;
+  font-variant-numeric: tabular-nums !important;
+}
+.income-breakdown-section {
+  border-top: 1px solid rgba(255, 255, 255, 0.10) !important;
+  padding-top: 14px !important;
+  margin-top: 14px !important;
+}
+.income-breakdown-title {
+  color: rgba(255, 255, 255, 0.60) !important;
+}
+.income-breakdown-section .i1-dist-carousel {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  overflow: visible !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+.income-breakdown-section .i1-dist-slide {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 12px !important;
+  padding: 10px 12px !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  max-width: none !important;
+  flex: unset !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 4px !important;
+}
+.income-breakdown-section .i1-dist-dots {
+  display: none !important;
+}
+.income-breakdown-section .i1-dist-cat-title {
+  color: rgba(255, 255, 255, 0.68) !important;
+  font-size: 11px !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+.income-breakdown-section .i1-dist-value {
+  color: #FFFFFF !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  font-variant-numeric: tabular-nums !important;
+  white-space: nowrap !important;
+}
+.income-breakdown-link {
+  color: #B8F200 !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+}
+.income-list-header {
+  position: static !important;
+  top: auto !important;
+  z-index: auto !important;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  box-shadow: none !important;
+}
+.filter-pill-btn,
+.filter-icon-btn {
+  background: #FFFFFF !important;
+  border: none !important;
+  border-radius: 9999px !important;
+  box-shadow: 0 1px 2px rgba(11, 15, 20, 0.04), 0 4px 12px rgba(11, 15, 20, 0.04) !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-weight: 600 !important;
+}
+[data-theme="dark"] .filter-pill-btn,
+[data-theme="dark"] .filter-icon-btn {
+  background: #13161B !important;
+  color: #F5F7FA !important;
+}
+.filter-active-chip {
+  background: #0B0F14 !important;
+  color: #FFFFFF !important;
+  border: none !important;
+  border-radius: 9999px !important;
+}
+[data-theme="dark"] .filter-active-chip {
+  background: #B8F200 !important;
+  color: #0B0F14 !important;
+}
+.income-list {
+  border-radius: 22px !important;
+  overflow: hidden;
+}
+.income-list-summary {
+  background: #FFFFFF !important;
+  border-bottom: 1px solid rgba(11, 15, 20, 0.06) !important;
+}
+[data-theme="dark"] .income-list-summary {
+  background: #13161B !important;
+  border-bottom-color: rgba(255, 255, 255, 0.07) !important;
+}
+.income-list-summary-value {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-weight: 700 !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+/* ── Modern Lists & Rows ── */
+.tx-row {
+  transition: background 140ms ease, transform 120ms ease;
+}
+.tx-row:active { background: rgba(11, 15, 20, 0.03); }
+[data-theme="dark"] .tx-row:active { background: rgba(255, 255, 255, 0.04); }
+.tx-icon {
+  border-radius: 13px !important;
+  border: none !important;
+  background: #EBEEF3 !important;
+}
+[data-theme="dark"] .tx-icon { background: #1E222A !important; }
+.tx-name {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em !important;
+}
+.tx-sub {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+}
+.drow-v,
+.dtotal-v,
+.tx-drow-v,
+.kpi-val,
+.preview-amount,
+.preview-item-val {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+/* ── Modern Pill Buttons ── */
+.btn {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em !important;
+  border-radius: 9999px !important;
+  transition: transform 140ms cubic-bezier(0.34, 1.56, 0.64, 1), background 150ms ease, box-shadow 150ms ease;
+}
+.btn:active:not(:disabled) { transform: scale(0.96); }
+.btn-primary {
+  background: #B8F200 !important;
+  color: #0B0F14 !important;
+  border: none !important;
+  box-shadow: 0 6px 18px rgba(184, 242, 0, 0.28) !important;
+}
+.btn-primary:hover:not(:disabled) { filter: brightness(0.97); }
+.btn-secondary {
+  background: #EBEEF3 !important;
+  color: #0B0F14 !important;
+  border: none !important;
+}
+[data-theme="dark"] .btn-secondary {
+  background: #1E222A !important;
+  color: #F5F7FA !important;
+}
+
+/* ── Inputs & Date Buttons ── */
+.q-input,
+.date-btn {
+  background: #FFFFFF !important;
+  border: 1.5px solid rgba(11, 15, 20, 0.08) !important;
+  border-radius: 14px !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.q-input:focus {
+  outline: none;
+  border-color: #0B0F14 !important;
+  box-shadow: 0 0 0 3px rgba(184, 242, 0, 0.25) !important;
+}
+[data-theme="dark"] .q-input,
+[data-theme="dark"] .date-btn {
+  background: #13161B !important;
+  border-color: rgba(255, 255, 255, 0.10) !important;
+  color: #F5F7FA !important;
+}
+[data-theme="dark"] .q-input:focus { border-color: #B8F200 !important; }
+
+/* ── Spacing helper cleanup inside flex-gap pages ── */
+.q-body-inner .mb4,
+.q-body-inner .mb5,
+.q-body-inner .mb6 {
+  margin-bottom: 0 !important;
+}
+
+/* ── Visual audit fixes (D3, I1, I2, I2R, I3, I5, A6) ── */
+.tx-drow-l {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.income-row-amount,
+.compact-row-amount {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  max-width: none !important;
+  min-width: max-content !important;
+}
+.income-row-amount-main,
+.income-row-amount-meta,
+.compact-row-amount-main,
+.compact-row-amount-meta {
+  white-space: nowrap !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+}
+.drow-dot {
+  flex-shrink: 0 !important;
+  margin: 0 !important;
+}
+select.q-input {
+  height: 52px !important;
+  padding: 0 36px 0 14px !important;
+  display: flex !important;
+  align-items: center !important;
+}
+.tx-detail-footer {
+  padding-bottom: 108px !important;
+}
+.hero-card .pila-month-dot--future {
+  background: rgba(255, 255, 255, 0.12) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+}
+.hero-card .pila-month-label {
+  color: rgba(255, 255, 255, 0.56) !important;
+}
+.hero-card .pila-month-label--pending {
+  color: #FBBF24 !important;
+}
+.hero-card .pila-month-label--paid {
+  color: #B8F200 !important;
+}
+.btn-primary:disabled {
+  opacity: 0.42 !important;
+  box-shadow: none !important;
+  filter: none !important;
+}
+.preview-amount {
+  font-size: 1.75rem !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.03em !important;
+  line-height: 1.1 !important;
+}
+
+/* ── Modernized ContextualHelp (used in A3, D4, I2, I2R) ── */
+.ctx-help-trigger {
+  background: #F2F4F7 !important;
+  border: none !important;
+  border-radius: 9999px !important;
+  padding: 6px 12px !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: #525B67 !important;
+  transition: background 140ms ease, color 140ms ease !important;
+}
+.ctx-help-trigger:hover {
+  background: #EBEEF3 !important;
+  color: #0B0F14 !important;
+}
+[data-theme="dark"] .ctx-help-trigger {
+  background: #1E222A !important;
+  color: #9AA3B2 !important;
+}
+[data-theme="dark"] .ctx-help-trigger:hover {
+  background: #272C36 !important;
+  color: #F5F7FA !important;
+}
+.ctx-help-body {
+  background: #F4F5F7 !important;
+  border: none !important;
+  border-radius: 14px !important;
+  padding: 12px 14px !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-size: 13px !important;
+  line-height: 1.48 !important;
+  color: #525B67 !important;
+}
+[data-theme="dark"] .ctx-help-body {
+  background: #1B1F26 !important;
+  color: #9AA3B2 !important;
+}
+
+/* ── Unified Dialogs, Popups, Filter Sheet & Install Banner (DS v2) ── */
+@keyframes qDialogPopIn {
+  from { opacity: 0; transform: translateY(12px) scale(0.94); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.dialog-overlay {
+  background: rgba(11, 15, 20, 0.34) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  padding: 20px !important;
+  animation: d1cFadeIn 180ms ease both !important;
+}
+.dialog-box,
+.dialog {
+  background: rgba(255, 255, 255, 0.96) !important;
+  backdrop-filter: blur(28px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(180%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.88) !important;
+  border-radius: 26px !important;
+  padding: 22px 20px 18px !important;
+  box-shadow: 0 22px 58px rgba(11, 15, 20, 0.22), 0 2px 8px rgba(11, 15, 20, 0.06) !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  animation: qDialogPopIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
+}
+[data-theme="dark"] .dialog-box,
+[data-theme="dark"] .dialog {
+  background: rgba(20, 23, 28, 0.96) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 22px 58px rgba(0, 0, 0, 0.6) !important;
+}
+.dialog-icon {
+  width: 44px !important;
+  height: 44px !important;
+  border-radius: 14px !important;
+  border: none !important;
+  margin-bottom: 14px !important;
+}
+.dialog-title {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-size: 18px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.02em !important;
+  color: #0B0F14 !important;
+  margin-bottom: 6px !important;
+}
+[data-theme="dark"] .dialog-title { color: #F5F7FA !important; }
+.dialog-desc {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-size: 13.5px !important;
+  line-height: 1.48 !important;
+  color: #525B67 !important;
+  margin-bottom: 18px !important;
+}
+[data-theme="dark"] .dialog-desc { color: #9AA3B2 !important; }
+.dialog-btns {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+}
+.dbtn {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  height: 48px !important;
+  border-radius: 9999px !important;
+  border: none !important;
+  transition: transform 120ms cubic-bezier(0.34, 1.56, 0.64, 1), filter 140ms ease !important;
+}
+.dbtn:active { transform: scale(0.96) !important; }
+.dbtn-primary,
+.dbtn-volt {
+  background: #B8F200 !important;
+  color: #0B0F14 !important;
+  box-shadow: 0 6px 18px rgba(184, 242, 0, 0.28) !important;
+}
+.dbtn-danger {
+  background: #EF4444 !important;
+  color: #FFFFFF !important;
+}
+.dbtn-ghost {
+  background: #EBEEF3 !important;
+  color: #0B0F14 !important;
+}
+[data-theme="dark"] .dbtn-ghost {
+  background: #1E222A !important;
+  color: #F5F7FA !important;
+}
+
+/* ── Filter Sheet (I1FilterSheet) ── */
+.filter-sheet-overlay {
+  background: rgba(11, 15, 20, 0.34) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+}
+.filter-sheet {
+  background: rgba(255, 255, 255, 0.96) !important;
+  backdrop-filter: blur(28px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(180%) !important;
+  border-radius: 26px 26px 0 0 !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.85) !important;
+  box-shadow: 0 -20px 56px rgba(11, 15, 20, 0.20) !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+}
+[data-theme="dark"] .filter-sheet {
+  background: rgba(20, 23, 28, 0.96) !important;
+  border-top-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* ── Install Banner (Dynamic Island style) ── */
+.install-banner {
+  background: rgba(11, 15, 20, 0.94) !important;
+  backdrop-filter: blur(20px) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  border-radius: 20px !important;
+  box-shadow: 0 12px 32px rgba(11, 15, 20, 0.28) !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+}
+.install-banner-title { color: #FFFFFF !important; font-weight: 700 !important; }
+.install-banner-sub { color: rgba(255, 255, 255, 0.65) !important; }
+.install-banner-cta {
+  background: #B8F200 !important;
+  color: #0B0F14 !important;
+  border: none !important;
+  border-radius: 9999px !important;
+  font-weight: 700 !important;
+}
+
+/* ── DS v2 Unified Status / Success / Empty / Option Cards ── */
+@keyframes qStatusPop {
+  from { opacity: 0; transform: scale(0.84); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes qSpin {
+  to { transform: rotate(360deg); }
+}
+
+.q-status-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+}
+.q-status-hero,
+.q-status-card {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  text-align: center !important;
+  padding: 28px 22px 24px !important;
+}
+.q-status-badge {
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 16px;
+  animation: qStatusPop 360ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.q-status-badge.is-success {
+  background: #B8F200;
+  color: #0B0F14;
+  box-shadow: 0 8px 24px rgba(184, 242, 0, 0.32);
+}
+.q-status-badge.is-loading {
+  background: rgba(184, 242, 0, 0.14);
+  color: #B8F200;
+  border: 1px solid rgba(184, 242, 0, 0.28);
+}
+.q-status-badge.is-empty,
+.q-status-badge.is-info {
+  background: #F2F4F7;
+  color: #0B0F14;
+}
+[data-theme="dark"] .q-status-badge.is-empty,
+[data-theme="dark"] .q-status-badge.is-info {
+  background: #1E222A;
+  color: #F5F7FA;
+}
+.q-status-spinner {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  border: 2.5px solid rgba(184, 242, 0, 0.25);
+  border-top-color: #B8F200;
+  animation: qSpin 0.8s linear infinite;
+}
+.q-status-title {
+  margin: 0 0 8px !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-size: 22px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.03em !important;
+  line-height: 1.18 !important;
+  color: #0B0F14 !important;
+}
+[data-theme="dark"] .q-status-title { color: #F5F7FA !important; }
+.q-status-title.is-obsidian { color: #FFFFFF !important; }
+
+.q-status-desc {
+  margin: 0 !important;
+  max-width: 280px;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-size: 13.5px !important;
+  font-weight: 400 !important;
+  line-height: 1.48 !important;
+  color: #525B67 !important;
+}
+[data-theme="dark"] .q-status-desc { color: #9AA3B2 !important; }
+.q-status-desc.is-obsidian { color: rgba(255, 255, 255, 0.70) !important; }
+
+.q-status-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  padding: 5px 12px;
+  border-radius: 9999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: #F2F4F7;
+  color: #525B67;
+}
+.q-status-meta-pill.is-obsidian {
+  background: rgba(184, 242, 0, 0.14);
+  color: #B8F200;
+}
+[data-theme="dark"] .q-status-meta-pill:not(.is-obsidian) {
+  background: #1E222A;
+  color: #9AA3B2;
+}
+.q-status-meta-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: currentColor;
+}
+.q-status-extra {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.q-status-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+/* Global .q-empty upgrade (elevated white card instead of bare floating gray icon) */
+.q-empty {
+  background: #FFFFFF !important;
+  border-radius: 24px !important;
+  padding: 32px 22px !important;
+  box-shadow: 0 1px 2px rgba(11, 15, 20, 0.04), 0 6px 20px rgba(11, 15, 20, 0.04) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  text-align: center !important;
+  margin: 8px 0 !important;
+}
+[data-theme="dark"] .q-empty {
+  background: #13161B !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35) !important;
+}
+.tx-list .q-empty {
+  box-shadow: none !important;
+  border: none !important;
+  margin: 0 !important;
+}
+.q-empty-visual {
+  width: 56px !important;
+  height: 56px !important;
+  border-radius: 18px !important;
+  background: #F2F4F7 !important;
+  border: none !important;
+  color: #0B0F14 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  margin-bottom: 14px !important;
+}
+[data-theme="dark"] .q-empty-visual {
+  background: #1E222A !important;
+  color: #F5F7FA !important;
+}
+.q-empty-cta {
+  margin-top: 16px !important;
+  background: #B8F200 !important;
+  color: #0B0F14 !important;
+  border: none !important;
+  border-radius: 9999px !important;
+  padding: 13px 22px !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  box-shadow: 0 6px 18px rgba(184, 242, 0, 0.28) !important;
+  cursor: pointer !important;
+}
+
+/* DS v2 Selectable Option Cards (Onboarding O2-O5, C4 bank grid, etc.) */
+.q-opt-card,
+.ob-option {
+  background: #FFFFFF !important;
+  border: 1.5px solid transparent !important;
+  border-radius: 20px !important;
+  padding: 15px 16px !important;
+  box-shadow: 0 1px 2px rgba(11, 15, 20, 0.04), 0 4px 14px rgba(11, 15, 20, 0.035) !important;
+  transition: transform 140ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 150ms ease, box-shadow 150ms ease !important;
+  cursor: pointer !important;
+  text-align: left !important;
+  width: 100%;
+}
+.q-opt-card:active,
+.ob-option:active {
+  transform: scale(0.98) !important;
+}
+.q-opt-card.is-selected,
+.ob-option.selected {
+  border-color: #0B0F14 !important;
+  box-shadow: 0 4px 18px rgba(11, 15, 20, 0.08) !important;
+}
+[data-theme="dark"] .q-opt-card,
+[data-theme="dark"] .ob-option {
+  background: #13161B !important;
+  border-color: rgba(255, 255, 255, 0.06) !important;
+}
+[data-theme="dark"] .q-opt-card.is-selected,
+[data-theme="dark"] .ob-option.selected {
+  border-color: #B8F200 !important;
+}
+.ob-screen {
+  background: #F2F4F7 !important;
+  padding: 16px 18px 32px !important;
+}
+[data-theme="dark"] .ob-screen {
+  background: #080A0D !important;
+}
+
+/* Segmented controls & toggles DS v2 */
+.seg,
+.seg-ctrl {
+  background: #EBEEF3 !important;
+  border: none !important;
+  border-radius: 9999px !important;
+  padding: 4px !important;
+}
+[data-theme="dark"] .seg,
+[data-theme="dark"] .seg-ctrl {
+  background: #1E222A !important;
+}
+.seg-btn {
+  border-radius: 9999px !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-weight: 600 !important;
+}
+.seg-btn.active,
+.seg-btn.on {
+  background: #FFFFFF !important;
+  color: #0B0F14 !important;
+  box-shadow: 0 2px 8px rgba(11, 15, 20, 0.08) !important;
+}
+[data-theme="dark"] .seg-btn.active,
+[data-theme="dark"] .seg-btn.on {
+  background: #0B0F14 !important;
+  color: #B8F200 !important;
+}
+
+/* ── Custom DS v2 DatePickerSheet ── */
+.q-cal-sheet {
+  padding-bottom: max(20px, env(safe-area-inset-bottom, 20px)) !important;
+}
+.q-cal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.q-cal-subtitle {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--txt-2, #4E5865);
+  font-variant-numeric: tabular-nums;
+}
+[data-theme="dark"] .q-cal-subtitle {
+  color: rgba(244, 246, 249, 0.65);
+}
+.q-cal-today-link {
+  border: none;
+  background: rgba(184, 242, 0, 0.18);
+  color: #3D5200;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.14s ease;
+}
+.q-cal-today-link:active {
+  transform: scale(0.95);
+}
+[data-theme="dark"] .q-cal-today-link {
+  background: rgba(184, 242, 0, 0.14);
+  color: #B8F200;
+}
+.q-cal-quick {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.q-cal-chip {
+  border: 1px solid rgba(11, 15, 20, 0.08);
+  background: #F4F6F9;
+  color: #3D4654;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 7px 13px;
+  border-radius: 9999px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+.q-cal-chip:active {
+  transform: scale(0.96);
+}
+.q-cal-chip.is-active {
+  background: #0B0F14;
+  color: #FFFFFF;
+  border-color: #0B0F14;
+}
+[data-theme="dark"] .q-cal-chip {
+  background: #1C2129;
+  border-color: rgba(255, 255, 255, 0.08);
+  color: rgba(244, 246, 249, 0.78);
+}
+[data-theme="dark"] .q-cal-chip.is-active {
+  background: #B8F200;
+  border-color: #B8F200;
+  color: #0B0F14;
+}
+.q-cal-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.q-cal-nav-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  border: 1px solid rgba(11, 15, 20, 0.08);
+  background: #F4F6F9;
+  color: #0B0F14;
+  font-size: 18px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+.q-cal-nav-btn:active {
+  transform: scale(0.92);
+}
+[data-theme="dark"] .q-cal-nav-btn {
+  background: #1C2129;
+  border-color: rgba(255, 255, 255, 0.08);
+  color: #F4F6F9;
+}
+.q-cal-month-toggle {
+  border: none;
+  background: transparent;
+  color: #0B0F14;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.q-cal-month-toggle:hover {
+  background: rgba(11, 15, 20, 0.04);
+}
+[data-theme="dark"] .q-cal-month-toggle {
+  color: #F4F6F9;
+}
+[data-theme="dark"] .q-cal-month-toggle:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.q-cal-caret {
+  font-size: 11px;
+  opacity: 0.6;
+}
+.q-cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  margin-bottom: 4px;
+}
+.q-cal-wd {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #8C95A3;
+  padding: 4px 0;
+}
+.q-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+.q-cal-day {
+  height: 38px;
+  border: none;
+  background: transparent;
+  border-radius: 12px;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: #0B0F14;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, transform 0.12s ease;
+}
+.q-cal-day:hover {
+  background: rgba(11, 15, 20, 0.05);
+}
+.q-cal-day:active {
+  transform: scale(0.92);
+}
+.q-cal-day.is-outside {
+  color: rgba(11, 15, 20, 0.25);
+}
+.q-cal-day.is-today:not(.is-selected) {
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1.5px rgba(11, 15, 20, 0.24);
+}
+.q-cal-day.is-selected {
+  background: #B8F200;
+  color: #0B0F14;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(184, 242, 0, 0.34);
+}
+[data-theme="dark"] .q-cal-day {
+  color: #F4F6F9;
+}
+[data-theme="dark"] .q-cal-day:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+[data-theme="dark"] .q-cal-day.is-outside {
+  color: rgba(244, 246, 249, 0.24);
+}
+[data-theme="dark"] .q-cal-day.is-today:not(.is-selected) {
+  box-shadow: inset 0 0 0 1.5px rgba(184, 242, 0, 0.55);
+  color: #B8F200;
+}
+[data-theme="dark"] .q-cal-day.is-selected {
+  background: #B8F200;
+  color: #0B0F14;
+}
+.q-cal-months-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 6px 0 8px;
+}
+.q-cal-month-cell {
+  height: 44px;
+  border-radius: 14px;
+  border: 1px solid rgba(11, 15, 20, 0.07);
+  background: #F4F6F9;
+  color: #0B0F14;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, transform 0.12s ease;
+}
+.q-cal-month-cell:active {
+  transform: scale(0.95);
+}
+.q-cal-month-cell.is-selected {
+  background: #B8F200;
+  border-color: #B8F200;
+  color: #0B0F14;
+  font-weight: 700;
+}
+[data-theme="dark"] .q-cal-month-cell {
+  background: #1C2129;
+  border-color: rgba(255, 255, 255, 0.08);
+  color: #F4F6F9;
+}
+[data-theme="dark"] .q-cal-month-cell.is-selected {
+  background: #B8F200;
+  border-color: #B8F200;
+  color: #0B0F14;
+}
+
+/* ── I3Detalle & I1Pagos Swipe DS v2 ── */
+.tl-note--subtle {
+  background: transparent !important;
+  padding: 2px 0 0 !important;
+  margin-top: 2px !important;
+  border-radius: 0 !important;
+  color: var(--txt-2, #4E5865) !important;
+  font-size: 13px !important;
+  line-height: 1.45 !important;
+}
+.tl-note--final {
+  background: rgba(184, 242, 0, 0.12) !important;
+  border-radius: 12px !important;
+  padding: 9px 12px !important;
+  margin-top: 8px !important;
+  color: #2E3D00 !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+}
+[data-theme="dark"] .tl-note--final {
+  background: rgba(184, 242, 0, 0.12) !important;
+  color: #DDF780 !important;
+}
+.i3-footer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0 12px;
+}
+.i3-footer-actions .btn-secondary {
+  flex: 1;
+}
+.i3-delete-pill {
+  background: rgba(239, 68, 68, 0.1) !important;
+  color: #DC2626 !important;
+  border: none !important;
+  border-radius: 9999px !important;
+  padding: 0 16px !important;
+  font-weight: 600 !important;
+}
+[data-theme="dark"] .i3-delete-pill {
+  background: rgba(248, 113, 113, 0.14) !important;
+  color: #F87171 !important;
+}
+.income-swipe-actions {
+  padding: 6px 8px !important;
+  gap: 6px !important;
+  background: transparent !important;
+}
+.income-swipe-btn {
+  width: 68px !important;
+  border: none !important;
+  border-left: none !important;
+  border-radius: 14px !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  gap: 4px !important;
+  white-space: nowrap !important;
+}
+.income-swipe-detail {
+  background: #ECEFF4 !important;
+  color: #0B0F14 !important;
+}
+.income-swipe-delete {
+  background: rgba(239, 68, 68, 0.12) !important;
+  color: #DC2626 !important;
+}
+[data-theme="dark"] .income-swipe-detail {
+  background: #232832 !important;
+  color: #F4F6F9 !important;
+}
+[data-theme="dark"] .income-swipe-delete {
+  background: rgba(248, 113, 113, 0.16) !important;
+  color: #F87171 !important;
+}
+
+/* ── Reduced Motion ── */
+@media (prefers-reduced-motion: reduce) {
+  .q-body-inner,
+  .income-page {
+    animation: none !important;
+  }
+}

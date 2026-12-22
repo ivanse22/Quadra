@@ -1,0 +1,323 @@
+/* ================================================================
+   QUADRA — SISTEMA TIPOGRÁFICO V2 (Fuente única de verdad)
+   Aplica una jerarquía idéntica de textos en toda la aplicación.
+   ================================================================ */
+
+:root {
+  --q-font: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif;
+
+  /* ── Escala semántica ── */
+  --type-display:     clamp(2.15rem, 9.8vw, 2.85rem);
+  --type-title-lg:    1.25rem;   /* 20px — encabezados de pantalla / monto sheet */
+  --type-kpi:         1.25rem;   /* 20px — cifras KPI */
+  --type-title:       1rem;      /* 16px — títulos de sección / header / card */
+  --type-body-strong: 0.90625rem;/* 14.5px — nombres de fila, montos, CTAs */
+  --type-body:        0.84375rem;/* 13.5px — cuerpo / descripciones */
+  --type-label:       0.75rem;   /* 12px — eyebrows, subtítulos, links */
+  --type-meta:        0.6875rem; /* 11px — metas, porcentajes, chips */
+  --type-eyebrow:     0.6875rem; /* 11px — eyebrows en mayúsculas */
+}
+
+/* ── Familia y suavizado unificados ── */
+.q-phone,
+.q-phone h1,
+.q-phone h2,
+.q-phone h3,
+.q-phone p,
+.q-phone button,
+.q-phone input,
+.q-phone select,
+.q-phone label {
+  font-family: var(--q-font);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── 1. Display / Hero figures ── */
+.d1c-balance,
+.hero-card .hero-amount,
+.hero-card .hero-amount--neutral,
+.income-summary-amount,
+.i2r-hero-amount {
+  font-family: var(--q-font) !important;
+  font-size: var(--type-display) !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.04em !important;
+  line-height: 1.05 !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+/* ── 2. Screen / Sheet Titles ── */
+.ob-question,
+.q-empty-headline,
+.d1c-sheet-title {
+  font-family: var(--q-font) !important;
+  font-size: var(--type-title-lg) !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.025em !important;
+  line-height: 1.2 !important;
+}
+
+/* ── 3. Section & Header Titles ── */
+.q-hdr-title-left,
+.q-hdr-title-center,
+.d1c-section-title,
+.card-title,
+.fab-sheet-title,
+.q-notif-title {
+  font-family: var(--q-font) !important;
+  font-size: var(--type-title) !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.02em !important;
+  line-height: 1.25 !important;
+}
+
+/* ── 4. KPI Figures ── */
+.kpi-val,
+.d1c-kpi-val,
+.income-list-summary-value,
+.income-summary-available {
+  font-family: var(--q-font) !important;
+  font-size: var(--type-kpi) !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.03em !important;
+  line-height: 1.1 !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+/* ── 5. Row Names / Amounts / Buttons ── */
+.tx-name,
+.d1c-tx-name,
+.d1c-tx-amount,
+.tx-drow-v,
+.drow-v,
+.dtotal-v,
+.fab-sheet-label,
+.q-notif-item-title,
+.year-projection-cta-title {
+  font-family: var(--q-font) !important;
+  font-size: var(--type-body-strong) !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em !important;
+  line-height: 1.3 !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+/* ── 6. Body / Context ── */
+.ob-context,
+.q-empty-desc,
+.banner-desc,
+.d1c-sheet-desc,
+.d1c-alert-msg,
+.q-notif-item-msg {
+  font-family: var(--q-font) !important;
+  font-size: var(--type-body) !important;
+  font-weight: 400 !important;
+  line-height: 1.45 !important;
+}
+
+/* ── 7. Labels / Subtitles / Eyebrows ── */
+.hero-eye,
+.d1c-eyebrow,
+.income-summary-eyebrow,
+.income-breakdown-title,
+.tx-sub,
+.d1c-tx-sub,
+.tx-drow-l,
+.drow-l,
+.kpi-lbl,
+.d1c-kpi-lbl,
+.field-label,
+.fab-sheet-subtitle,
+.fab-sheet-desc,
+.hero-sub,
+.hero-kpi-sublabel,
+.income-summary-sub,
+.income-summary-available-sub {
+  font-family: var(--q-font) !important;
+  font-size: var(--type-label) !important;
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+  line-height: 1.35 !important;
+}
+
+.hero-eye,
+.income-summary-eyebrow,
+.income-breakdown-title {
+  font-size: var(--type-eyebrow) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.05em !important;
+  text-transform: uppercase !important;
+}
+
+/* ── 8. Meta / Percentages / Chips ── */
+.d1c-tx-meta,
+.kpi-sub,
+.d1c-kpi-sub,
+.kpi-trend,
+.kpi-progress-lbl,
+.hero-bk-lbl,
+.hero-stat-lbl,
+.d1c-action-label,
+.d1c-pocket-name,
+.d1c-pocket-pct,
+.compact-row-amount-meta {
+  font-family: var(--q-font) !important;
+  font-size: var(--type-meta) !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.01em !important;
+  line-height: 1.25 !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+/* ── Unified Distribution Bar Component ── */
+.q-dist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  background: none;
+  border: none;
+  padding: 0;
+  text-align: left;
+}
+.q-dist.is-interactive {
+  cursor: pointer;
+}
+.q-dist-track {
+  display: flex;
+  width: 100%;
+  height: 6px;
+  border-radius: 9999px;
+  overflow: hidden;
+  gap: 3px;
+  background: rgba(255, 255, 255, 0.12);
+  transform-origin: left center;
+  animation: d1cBarFill 700ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+}
+.q-dist.is-light .q-dist-track {
+  background: #EBEEF3;
+}
+[data-theme="dark"] .q-dist.is-light .q-dist-track {
+  background: #1E222A;
+}
+.q-dist-seg {
+  height: 100%;
+  border-radius: 9999px;
+}
+.q-dist-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-family: var(--q-font);
+  font-size: var(--type-meta);
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.68);
+  font-variant-numeric: tabular-nums;
+}
+.q-dist.is-light .q-dist-legend {
+  color: #525B67;
+}
+[data-theme="dark"] .q-dist.is-light .q-dist-legend {
+  color: #9AA3B2;
+}
+.q-dist-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.q-dist-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+.q-dist-val {
+  color: #FFFFFF;
+  font-weight: 600;
+}
+.q-dist.is-light .q-dist-val {
+  color: #0B0F14;
+}
+[data-theme="dark"] .q-dist.is-light .q-dist-val {
+  color: #F5F7FA;
+}
+
+/* Harmonize any remaining legacy .i1-breakdown-bar instances (I2, I2R) */
+.i1-breakdown-bar {
+  height: 6px !important;
+  gap: 3px !important;
+  border-radius: 9999px !important;
+  overflow: hidden !important;
+  background: #EBEEF3 !important;
+}
+[data-theme="dark"] .i1-breakdown-bar {
+  background: rgba(255, 255, 255, 0.12) !important;
+}
+.i1-breakdown-seg {
+  border-radius: 9999px !important;
+}
+
+/* ── 11. Form Field Hierarchy & I2 Payment Method Pills ── */
+.field-label {
+  font-family: var(--q-font) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  line-height: 1.35 !important;
+  color: var(--c-ink, #0B0F14) !important;
+}
+[data-theme="dark"] .field-label {
+  color: var(--c-ink, #F5F7FA) !important;
+}
+.field-sub {
+  font-family: var(--q-font) !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  line-height: 1.4 !important;
+  color: var(--c-ink-3, #87909E) !important;
+  margin-top: 2px !important;
+}
+
+.i2-methods-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-top: 6px;
+}
+.i2-method-pill {
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  border: 1px solid rgba(11, 15, 20, 0.08);
+  background: var(--c-card, #FFFFFF);
+  color: var(--c-ink-2, #525B67);
+  font-family: var(--q-font);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, transform 120ms ease;
+}
+.i2-method-pill:active {
+  transform: scale(0.98);
+}
+.i2-method-pill.active {
+  background: #0B0F14;
+  border-color: #0B0F14;
+  color: #FFFFFF;
+  font-weight: 600;
+}
+[data-theme="dark"] .i2-method-pill {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.10);
+  color: #9AA3B2;
+}
+[data-theme="dark"] .i2-method-pill.active {
+  background: #A3E635;
+  border-color: #A3E635;
+  color: #0B0F14;
+}

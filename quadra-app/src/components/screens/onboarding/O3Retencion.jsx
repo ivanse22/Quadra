@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useAppStore } from '../../../store/useAppStore'
+import ContextualHelp from '../../ui/ContextualHelp'
 
 // Opciones para Régimen Ordinario / No lo tengo claro
 const OPTIONS_ORDINARIO = [
@@ -23,7 +24,6 @@ export default function O3Retencion() {
   const options  = isSimple ? OPTIONS_SIMPLE : OPTIONS_ORDINARIO
 
   const [selectedIdx, setSelectedIdx] = useState(null)
-  const [showTooltip, setShowTooltip] = useState(false)
 
   const handleContinue = () => {
     if (selectedIdx === null) return
@@ -32,67 +32,103 @@ export default function O3Retencion() {
   }
 
   return (
-    <div className="ob-screen">
-      {/* Progreso */}
-      <div style={{ marginBottom: 'var(--s4)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--s2)' }}>
-          <span style={{ fontFamily: 'var(--font-body)', fontSize: 'var(--t-xs)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--txt-m)' }}>Paso 2 de 3</span>
-          <span style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--t-xs)', fontWeight: 700, color: 'var(--volt-text)' }}>66%</span>
+    <div className="ob-screen" style={{ gap: 16 }}>
+      {/* Progreso DS v2 */}
+      <div style={{ flexShrink: 0 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+          <span style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--txt-m)' }}>
+            Paso 2 de 3
+          </span>
+          <span
+            style={{
+              background: 'var(--surf-2)',
+              color: 'var(--txt)',
+              borderRadius: 9999,
+              padding: '3px 9px',
+              fontSize: 11,
+              fontWeight: 700,
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            66%
+          </span>
         </div>
-        <div className="progress-bar" style={{ margin: 0 }}><div className="progress-fill" style={{ width: '66%' }} /></div>
+        <div style={{ height: 6, borderRadius: 9999, background: 'var(--surf-2)', overflow: 'hidden' }}>
+          <div style={{ width: '66%', height: '100%', borderRadius: 9999, background: '#B8F200', transition: 'width 260ms var(--ease-out)' }} />
+        </div>
       </div>
 
-      <div className="ob-screen-main">
-        {/* Headline con tooltip opcional */}
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 'var(--s2)', marginBottom: 'var(--s2)' }}>
-          <h1 className="ob-question" style={{ marginBottom: 0 }}>
-            {isSimple ? '¿Cuánto ganas al año aproximadamente?' : '¿Cuánto te retienen?'}
-          </h1>
-          {!isSimple && (
-            <button
-              onClick={() => setShowTooltip(v => !v)}
-              style={{ flexShrink: 0, marginTop: 6, background: 'var(--surf-1)', border: '1px solid var(--border)', borderRadius: '50%', width: 22, height: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--txt-m)', fontSize: 12, fontWeight: 700 }}
-              aria-label="Más información sobre la retención"
-            >?</button>
-          )}
-        </div>
+      <div className="ob-screen-main" style={{ gap: 12 }}>
+        <h1 className="ob-question" style={{ margin: 0 }}>
+          {isSimple ? '¿Cuánto ganas al año aproximadamente?' : '¿Cuánto te retienen?'}
+        </h1>
 
-        {showTooltip && (
-          <div style={{ background: 'var(--surf-1)', border: '1px solid var(--border)', borderRadius: 10, padding: 'var(--s3)', marginBottom: 'var(--s3)', fontSize: 'var(--t-sm)', color: 'var(--txt-m)', fontFamily: 'var(--font-body)', lineHeight: 1.5 }}>
-            La retención es un descuento que tu cliente le paga a la DIAN en tu nombre. No es una multa ni un gasto extra — es parte del impuesto que de todas formas deberías pagar.
-          </div>
-        )}
-
-        <p className="ob-context">
+        <p style={{ fontSize: 14, color: 'var(--txt-2)', lineHeight: 1.45, margin: 0 }}>
           {isSimple
             ? 'Con esto Quadra estima tu tarifa del Régimen Simple. Puedes ajustarlo después.'
             : 'Tu cliente descuenta este porcentaje antes de transferirte. Lo encuentras en tu factura o contrato.'}
         </p>
 
-        <div className="ob-options">
-          {options.map((opt, i) => (
-            <div
-              key={i}
-              className={`ob-option${selectedIdx === i ? ' selected' : ''}`}
-              onClick={() => setSelectedIdx(i)}
-            >
-              <div className="ob-radio">
-                {selectedIdx === i && <div className="ob-radio-dot" />}
-              </div>
-              <div>
-                <div className="ob-option-title">{opt.title}</div>
-                <div className="ob-option-desc">{opt.desc}</div>
-              </div>
-            </div>
-          ))}
+        {!isSimple && (
+          <ContextualHelp
+            term="¿Qué es la retención?"
+            explanation="La retención es un descuento que tu cliente le paga a la DIAN en tu nombre. No es una multa ni un gasto extra — es parte del impuesto que de todas formas deberías pagar."
+          />
+        )}
+
+        <div className="ob-options" role="radiogroup" aria-label={isSimple ? 'Ingresos anuales' : 'Porcentaje de retención'} style={{ marginTop: 4 }}>
+          {options.map((opt, i) => {
+            const isSelected = selectedIdx === i
+            return (
+              <button
+                key={opt.title}
+                type="button"
+                className={`ob-option q-opt-card ${isSelected ? 'selected is-selected' : ''}`}
+                onClick={() => setSelectedIdx(i)}
+                aria-pressed={isSelected}
+              >
+                <span
+                  aria-hidden="true"
+                  style={{
+                    width: 22,
+                    height: 22,
+                    borderRadius: '50%',
+                    flexShrink: 0,
+                    marginTop: 1,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    background: isSelected ? '#B8F200' : 'var(--surf-2)',
+                    color: '#0B0F14',
+                    transition: 'background 150ms ease, transform 150ms ease',
+                  }}
+                >
+                  {isSelected && (
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  )}
+                </span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--txt)', lineHeight: 1.3 }}>
+                    {opt.title}
+                  </div>
+                  <div style={{ fontSize: 13, color: 'var(--txt-2)', lineHeight: 1.45, marginTop: 3 }}>
+                    {opt.desc}
+                  </div>
+                </div>
+              </button>
+            )
+          })}
         </div>
       </div>
 
-      <div className="ob-screen-actions">
+      <div className="ob-screen-actions" style={{ paddingTop: 8 }}>
         <button
+          type="button"
           className="btn btn-primary btn-full"
           onClick={handleContinue}
-          style={{ opacity: selectedIdx === null ? 0.5 : 1 }}
+          disabled={selectedIdx === null}
         >
           Continuar
         </button>

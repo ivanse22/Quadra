@@ -74,7 +74,7 @@ function SwipeRow({ payment, isOpen, onOpen, onClose, onDetail, onDelete, showDa
   const isIncome = payment.type !== 'pila'
   const amountMain = isIncome ? payment.gross || 0 : payment.pila || 0
   const isPositiveIncome = isIncome && (payment.disponible || 0) >= 0
-  const amountTone = isPositiveIncome ? '#16A34A' : 'var(--txt)'
+  const amountTone = isPositiveIncome ? 'var(--fin-income)' : 'var(--txt)'
   const metaLabel = isIncome ? `Disponible ${formatCompact(payment.disponible || 0)}` : 'Usa tu saldo disponible'
   const avatarTone = getAvatarStyle(payment.client || '')
   const rowTypeClass = payment.type === 'pila'
@@ -184,7 +184,7 @@ function SwipeRow({ payment, isOpen, onOpen, onClose, onDetail, onDelete, showDa
             letterSpacing: '-0.02em',
             ...(isIncome
               ? { background: avatarTone.bg, color: avatarTone.fg }
-              : { background: 'rgba(217, 119, 6, 0.12)', color: '#D97706' }),
+              : { background: 'rgba(217, 119, 6, 0.12)', color: 'var(--fin-reserve)' }),
           }}
         >
           {payment.type === 'pila' ? (
@@ -406,7 +406,7 @@ export default function I1Pagos() {
   const pctRes = filteredBruto > 0 ? (totalReserva / filteredBruto) * 100 : 0
 
   const breakdownSlides = [
-    { key: 'disp', label: 'Disp.', pct: pctDisp, value: formatCompact(totalDisp), color: '#B8F200' },
+    { key: 'disp', label: 'Disp.', pct: pctDisp, value: formatCompact(totalDisp), color: 'var(--volt)' },
     ...(totalRetencion > 0
       ? [{ key: 'ret', label: 'Ret.', pct: pctRet, value: formatCompact(totalRetencion), color: '#F87171' }]
       : []),
@@ -575,7 +575,7 @@ export default function I1Pagos() {
                 className="dialog-icon"
                 style={{
                   background: 'rgba(239, 68, 68, 0.12)',
-                  color: '#EF4444',
+                  color: 'var(--fin-deduct)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -745,7 +745,7 @@ export default function I1Pagos() {
                 height: 38,
                 borderRadius: 13,
                 background: 'rgba(217, 119, 6, 0.12)',
-                color: '#D97706',
+                color: 'var(--fin-reserve)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -893,18 +893,18 @@ export default function I1Pagos() {
             <div className="i1-footer-breakdown">
               <div className="i1-footer-row">
                 <span>Ingreso bruto</span>
-                <span style={{ color: '#16A34A', fontWeight: 600 }}>{formatExact(filteredBruto)}</span>
+                <span style={{ color: 'var(--fin-income)', fontWeight: 600 }}>{formatExact(filteredBruto)}</span>
               </div>
               {totalRetencion > 0 && (
                 <div className="i1-footer-row">
                   <span>Retenciones</span>
-                  <span style={{ color: '#DC2626', fontWeight: 600 }}>−{formatExact(totalRetencion)}</span>
+                  <span style={{ color: 'var(--fin-deduct)', fontWeight: 600 }}>−{formatExact(totalRetencion)}</span>
                 </div>
               )}
               {totalPila > 0 && (
                 <div className="i1-footer-row">
                   <span>PILA reservada</span>
-                  <span style={{ color: '#D97706', fontWeight: 600 }}>−{formatExact(totalPila)}</span>
+                  <span style={{ color: 'var(--fin-reserve)', fontWeight: 600 }}>−{formatExact(totalPila)}</span>
                 </div>
               )}
               {totalReserva > 0 && (

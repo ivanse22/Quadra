@@ -11,7 +11,7 @@ const fmt = (n) => formatExact(Math.abs(n || 0))
 const fmtSigned = (n) => (Number(n) < 0 ? '−' : '') + fmt(n)
 
 function TlIcon({ type, isLast }) {
-  const color = isLast ? '#0B0F14' : 'var(--txt-m)'
+  const color = isLast ? 'var(--txt)' : 'var(--txt-m)'
   if (type === 'doc') {
     return (
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -197,7 +197,7 @@ export default function I3Detalle() {
                 className="dialog-icon"
                 style={{
                   background: 'rgba(239, 68, 68, 0.12)',
-                  color: '#EF4444',
+                  color: 'var(--fin-deduct)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -236,7 +236,7 @@ export default function I3Detalle() {
               padding: '5px 12px',
               borderRadius: 9999,
               background: isPilaPayment ? 'rgba(251, 191, 36, 0.18)' : 'rgba(184, 242, 0, 0.16)',
-              color: isPilaPayment ? '#FBBF24' : '#B8F200',
+              color: isPilaPayment ? 'var(--fin-reserve)' : 'var(--volt)',
               fontSize: 12,
               fontWeight: 700,
             }}
@@ -261,7 +261,7 @@ export default function I3Detalle() {
 
         {!isPilaPayment ? (
           <div className="hero-sub">
-            Disponible real <strong style={{ color: '#B8F200', fontWeight: 700 }}>{fmt(p.disponible)}</strong> · COP
+            Disponible real <strong style={{ color: 'var(--volt)', fontWeight: 700 }}>{fmt(p.disponible)}</strong> · COP
           </div>
         ) : (
           <div className="hero-sub">Seguridad social · COP</div>
@@ -359,7 +359,7 @@ export default function I3Detalle() {
                 <div
                   className="tl-check"
                   style={item.last
-                    ? { background: '#B8F200', width: 28, height: 28, borderRadius: 10 }
+                    ? { background: 'var(--volt)', width: 28, height: 28, borderRadius: 10 }
                     : { background: 'var(--surf-2)', width: 26, height: 26, borderRadius: 10, border: 'none' }
                   }
                 >
@@ -368,7 +368,7 @@ export default function I3Detalle() {
                 {!item.last && <div className="tl-line-seg" />}
               </div>
               <div className="tl-content">
-                <div className="tl-date" style={{ color: item.last ? '#16A34A' : 'var(--txt-m)' }}>
+                <div className="tl-date" style={{ color: item.last ? 'var(--fin-income)' : 'var(--txt-m)' }}>
                   {item.date}
                 </div>
                 <div className="tl-label">
@@ -396,8 +396,8 @@ export default function I3Detalle() {
 
           {isPilaPayment ? (
             [
-              { l: 'Valor pagado de PILA', v: `−${fmt(p.pila)}`, c: '#D97706' },
-              { l: 'Impacto en disponible', v: fmtSigned(p.disponible), c: Number(p.disponible) < 0 ? '#D97706' : undefined },
+              { l: 'Valor pagado de PILA', v: `−${fmt(p.pila)}`, c: 'var(--fin-reserve)' },
+              { l: 'Impacto en disponible', v: fmtSigned(p.disponible), c: Number(p.disponible) < 0 ? 'var(--fin-reserve)' : undefined },
               { l: 'Retención aplicada', v: fmt(p.retencion) },
               { l: 'Reserva renta afectada', v: fmt(p.reserva) },
             ].map((row, i, rows) => (
@@ -410,7 +410,7 @@ export default function I3Detalle() {
             <>
               <div className="tx-drow">
                 <span className="tx-drow-l">Pago bruto recibido</span>
-                <span className="tx-drow-v" style={{ color: '#16A34A' }}>{fmt(p.gross)}</span>
+                <span className="tx-drow-v" style={{ color: 'var(--fin-income)' }}>{fmt(p.gross)}</span>
               </div>
               <div className="tx-drow">
                 <div className="tx-drow-l" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
@@ -421,7 +421,7 @@ export default function I3Detalle() {
                     </span>
                   )}
                 </div>
-                <span className="tx-drow-v" style={{ color: p.retencion > 0 ? '#DC2626' : 'var(--txt-m)' }}>
+                <span className="tx-drow-v" style={{ color: p.retencion > 0 ? 'var(--fin-deduct)' : 'var(--txt-m)' }}>
                   {p.retencion > 0 ? `−${fmt(p.retencion)}` : '$0'}
                 </span>
               </div>
@@ -449,9 +449,9 @@ export default function I3Detalle() {
                   </div>
                   {[
                     { l: 'IBC del mes (base)', v: fmt(p.pilaDetalle.ibc) },
-                    { l: 'Salud 12,5% del IBC', v: `−${fmt(p.pilaDetalle.salud)}`, c: '#D97706' },
-                    { l: 'Pensión 16% del IBC', v: `−${fmt(p.pilaDetalle.pension)}`, c: '#D97706' },
-                    { l: 'ARL riesgo I', v: `−${fmt(p.pilaDetalle.arl)}`, c: '#D97706' },
+                    { l: 'Salud 12,5% del IBC', v: `−${fmt(p.pilaDetalle.salud)}`, c: 'var(--fin-reserve)' },
+                    { l: 'Pensión 16% del IBC', v: `−${fmt(p.pilaDetalle.pension)}`, c: 'var(--fin-reserve)' },
+                    { l: 'ARL riesgo I', v: `−${fmt(p.pilaDetalle.arl)}`, c: 'var(--fin-reserve)' },
                     { l: 'Obligación del mes', v: `−${fmt(p.pilaDetalle.obligacionMensual)}`, bold: true },
                     ...(p.pilaDetalle.yaReservadoMes > 0
                       ? [{ l: 'Ya reservado en el mes', v: `−${fmt(p.pilaDetalle.yaReservadoMes)}`, c: 'var(--txt-m)' }]
@@ -472,13 +472,13 @@ export default function I3Detalle() {
                     }}
                   >
                     <span className="tx-drow-l" style={{ fontWeight: 600, color: 'var(--txt)' }}>Reservado en este pago</span>
-                    <span className="tx-drow-v" style={{ color: '#D97706', fontWeight: 700 }}>−{fmt(p.pila)}</span>
+                    <span className="tx-drow-v" style={{ color: 'var(--fin-reserve)', fontWeight: 700 }}>−{fmt(p.pila)}</span>
                   </div>
                 </div>
               ) : p.pila > 0 ? (
                 <div className="tx-drow">
                   <span className="tx-drow-l">PILA (total reservado)</span>
-                  <span className="tx-drow-v" style={{ color: '#D97706' }}>−{fmt(p.pila)}</span>
+                  <span className="tx-drow-v" style={{ color: 'var(--fin-reserve)' }}>−{fmt(p.pila)}</span>
                 </div>
               ) : null}
 

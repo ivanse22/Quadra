@@ -1,10 +1,10 @@
 import { useAppStore } from '../../../store/useAppStore'
 import { formatCompact, formatExact } from '../../../lib/formatUtils'
+import AnnualIncomeChart from '../../ui/AnnualIncomeChart'
 const MONTH_LABELS_SHORT = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic']
 
 export default function A1Anual() {
-  const { monthlyData, kpis, navigate, setSelectedAnnualMonth } = useAppStore()
-  const max = Math.max(...monthlyData.map(m => m.amount), 1)
+  const { monthlyData, payments, kpis, navigate, setSelectedAnnualMonth } = useAppStore()
 
   const ytd = kpis?.ytd || 0
   const currentYear = new Date().getFullYear()
@@ -134,48 +134,16 @@ export default function A1Anual() {
         </button>
       </div>
 
-      {/* Bar chart — redesigned card */}
-      <div className="card mb5 year-chart-card">
-        <div className="year-chart-head">
-          <div className="card-title">Ingresos brutos por mes</div>
-          <div className="year-chart-sub">Comparativo {currentYear}</div>
-        </div>
-        <div className="year-chart-scroll">
-          <div className="bar-chart">
-            {monthlyData.map((m, i) => {
-              const percent = m.amount > 0 ? Math.max(Math.round((m.amount / max) * 100), 8) : 0
-              const isActive = m.current
-              const isProjEmpty = m.projected && m.amount === 0
-              return (
-                <button
-                  key={i}
-                  type="button"
-                  className={`bar-col${isActive ? ' is-active' : ''}`}
-                  style={isProjEmpty ? { opacity: 0.58 } : undefined}
-                  onClick={() => {
-                    if (m.projected) return
-                    setSelectedAnnualMonth(i)
-                    navigate('A2')
-                  }}
-                  disabled={m.projected}
-                  aria-label={`${m.month}: ${m.amount > 0 ? formatCompact(m.amount) : 'Proyectado'}`}
-                >
-                  <div className="bar-value">{m.amount > 0 ? formatCompact(m.amount) : ''}</div>
-                  <div className="bar-track">
-                    <div className="bar-fill" style={{ height: `${percent}%` }} />
-                  </div>
-                  <div className="bar-lbl">{m.month}</div>
-                </button>
-              )
-            })}
-          </div>
-        </div>
-        <div className="year-chart-legend">
-          <span className="year-chart-chip"><span className="year-chart-dot real" style={{ width: 6, height: 6, borderRadius: 9999 }} />Real</span>
-          <span className="year-chart-chip"><span className="year-chart-dot active" style={{ width: 6, height: 6, borderRadius: 9999 }} />Mes actual</span>
-          <span className="year-chart-chip"><span className="year-chart-dot projected" style={{ width: 6, height: 6, borderRadius: 9999 }} />Proyectado</span>
-        </div>
-      </div>
+      {/* Interactive Dynamic Chart */}
+      <AnnualIncomeChart
+        monthlyData={monthlyData}
+        payments={payments}
+        currentYear={currentYear}
+        onOpenMonth={(monthIndex) => {
+          setSelectedAnnualMonth(monthIndex)
+          navigate('A2')
+        }}
+      />
 
       <button type="button" className="btn btn-secondary btn-full" onClick={() => navigate('A3')}>Ver resumen anual</button>
     </div>

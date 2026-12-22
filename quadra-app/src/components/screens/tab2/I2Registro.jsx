@@ -150,8 +150,8 @@ export default function I2Registro() {
               <div
                 className="dialog-icon"
                 style={{
-                  background: '#B8F200',
-                  color: '#0B0F14',
+                  background: 'var(--volt)',
+                  color: 'var(--volt-on)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -354,7 +354,7 @@ export default function I2Registro() {
                 style={{
                   fontSize: 'var(--type-hero, 32px)',
                   fontWeight: 700,
-                  color: '#FFFFFF',
+                  color: 'var(--hero-fg)',
                   letterSpacing: '-0.04em',
                   lineHeight: 1.05,
                   fontVariantNumeric: 'tabular-nums',
@@ -376,10 +376,10 @@ export default function I2Registro() {
               <DistributionBar
                 tone="dark"
                 segments={[
-                  { key: 'disp', label: 'Disp.', pct: pctDisp, value: `${pctDisp}%`, color: '#A3E635' },
+                  { key: 'disp', label: 'Disp.', pct: pctDisp, value: `${pctDisp}%`, color: 'var(--volt)' },
                   ...(calc.retencion > 0 ? [{ key: 'ret', label: 'Ret.', pct: pctRet, value: `${pctRet}%`, color: '#EF4444' }] : []),
                   ...(calc.pila > 0 ? [{ key: 'pila', label: 'PILA', pct: pctPila, value: `${pctPila}%`, color: '#F59E0B' }] : []),
-                  ...(calc.reserva > 0 ? [{ key: 'res', label: 'Renta', pct: pctRes, value: `${pctRes}%`, color: '#64748B' }] : []),
+                  ...(calc.reserva > 0 ? [{ key: 'res', label: 'Renta', pct: pctRes, value: `${pctRes}%`, color: 'var(--fin-renta-bar)' }] : []),
                 ]}
               />
             </div>
@@ -402,7 +402,7 @@ export default function I2Registro() {
                     >
                       <div className="tx-drow" style={{ border: 'none', padding: 0, alignItems: 'center' }}>
                         <div className="tx-drow-l" style={{ color: 'var(--txt-2)' }}>Retención en la fuente</div>
-                        <div className="tx-drow-v" style={{ color: '#DC2626' }}>
+                        <div className="tx-drow-v" style={{ color: 'var(--fin-deduct)' }}>
                           −{formatExact(calc.retencion)}
                         </div>
                       </div>
@@ -457,7 +457,7 @@ export default function I2Registro() {
                             <polyline points="6 9 12 15 18 9" />
                           </svg>
                         </span>
-                        <span style={{ color: '#D97706', fontSize: 14.5, fontWeight: 600, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
+                        <span style={{ color: 'var(--fin-reserve)', fontSize: 14.5, fontWeight: 600, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
                           −{formatExact(calc.pila)}
                         </span>
                       </button>
@@ -476,9 +476,9 @@ export default function I2Registro() {
                           </p>
                           {[
                             { l: 'IBC del mes', v: formatExact(calc.pilaDetalle.ibc), c: 'var(--txt-2)' },
-                            { l: 'Salud 12,5%', v: `−${formatExact(calc.pilaDetalle.salud)}`, c: '#D97706' },
-                            { l: 'Pensión 16%', v: `−${formatExact(calc.pilaDetalle.pension)}`, c: '#D97706' },
-                            { l: 'ARL', v: `−${formatExact(calc.pilaDetalle.arl)}`, c: '#D97706' },
+                            { l: 'Salud 12,5%', v: `−${formatExact(calc.pilaDetalle.salud)}`, c: 'var(--fin-reserve)' },
+                            { l: 'Pensión 16%', v: `−${formatExact(calc.pilaDetalle.pension)}`, c: 'var(--fin-reserve)' },
+                            { l: 'ARL', v: `−${formatExact(calc.pilaDetalle.arl)}`, c: 'var(--fin-reserve)' },
                           ].map(({ l, v, c }) => (
                             <div key={l} style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', fontSize: 12 }}>
                               <span style={{ color: 'var(--txt-m)' }}>{l}</span>
@@ -521,7 +521,7 @@ export default function I2Registro() {
                       style={{
                         fontSize: 12,
                         fontWeight: 700,
-                        color: '#D97706',
+                        color: 'var(--fin-reserve)',
                         marginBottom: 4,
                         display: 'flex',
                         alignItems: 'center',

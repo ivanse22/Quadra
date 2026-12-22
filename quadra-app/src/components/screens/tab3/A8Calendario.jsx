@@ -17,22 +17,22 @@ const DEFAULT_FILTERS = ['income', 'pila', 'renta', 'vencimiento']
 const getEventMeta = (isDark) => ({
   income: {
     label: 'Pago',
-    color: isDark ? '#4ADE80' : '#16A34A',
+    color: 'var(--fin-income)',
     bg: isDark ? 'rgba(74, 222, 128, 0.14)' : 'rgba(22, 163, 74, 0.12)',
   },
   pila: {
     label: 'PILA',
-    color: isDark ? '#FBBF24' : '#D97706',
+    color: 'var(--fin-reserve)',
     bg: isDark ? 'rgba(251, 191, 36, 0.14)' : 'rgba(217, 119, 6, 0.12)',
   },
   renta: {
     label: 'Renta',
-    color: isDark ? '#94A3B8' : '#334155',
+    color: 'var(--txt-2)',
     bg: isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(51, 65, 85, 0.10)',
   },
   vencimiento: {
     label: 'Vencimiento',
-    color: isDark ? '#F87171' : '#EF4444',
+    color: 'var(--fin-deduct)',
     bg: isDark ? 'rgba(248, 113, 113, 0.14)' : 'rgba(239, 68, 68, 0.10)',
   },
 })
@@ -297,7 +297,7 @@ export default function A8Calendario() {
               >
                 <span
                   className="cal2-day-num"
-                  style={isToday && isSelected ? { boxShadow: '0 0 0 2px #B8F200' } : undefined}
+                  style={isToday && isSelected ? { boxShadow: '0 0 0 2px var(--volt)' } : undefined}
                 >
                   {cell.dayNumber}
                 </span>
@@ -306,7 +306,7 @@ export default function A8Calendario() {
                     <span
                       key={ev.id}
                       className="cal2-dot"
-                      style={{ background: eventMeta[ev.type]?.color || '#94A3B8' }}
+                      style={{ background: eventMeta[ev.type]?.color || 'var(--txt-f)' }}
                     />
                   ))}
                 </span>

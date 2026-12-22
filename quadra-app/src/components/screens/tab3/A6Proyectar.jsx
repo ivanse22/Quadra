@@ -9,8 +9,7 @@ import StatusCard from '../../ui/StatusCard'
 const PRESETS = [2000000, 4000000, 6000000, 10000000]
 
 export default function A6Proyectar() {
-  const { profile, setProfile, showToast, payments, theme } = useAppStore()
-  const isDark = theme === 'dark'
+  const { profile, setProfile, showToast, payments } = useAppStore()
   const initialMonthly = profile.metaAnual ? Math.round(profile.metaAnual / 12) : 2000000
   const [monthly, setMonthly] = useState(initialMonthly)
   const [customMode, setCustomMode] = useState(!PRESETS.includes(initialMonthly))
@@ -74,12 +73,8 @@ export default function A6Proyectar() {
     padding: '9px 16px',
     borderRadius: 9999,
     border: 'none',
-    background: active
-      ? (isDark ? '#B8F200' : '#0B0F14')
-      : (isDark ? '#13161B' : '#FFFFFF'),
-    color: active
-      ? (isDark ? '#0B0F14' : '#FFFFFF')
-      : 'var(--txt)',
+    background: active ? 'var(--dock-pill-bg)' : 'var(--surf-1)',
+    color: active ? 'var(--dock-pill-fg)' : 'var(--txt)',
     boxShadow: active ? 'none' : 'var(--shadow-sm)',
     fontFamily: 'var(--q-font)',
     fontSize: 13,
@@ -93,10 +88,10 @@ export default function A6Proyectar() {
   const resPct = Math.round(reservaRate * 100)
 
   const barSegments = [
-    { key: 'disp', label: 'Disp.', pct: dispPct, value: `${dispPct}%`, color: isDark ? '#B8F200' : '#65A30D' },
+    { key: 'disp', label: 'Disp.', pct: dispPct, value: `${dispPct}%`, color: 'var(--fin-available)' },
     ...(retPct > 0 ? [{ key: 'ret', label: 'Ret.', pct: retPct, value: `${retPct}%`, color: 'var(--fin-deduct)' }] : []),
-    ...(pilaPct > 0 ? [{ key: 'pila', label: 'PILA', pct: pilaPct, value: `${pilaPct}%`, color: '#D97706' }] : []),
-    ...(resPct > 0 ? [{ key: 'res', label: 'Renta', pct: resPct, value: `${resPct}%`, color: isDark ? '#94A3B8' : '#475569' }] : []),
+    ...(pilaPct > 0 ? [{ key: 'pila', label: 'PILA', pct: pilaPct, value: `${pilaPct}%`, color: 'var(--fin-reserve)' }] : []),
+    ...(resPct > 0 ? [{ key: 'res', label: 'Renta', pct: resPct, value: `${resPct}%`, color: 'var(--fin-renta-bar)' }] : []),
   ]
 
   return (
@@ -177,7 +172,7 @@ export default function A6Proyectar() {
             <div>
               <div className="tx-drow">
                 <span className="tx-drow-l">PILA</span>
-                <span className="tx-drow-v" style={{ color: '#D97706' }}>−{formatExact(calc.pila)}</span>
+                <span className="tx-drow-v" style={{ color: 'var(--fin-reserve)' }}>−{formatExact(calc.pila)}</span>
               </div>
               <div className="tx-drow">
                 <span className="tx-drow-l">Retención ({retPct}%)</span>
@@ -204,7 +199,7 @@ export default function A6Proyectar() {
                   fontSize: 11,
                   fontWeight: 600,
                   background: monthly >= avgMonthly ? 'var(--fin-income-dim)' : 'var(--fin-reserve-dim)',
-                  color: monthly >= avgMonthly ? 'var(--fin-income)' : '#D97706',
+                  color: monthly >= avgMonthly ? 'var(--fin-income)' : 'var(--fin-reserve)',
                 }}
               >
                 {monthly >= avgMonthly ? 'Por encima de tu media' : 'Por debajo de tu media'}

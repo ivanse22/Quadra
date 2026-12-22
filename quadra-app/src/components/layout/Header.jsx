@@ -19,7 +19,7 @@ export default function Header() {
           <QuadraLogo size={28} color="var(--txt)" />
           <span className="q-hdr-logo-name">quadra</span>
         </div>
-        <div className="q-hdr-right" style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+        <div className="q-hdr-right" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {/* Bell with red dot — DS line 6372-6374 */}
           <button
             className="q-hdr-btn"

@@ -146,7 +146,7 @@ export default function I2Resultado() {
               padding: '5px 12px',
               borderRadius: 9999,
               background: 'rgba(184, 242, 0, 0.16)',
-              color: '#B8F200',
+              color: 'var(--volt)',
               fontSize: 12,
               fontWeight: 700,
             }}
@@ -167,7 +167,7 @@ export default function I2Resultado() {
             <DistributionBar
               tone="dark"
               segments={[
-                { key: 'disp', label: 'Disp.', pct: pctDisp, value: `${pctDisp}%`, color: '#B8F200' },
+                { key: 'disp', label: 'Disp.', pct: pctDisp, value: `${pctDisp}%`, color: 'var(--volt)' },
                 ...(retencion > 0 ? [{ key: 'ret', label: 'Ret.', pct: pctRet, value: `${pctRet}%`, color: '#F87171' }] : []),
                 ...(pila > 0 ? [{ key: 'pila', label: 'PILA', pct: pctPila, value: `${pctPila}%`, color: '#FBBF24' }] : []),
                 ...(reserva > 0 ? [{ key: 'res', label: 'Renta', pct: pctRes, value: `${pctRes}%`, color: 'rgba(255,255,255,0.55)' }] : []),
@@ -181,19 +181,19 @@ export default function I2Resultado() {
       <div className="desglose">
         <div className="tx-drow">
           <div className="tx-drow-l" style={{ color: 'var(--txt-2)' }}>
-            <div className="drow-dot" style={{ background: '#16A34A' }} />
+            <div className="drow-dot" style={{ background: 'var(--fin-income)' }} />
             Ingreso bruto
           </div>
-          <div className="tx-drow-v" style={{ color: '#16A34A' }}>{fmt(gross)}</div>
+          <div className="tx-drow-v" style={{ color: 'var(--fin-income)' }}>{fmt(gross)}</div>
         </div>
 
         <div className="tx-drow" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
             <div className="tx-drow-l" style={{ color: 'var(--txt-2)' }}>
-              <div className="drow-dot" style={{ background: '#DC2626' }} />
+              <div className="drow-dot" style={{ background: 'var(--fin-deduct)' }} />
               <span>Retención en la fuente</span>
             </div>
-            <div className="tx-drow-v" style={{ color: '#DC2626' }}>−{fmt(retencion)}</div>
+            <div className="tx-drow-v" style={{ color: 'var(--fin-deduct)' }}>−{fmt(retencion)}</div>
           </div>
           <ContextualHelp
             term="¿Qué es la retención?"
@@ -220,13 +220,13 @@ export default function I2Resultado() {
                   aria-expanded={pilaDetailOpen}
                 >
                   <div className="tx-drow-l" style={{ color: 'var(--txt-2)', flex: 1, textAlign: 'left' }}>
-                    <div className="drow-dot" style={{ background: '#D97706' }} />
+                    <div className="drow-dot" style={{ background: 'var(--fin-reserve)' }} />
                     PILA del mes
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <span
                       style={{
-                        color: pila > 0 ? '#D97706' : '#16A34A',
+                        color: pila > 0 ? 'var(--fin-reserve)' : 'var(--fin-income)',
                         fontSize: 14.5,
                         fontWeight: 600,
                         fontVariantNumeric: 'tabular-nums',
@@ -252,9 +252,9 @@ export default function I2Resultado() {
                     </p>
                     {[
                       { l: 'IBC del mes (base)', v: fmt(pilaD.ibc) },
-                      { l: 'Salud 12,5% del IBC', v: `−${fmt(pilaD.salud)}`, c: '#D97706' },
-                      { l: 'Pensión 16% del IBC', v: `−${fmt(pilaD.pension)}`, c: '#D97706' },
-                      { l: 'ARL (riesgo I)', v: `−${fmt(pilaD.arl)}`, c: '#D97706' },
+                      { l: 'Salud 12,5% del IBC', v: `−${fmt(pilaD.salud)}`, c: 'var(--fin-reserve)' },
+                      { l: 'Pensión 16% del IBC', v: `−${fmt(pilaD.pension)}`, c: 'var(--fin-reserve)' },
+                      { l: 'ARL (riesgo I)', v: `−${fmt(pilaD.arl)}`, c: 'var(--fin-reserve)' },
                       { l: 'Obligación total del mes', v: `−${fmt(pilaD.obligacionMensual)}`, bold: true },
                       ...(pilaD.yaReservadoMes > 0
                         ? [{ l: 'Ya reservado este mes', v: `−${fmt(pilaD.yaReservadoMes)}`, c: 'var(--txt-m)' }]
@@ -277,17 +277,17 @@ export default function I2Resultado() {
                       {pila > 0 ? (
                         <>
                           <span className="tx-drow-l" style={{ fontWeight: 600, color: 'var(--txt)' }}>Reservado en este pago</span>
-                          <span className="tx-drow-v" style={{ color: '#D97706', fontWeight: 700 }}>−{fmt(pila)}</span>
+                          <span className="tx-drow-v" style={{ color: 'var(--fin-reserve)', fontWeight: 700 }}>−{fmt(pila)}</span>
                         </>
                       ) : (
                         <>
-                          <span className="tx-drow-l" style={{ fontWeight: 600, color: '#16A34A', display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <span className="tx-drow-l" style={{ fontWeight: 600, color: 'var(--fin-income)', display: 'flex', alignItems: 'center', gap: 6 }}>
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                               <polyline points="20 6 9 17 4 12" />
                             </svg>
                             Seguridad social del mes ya cubierta
                           </span>
-                          <span className="tx-drow-v" style={{ color: '#16A34A', fontWeight: 700 }}>$0</span>
+                          <span className="tx-drow-v" style={{ color: 'var(--fin-income)', fontWeight: 700 }}>$0</span>
                         </>
                       )}
                     </div>
@@ -302,10 +302,10 @@ export default function I2Resultado() {
             ) : (
               <div className="tx-drow">
                 <div className="tx-drow-l" style={{ color: 'var(--txt-2)' }}>
-                  <div className="drow-dot" style={{ background: '#D97706' }} />
+                  <div className="drow-dot" style={{ background: 'var(--fin-reserve)' }} />
                   PILA (registrado previamente sin desglose)
                 </div>
-                <div className="tx-drow-v" style={{ color: '#D97706' }}>−{fmt(pila)}</div>
+                <div className="tx-drow-v" style={{ color: 'var(--fin-reserve)' }}>−{fmt(pila)}</div>
               </div>
             )}
           </div>
@@ -315,7 +315,7 @@ export default function I2Resultado() {
           {reserva > 0 ? (
             <div className="tx-drow">
               <div className="tx-drow-l" style={{ color: 'var(--txt-2)' }}>
-                <div className="drow-dot" style={{ background: '#475569' }} />
+                <div className="drow-dot" style={{ background: 'var(--fin-renta-bar)' }} />
                 Reserva declaración renta
               </div>
               <div className="tx-drow-v" style={{ color: 'var(--txt)' }}>−{fmt(reserva)}</div>
@@ -324,7 +324,7 @@ export default function I2Resultado() {
             <div className="tx-drow">
               <div className="tx-drow-l" style={{ color: 'var(--txt-2)', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <div className="drow-dot" style={{ background: '#94A3B8' }} />
+                  <div className="drow-dot" style={{ background: 'var(--txt-f)' }} />
                   <span>Reserva renta</span>
                 </div>
                 <ContextualHelp

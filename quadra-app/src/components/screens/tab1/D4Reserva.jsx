@@ -8,15 +8,29 @@ export default function D4Reserva() {
   const isDark = theme === 'dark'
 
   const ytd = kpis?.ytd || 0
-  const reservaActual = kpis?.reservadoRenta || 0
-  const { metaRenta: meta } = calcularMetaRenta(ytd, profile, kpis?.retencionesYTD || 0)
-  const progressPercent = meta > 0 ? Math.min(Math.round((reservaActual / meta) * 100), 100) : 100
+  const reservaActual = Math.max(0, kpis?.reservadoRenta || 0)
+  const { metaRenta: rawMeta } = calcularMetaRenta(ytd, profile, kpis?.retencionesYTD || 0)
+  const meta = Math.max(0, Math.round(rawMeta))
+  const progressPercent = meta > 0
+    ? Math.min(Math.round((reservaActual / meta) * 100), 100)
+    : (reservaActual > 0 ? 100 : 0)
+  const surplus = Math.max(0, reservaActual - meta)
+  const remaining = Math.max(0, meta - reservaActual)
+
+  const progressNote = meta === 0
+    ? (reservaActual > 0
+        ? 'Tu impuesto estimado hoy es $0. Lo que separaste queda a tu favor si tus ingresos suben.'
+        : 'Con tus ingresos actuales aún no superas el umbral estimado para declarar renta.')
+    : (remaining === 0
+        ? 'Ya cubriste tu meta estimada para la declaración de este año.'
+        : `Te faltan ${formatExact(remaining)} para cubrir tu renta estimada de este año.`)
 
   const recommendations = [
     {
       key: 'fvp',
+      badge: 'Hasta 30%',
       title: 'Fondos voluntarios de pensión (FVP)',
-      desc: 'Los aportes voluntarios son deducibles hasta el 30% del ingreso. Habla con tu entidad financiera.',
+      desc: 'Tus aportes voluntarios son deducibles hasta el 30% del ingreso. Consúltalo con tu entidad financiera.',
       bg: 'var(--fin-income-dim)',
       fg: 'var(--fin-income)',
       icon: (
@@ -28,8 +42,9 @@ export default function D4Reserva() {
     },
     {
       key: 'afc',
+      badge: 'Vivienda',
       title: 'Cuenta AFC',
-      desc: 'El ahorro para vivienda también es deducible. Aplica si tienes crédito hipotecario o planeas uno.',
+      desc: 'El ahorro programado para vivienda también es deducible si tienes crédito hipotecario o planeas uno.',
       bg: 'rgba(14, 165, 233, 0.12)',
       fg: isDark ? '#38BDF8' : '#0369A1',
       icon: (
@@ -41,8 +56,9 @@ export default function D4Reserva() {
     },
     {
       key: 'facturas',
+      badge: '1% compras',
       title: 'Facturas electrónicas',
-      desc: 'Exige factura en tus gastos personales. El mínimo para aplicar el descuento es el 1% de tus compras.',
+      desc: 'Pide factura electrónica en tus compras personales; puedes deducir el 1% del valor total.',
       bg: 'rgba(217, 119, 6, 0.12)',
       fg: '#D97706',
       icon: (
@@ -51,20 +67,6 @@ export default function D4Reserva() {
           <line x1="8" y1="9" x2="16" y2="9" />
           <line x1="8" y1="13" x2="16" y2="13" />
           <line x1="8" y1="17" x2="12" y2="17" />
-        </svg>
-      ),
-    },
-    {
-      key: 'gastos',
-      title: '¿Tienes gastos deducibles?',
-      desc: 'Un contador puede ayudarte a identificar más deducciones según tu actividad específica.',
-      bg: isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(51, 65, 85, 0.10)',
-      fg: isDark ? '#94A3B8' : '#334155',
-      icon: (
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-          <rect x="2" y="7" width="20" height="14" rx="2" />
-          <path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2" />
-          <line x1="12" y1="12" x2="12.01" y2="12" />
         </svg>
       ),
     },
@@ -84,33 +86,59 @@ export default function D4Reserva() {
           Guardado automáticamente de {formatCompact(ytd)} ingresados.
         </div>
 
-        {/* Progress Bar Container */}
-        <div className="hero-year-progress" style={{ marginBottom: 16 }}>
-          <div className="hero-year-progress-head">
-            <span className="hero-year-progress-lbl">Progreso de la meta anual</span>
-            <span className="hero-year-tag">{progressPercent}%</span>
+        <div style={{ marginTop: 16, marginBottom: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            <span style={{ fontSize: 12.5, fontWeight: 500, color: 'rgba(255,255,255,0.72)' }}>
+              Progreso de la meta anual
+            </span>
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 700,
+                color: '#B8F200',
+                background: 'rgba(184, 242, 0, 0.14)',
+                padding: '3px 9px',
+                borderRadius: 9999,
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              {progressPercent}%
+            </span>
           </div>
-          <div className="hero-year-bar-track" style={{ height: 6, overflow: 'hidden' }}>
-            <div className="hero-year-bar-fill" style={{ width: `${progressPercent}%` }} />
+          <div style={{ height: 6, background: 'rgba(255,255,255,0.14)', borderRadius: 9999, overflow: 'hidden', marginBottom: 10 }}>
+            <div
+              style={{
+                height: '100%',
+                width: `${progressPercent}%`,
+                background: '#B8F200',
+                borderRadius: 9999,
+                transition: 'width 0.7s cubic-bezier(0.22, 1, 0.36, 1)',
+              }}
+            />
           </div>
-          <p className="hero-year-progress-meta" style={{ margin: 0, lineHeight: 1.45 }}>
-            Meta estimada: {formatExact(meta)}. Consulta con un contador para identificar deducciones y reducir esta cifra.
+          <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.45, color: 'rgba(255,255,255,0.68)' }}>
+            {progressNote}
           </p>
         </div>
 
         <div className="hero-breakdown">
           <div>
-            <div className="hero-bk-lbl">Ingresos Tot. (YTD)</div>
-            <div className="hero-bk-val">{formatExact(ytd)}</div>
+            <div className="hero-bk-lbl">Ingresos YTD</div>
+            <div className="hero-bk-val">{formatCompact(ytd)}</div>
           </div>
           <div>
-            <div className="hero-bk-lbl">Meta Renta Est.</div>
+            <div className="hero-bk-lbl">Meta est.</div>
             <div className="hero-bk-val">{formatExact(meta)}</div>
+          </div>
+          <div>
+            <div className="hero-bk-lbl">{remaining > 0 ? 'Pendiente' : 'A tu favor'}</div>
+            <div className="hero-bk-val" style={{ color: remaining === 0 && surplus > 0 ? '#B8F200' : '#FFFFFF' }}>
+              {formatExact(remaining > 0 ? remaining : surplus)}
+            </div>
           </div>
         </div>
       </div>
 
-      {/* E2.3 — Alerta si reserva baja */}
       {progressPercent < 50 && ytd > 0 && (
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '16px' }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
@@ -129,50 +157,54 @@ export default function D4Reserva() {
                 Reserva por debajo de la meta
               </div>
               <p className="tx-sub" style={{ margin: 0, lineHeight: 1.48 }}>
-                Estás por debajo del 50%. Ajusta tu proyección o revisa cuánto necesitas reservar para llegar a agosto sin sorpresas.
+                Estás por debajo del 50%. Ajusta tu proyección para llegar a agosto sin sorpresas.
               </p>
             </div>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-            <button
-              type="button"
-              className="btn btn-secondary btn-full"
-              style={{ height: 44, padding: '0 12px', fontSize: 13 }}
-              onClick={() => navigate('A5')}
-            >
-              Proyectar reserva
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost btn-full"
-              style={{ height: 44, padding: '0 12px', fontSize: 13 }}
-              onClick={() => switchTab(2)}
-            >
-              Ver mi año
-            </button>
           </div>
         </div>
       )}
 
-      {/* E2.3 — Recomendaciones accionables */}
-      <div className="card" style={{ padding: '16px 0 4px' }}>
-        <h3 className="card-title" style={{ margin: '0 16px 6px' }}>
-          Cómo reducir tu impuesto
-        </h3>
+      <div className="card" style={{ padding: '16px 0 6px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '0 16px 6px' }}>
+          <h3 className="card-title" style={{ margin: 0 }}>
+            Cómo reducir tu impuesto
+          </h3>
+          <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--txt-m)' }}>
+            Deducciones legales
+          </span>
+        </div>
         {recommendations.map((item) => (
           <div key={item.key} className="q-notif-item">
             <span className="q-notif-icon" style={{ background: item.bg, color: item.fg }}>
               {item.icon}
             </span>
             <div className="q-notif-body">
-              <div className="tx-name">{item.title}</div>
-              <p className="tx-sub" style={{ margin: '3px 0 0', lineHeight: 1.48 }}>{item.desc}</p>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <div className="tx-name">{item.title}</div>
+                <span
+                  style={{
+                    flexShrink: 0,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    padding: '2px 8px',
+                    borderRadius: 9999,
+                    background: item.bg,
+                    color: item.fg,
+                  }}
+                >
+                  {item.badge}
+                </span>
+              </div>
+              <p className="tx-sub" style={{ margin: '4px 0 0', lineHeight: 1.48 }}>{item.desc}</p>
             </div>
           </div>
         ))}
       </div>
 
       <div className="q-status-actions">
+        <button type="button" className="btn btn-primary btn-full" onClick={() => navigate('A5')}>
+          Proyectar mi renta
+        </button>
         <button type="button" className="btn btn-secondary btn-full" onClick={() => switchTab(2)}>
           Ver resumen anual
         </button>

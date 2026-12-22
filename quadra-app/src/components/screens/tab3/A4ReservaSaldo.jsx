@@ -18,7 +18,9 @@ export default function A4ReservaSaldo() {
   ).size
   const { metaRenta: target } = calcularMetaRenta(kpis?.ytd || 0, profile, kpis?.retencionesYTD || 0)
   const roundedTarget = Math.max(0, Math.round(target))
-  const progress = roundedTarget > 0 ? Math.min(100, Math.round((reserveTotal / roundedTarget) * 100)) : 0
+  const progress = roundedTarget > 0
+    ? Math.min(100, Math.round((reserveTotal / roundedTarget) * 100))
+    : (reserveTotal > 0 ? 100 : 0)
   const remaining = Math.max(0, roundedTarget - reserveTotal)
   const dueLabel = `Ago ${currentYear}`
 

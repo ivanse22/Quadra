@@ -42,8 +42,8 @@
 
   --txt:        #0B0F14;
   --txt-2:      #525B67;
-  --txt-m:      #64748B;
-  --txt-f:      #94A3B8;
+  --txt-m:      #586272;
+  --txt-f:      #677282;
   --txt-inv:    #F5F7FA;
 
   /* ── Shadows ── */
@@ -142,6 +142,20 @@
   --compact-row-mobile-padding-y: 12px;
   --compact-row-mobile-padding-x: var(--s4);
   --compact-row-mobile-width:     clamp(76px, 24vw, 102px);
+
+  /* ── Layer 3: Component Tokens (Light) ── */
+  --hero-bg-top:     #171D26;
+  --hero-bg-bottom:  #0B0F14;
+  --hero-fg:         #FFFFFF;
+  --hero-muted:      rgba(255, 255, 255, 0.68);
+  --dock-bg:         rgba(255, 255, 255, 0.86);
+  --dock-pill-bg:    #0B0F14;
+  --dock-pill-fg:    #FFFFFF;
+  --card-bg:         var(--surf-1);
+  --card-radius:     22px;
+  --cal-selected-bg: var(--volt);
+  --cal-selected-fg: var(--volt-on);
+  --fin-renta-bar:   #64748B;
 }
 
 /* ── Dark mode ── */
@@ -157,8 +171,8 @@
   --border-m:  rgba(255,255,255,0.16);
   --txt:       #F5F7FA;
   --txt-2:     #9AA3B2;
-  --txt-m:     #87909E;
-  --txt-f:     #646E7E;
+  --txt-m:     #8D96A5;
+  --txt-f:     #808A9A;
   --txt-inv:   #0B0F14;
   --volt-text: #B8F200;
   --fin-available: #B8F200;
@@ -170,4 +184,10 @@
   --shadow-md: 0 4px 16px rgba(0,0,0,0.6), 0 0 0 1px rgba(189,243,0,0.05);
   --shadow-lg: 0 8px 32px rgba(0,0,0,0.7), 0 0 0 1px rgba(189,243,0,0.06);
   --shadow-xl: 0 20px 48px rgba(0,0,0,0.8), 0 0 0 1px rgba(189,243,0,0.07);
+
+  /* ── Layer 3: Component Tokens (Dark) ── */
+  --dock-bg:         rgba(22, 26, 33, 0.88);
+  --dock-pill-bg:    var(--volt);
+  --dock-pill-fg:    var(--volt-on);
+  --fin-renta-bar:   #94A3B8;
 }

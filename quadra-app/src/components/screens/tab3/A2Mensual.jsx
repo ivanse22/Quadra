@@ -1,8 +1,13 @@
+import { useCallback, useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
 import { useAppStore } from '../../../store/useAppStore'
 import { toSafeDate } from '../../../lib/dateUtils'
 import { formatCompact, formatExact } from '../../../lib/formatUtils'
+import haptic from '../../../lib/haptics'
 import DistributionBar from '../../ui/DistributionBar'
 import StatusCard from '../../ui/StatusCard'
+
+const MotionDiv = motion.div
 
 const MONTH_LABELS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 const MONTH_LABELS_SHORT = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
@@ -33,6 +38,37 @@ export default function A2Mensual() {
   })
   const maxWeek = Math.max(...weeks, 1)
   const peakWeekIdx = weeks.reduce((best, val, idx) => (val > weeks[best] ? idx : best), 0)
+
+  const [activeWeekIdx, setActiveWeekIdx] = useState(null)
+  const [isScrubbing, setIsScrubbing] = useState(false)
+  const weekPlotRef = useRef(null)
+  const displayWeekIdx = activeWeekIdx ?? peakWeekIdx
+
+  const updateWeekFromClientX = useCallback((clientX) => {
+    const el = weekPlotRef.current
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    const rel = Math.max(0, Math.min(0.9999, (clientX - rect.left) / Math.max(1, rect.width)))
+    const idx = Math.min(3, Math.max(0, Math.floor(rel * 4)))
+    if (idx !== activeWeekIdx) {
+      haptic.selection()
+      setActiveWeekIdx(idx)
+    }
+  }, [activeWeekIdx])
+
+  const handleWeekPointerDown = (e) => {
+    setIsScrubbing(true)
+    updateWeekFromClientX(e.clientX)
+  }
+
+  const handleWeekPointerMove = (e) => {
+    if (!isScrubbing) return
+    updateWeekFromClientX(e.clientX)
+  }
+
+  const handleWeekPointerEnd = () => {
+    if (isScrubbing) setIsScrubbing(false)
+  }
 
   const pct = (value) => (gross > 0 ? Math.round((value / gross) * 100) : 0)
   const barSegments = [
@@ -95,34 +131,89 @@ export default function A2Mensual() {
           </span>
         </div>
         <div
-          className="bar-chart ych-bars"
-          style={{
-            gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-            minWidth: 0,
-            width: '100%',
-            height: 'auto',
-            paddingTop: 4,
-          }}
+          ref={weekPlotRef}
+          style={{ position: 'relative', touchAction: 'pan-y' }}
+          onPointerDown={handleWeekPointerDown}
+          onPointerMove={handleWeekPointerMove}
+          onPointerUp={handleWeekPointerEnd}
+          onPointerCancel={handleWeekPointerEnd}
+          onPointerLeave={handleWeekPointerEnd}
         >
-          {weeks.map((val, idx) => {
-            const hPct = val > 0 ? Math.max(16, Math.round((val / maxWeek) * 100)) : 8
-            const isPeak = idx === peakWeekIdx && val > 0
-            return (
-              <div
-                key={idx}
-                className={`bar-col ${isPeak ? 'is-selected' : 'is-dimmed'}`}
-                style={{ cursor: 'default', minWidth: 0 }}
+          <AnimatePresence>
+            {isScrubbing && (
+              <MotionDiv
+                key="week-scrub-pill"
+                initial={{ opacity: 0, scale: 0.9, y: 4 }}
+                animate={{
+                  opacity: 1,
+                  scale: 1,
+                  y: 0,
+                  left: `${Math.min(82, Math.max(18, ((displayWeekIdx + 0.5) / 4) * 100))}%`,
+                }}
+                exit={{ opacity: 0, scale: 0.9, y: 4 }}
+                transition={{ type: 'spring', stiffness: 440, damping: 32 }}
+                style={{
+                  position: 'absolute',
+                  top: -10,
+                  transform: 'translateX(-50%)',
+                  zIndex: 12,
+                  pointerEvents: 'none',
+                  background: 'var(--obsidian, #0B0F14)',
+                  color: '#FFFFFF',
+                  border: '1px solid rgba(184, 242, 0, 0.5)',
+                  borderRadius: 9999,
+                  padding: '4px 10px',
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  fontVariantNumeric: 'tabular-nums',
+                  whiteSpace: 'nowrap',
+                  boxShadow: '0 6px 16px rgba(0, 0, 0, 0.24)',
+                }}
               >
-                <div className="ych-bar-val">
-                  {isPeak ? formatCompact(val) : ''}
-                </div>
-                <div className="bar-track" style={{ height: 96, maxWidth: 28, margin: '0 auto' }}>
-                  <div className="bar-fill ych-bar-fill" style={{ height: `${hPct}%` }} />
-                </div>
-                <div className="bar-lbl">Sem {idx + 1}</div>
-              </div>
-            )
-          })}
+                <span style={{ color: '#B8F200', marginRight: 5 }}>
+                  Sem {displayWeekIdx + 1}
+                </span>
+                {weeks[displayWeekIdx] > 0 ? formatExact(weeks[displayWeekIdx]) : 'Sin ingresos'}
+              </MotionDiv>
+            )}
+          </AnimatePresence>
+          <div
+            className="bar-chart ych-bars"
+            style={{
+              gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+              minWidth: 0,
+              width: '100%',
+              height: 'auto',
+              paddingTop: 4,
+            }}
+          >
+            {weeks.map((val, idx) => {
+              const hPct = val > 0 ? Math.max(16, Math.round((val / maxWeek) * 100)) : 8
+              const isSelected = idx === displayWeekIdx && (val > 0 || activeWeekIdx !== null)
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  className={`bar-col ${isSelected ? 'is-selected' : 'is-dimmed'}`}
+                  style={{ cursor: 'pointer', minWidth: 0 }}
+                  onClick={() => {
+                    if (activeWeekIdx !== idx) haptic.selection()
+                    setActiveWeekIdx(idx)
+                  }}
+                  aria-label={`Semana ${idx + 1}: ${val > 0 ? formatExact(val) : 'Sin ingresos'}`}
+                  aria-pressed={isSelected}
+                >
+                  <div className="ych-bar-val">
+                    {isSelected && val > 0 ? formatCompact(val) : ''}
+                  </div>
+                  <div className="bar-track" style={{ height: 96, maxWidth: 28, margin: '0 auto' }}>
+                    <div className="bar-fill ych-bar-fill" style={{ height: `${hPct}%` }} />
+                  </div>
+                  <div className="bar-lbl">Sem {idx + 1}</div>
+                </button>
+              )
+            })}
+          </div>
         </div>
         <div
           style={{

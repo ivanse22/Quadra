@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { motion } from 'motion/react'
 import { formatDateLabel, parseDateValue, toDateInputValue } from '../../lib/dateUtils'
+import haptic from '../../lib/haptics'
+
+const MotionDiv = motion.div
 
 const CLOSE_DURATION_MS = 200
 const WEEKDAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
@@ -68,7 +72,6 @@ export default function DatePickerSheet({
   const sheetRef = useRef(null)
   const overlayRef = useRef(null)
   const closeTimerRef = useRef(null)
-  const dragRef = useRef({ startY: null, startTime: null })
 
   if (open !== prevOpen) {
     setPrevOpen(open)
@@ -166,47 +169,22 @@ export default function DatePickerSheet({
 
   const portalTarget = document.querySelector('.q-phone') || document.body
 
-  const handlePointerDown = (e) => {
-    if (e.button && e.button !== 0) return
-    e.currentTarget.setPointerCapture?.(e.pointerId)
-    dragRef.current = { startY: e.clientY, startTime: Date.now(), pointerId: e.pointerId }
-    if (sheetRef.current) sheetRef.current.style.transition = 'none'
-  }
-
-  const handlePointerMove = (e) => {
-    if (dragRef.current.startY === null || dragRef.current.pointerId !== e.pointerId) return
-    const dy = Math.max(0, e.clientY - dragRef.current.startY)
-    if (sheetRef.current) sheetRef.current.style.transform = `translateY(${dy}px)`
-    if (overlayRef.current) overlayRef.current.style.opacity = `${Math.max(0.2, 1 - dy / 320)}`
-  }
-
-  const handlePointerUp = (e) => {
-    if (dragRef.current.startY === null || dragRef.current.pointerId !== e.pointerId) return
-    e.currentTarget.releasePointerCapture?.(e.pointerId)
-    const dy = Math.max(0, e.clientY - dragRef.current.startY)
-    const elapsed = Math.max(1, Date.now() - dragRef.current.startTime)
-    dragRef.current = { startY: null, startTime: null, pointerId: null }
-    if (dy > 90 || dy / elapsed > 0.6) {
+  const handleDragEnd = (_event, info) => {
+    if (info.offset.y > 90 || info.velocity.y > 420) {
+      haptic.tap()
       requestClose()
-      return
-    }
-    if (sheetRef.current) {
-      sheetRef.current.style.transition = 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)'
-      sheetRef.current.style.transform = 'translateY(0)'
-    }
-    if (overlayRef.current) {
-      overlayRef.current.style.transition = 'opacity 220ms ease'
-      overlayRef.current.style.opacity = '1'
     }
   }
 
   const stepMonth = (delta) => {
+    haptic.selection()
     const next = new Date(viewYear, viewMonth + delta, 1)
     setViewYear(next.getFullYear())
     setViewMonth(next.getMonth())
   }
 
   const selectQuickDate = (dateStr) => {
+    haptic.selection()
     const parsed = parseDateValue(dateStr)
     setDraftValue(dateStr)
     if (parsed) {
@@ -217,6 +195,7 @@ export default function DatePickerSheet({
   }
 
   const handleConfirm = () => {
+    haptic.tap()
     onChange(draftValue)
     requestClose()
   }
@@ -234,21 +213,22 @@ export default function DatePickerSheet({
       className={`filter-sheet-overlay${closing ? ' is-closing' : ''}`}
       onClick={(e) => { if (e.target === e.currentTarget) requestClose() }}
     >
-      <div
+      <MotionDiv
         ref={sheetRef}
         className={`filter-sheet q-cal-sheet${closing ? ' is-closing' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        style={{ maxHeight: '82%', overflowY: 'auto', paddingTop: 8 }}
+        style={{ maxHeight: '82%', overflowY: 'auto', paddingTop: 8, touchAction: 'pan-x' }}
+        drag="y"
+        dragConstraints={{ top: 0 }}
+        dragElastic={{ top: 0.06, bottom: 0.55 }}
+        dragSnapToOrigin
+        onDragEnd={handleDragEnd}
       >
         <div
           className="filter-sheet-handle-wrap"
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
-          style={{ touchAction: 'none' }}
+          style={{ touchAction: 'none', cursor: 'grab' }}
         >
           <div className="filter-sheet-handle" style={{ marginBottom: 8 }} />
         </div>
@@ -354,6 +334,7 @@ export default function DatePickerSheet({
                   type="button"
                   className={`q-cal-month-cell${isSelected ? ' is-selected' : ''}`}
                   onClick={() => {
+                    haptic.selection()
                     if (mode === 'month') {
                       setDraftValue(monthVal)
                     } else {
@@ -385,6 +366,7 @@ export default function DatePickerSheet({
                     className={`q-cal-day${cell.inMonth ? '' : ' is-outside'}${isToday && !isSelected ? ' is-today' : ''}${isSelected ? ' is-selected' : ''}`}
                     style={{ height: 34 }}
                     onClick={() => {
+                      haptic.selection()
                       setDraftValue(cell.value)
                       if (!cell.inMonth) {
                         setViewYear(cell.date.getFullYear())
@@ -410,7 +392,7 @@ export default function DatePickerSheet({
             Confirmar
           </button>
         </div>
-      </div>
+      </MotionDiv>
     </div>,
     portalTarget
   )

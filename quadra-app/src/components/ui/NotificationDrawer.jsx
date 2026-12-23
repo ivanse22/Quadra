@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useState, useRef } from 'react'
+import { motion } from 'motion/react'
 import { useAppStore } from '../../store/useAppStore'
+import haptic from '../../lib/haptics'
+
+const MotionDiv = motion.div
 
 const NOTIF_META = {
   pila: {
@@ -42,10 +46,6 @@ const NOTIF_META = {
   },
 }
 
-const haptic = (ms = 8) => {
-  if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(ms)
-}
-
 export default function NotificationDrawer() {
   const { notifications, markAllRead, navigate, setNotifDrawerOpen } = useAppStore()
   const [closing, setClosing] = useState(false)
@@ -76,15 +76,22 @@ export default function NotificationDrawer() {
   }, [])
 
   const handleAction = (screen) => {
-    haptic(8)
+    haptic.tap()
     markAllRead()
     closeWithAnim(() => navigate(screen))
   }
 
   const handleMarkAll = () => {
-    haptic(8)
+    haptic.tap()
     markAllRead()
     closeWithAnim()
+  }
+
+  const handleDragEnd = (_event, info) => {
+    if (info.offset.y > 90 || info.velocity.y > 420) {
+      haptic.tap()
+      closeWithAnim()
+    }
   }
 
   return (
@@ -94,10 +101,15 @@ export default function NotificationDrawer() {
         onClick={() => closeWithAnim()}
         aria-hidden="true"
       />
-      <div
+      <MotionDiv
         className={`q-notif-panel ${closing ? 'is-closing' : ''}`}
         role="dialog"
         aria-label="Notificaciones"
+        drag="y"
+        dragConstraints={{ top: 0 }}
+        dragElastic={{ top: 0.06, bottom: 0.55 }}
+        dragSnapToOrigin
+        onDragEnd={handleDragEnd}
       >
         <div className="q-notif-head">
           <div className="q-notif-title-wrap">
@@ -159,7 +171,7 @@ export default function NotificationDrawer() {
           type="button"
           className="q-notif-footer"
           onClick={() => {
-            haptic(8)
+            haptic.tap()
             closeWithAnim(() => navigate('C2'))
           }}
         >
@@ -174,7 +186,7 @@ export default function NotificationDrawer() {
             <path d="M9 18l6-6-6-6"/>
           </svg>
         </button>
-      </div>
+      </MotionDiv>
     </>
   )
 }

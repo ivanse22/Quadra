@@ -1,51 +1,58 @@
+import { useEffect, useState } from 'react'
 import { useAppStore } from '../../store/useAppStore'
 import { QuadraLogo, IconArrowLeft, IconBell, IconPlus, IconDownload, IconSearch } from '../ui/Icons'
+import haptic from '../../lib/haptics'
 
 const MONTH_LABELS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 
 export default function Header() {
-  const { currentScreen, goBack, navigate, screenHistory, selectedAnnualMonth, notifications, setNotifDrawerOpen, i1SearchOpen, toggleI1Search } = useAppStore()
+  const { currentScreen, goBack, navigate, screenHistory, selectedAnnualMonth, i1SearchOpen, toggleI1Search } = useAppStore()
+  const [scrolled, setScrolled] = useState(false)
 
-  const unreadCount = notifications.filter(n => !n.read).length
+  useEffect(() => {
+    const scroller = document.querySelector('.q-body')
+    if (!scroller) return undefined
+
+    const onScroll = () => {
+      setScrolled(scroller.scrollTop > 8)
+    }
+    onScroll()
+    scroller.addEventListener('scroll', onScroll, { passive: true })
+    return () => scroller.removeEventListener('scroll', onScroll)
+  }, [currentScreen])
+
+  const headerStyle = {
+    transition: 'backdrop-filter 200ms ease, background 200ms ease, border-color 200ms ease, box-shadow 200ms ease',
+    ...(scrolled
+      ? {
+          backdropFilter: 'blur(14px)',
+          WebkitBackdropFilter: 'blur(14px)',
+          borderBottom: '1px solid var(--border, rgba(15, 23, 42, 0.08))',
+          boxShadow: '0 4px 16px rgba(11, 15, 20, 0.06)',
+        }
+      : {
+          borderBottom: '1px solid transparent',
+        }),
+  }
 
   const s = currentScreen
 
-  // Header A — Logo (D1) — DS §17 variant A
+  // Header A — Logo (D1) is rendered edge-to-edge inside D1Home hero card
   if (s === 'D1') {
-    return (
-      <header className="q-header">
-        <div className="q-hdr-logo">
-          <QuadraLogo size={28} color="var(--txt)" />
-          <span className="q-hdr-logo-name">quadra</span>
-        </div>
-        <div className="q-hdr-right" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {/* Bell with red dot — DS line 6372-6374 */}
-          <button
-            className="q-hdr-btn"
-            onClick={() => setNotifDrawerOpen(true)}
-            aria-label={unreadCount > 0 ? `${unreadCount} notificaciones sin leer` : 'Notificaciones'}
-            style={{ position: 'relative' }}
-          >
-            <IconBell />
-            {unreadCount > 0 && (
-              <span className="bell-badge">{unreadCount}</span>
-            )}
-          </button>
-        </div>
-      </header>
-    )
+    return null
   }
 
   // Header — login / recuperar: atrás a bienvenida o login si no hay historial
   if (s === 'B1' || s === 'B2') {
     const titles = { B1: 'Iniciar sesión', B2: 'Recuperar acceso' }
     const onBack = () => {
+      haptic.tap()
       if (screenHistory.length > 0) goBack()
       else if (s === 'B1') navigate('O1')
       else navigate('B1')
     }
     return (
-      <header className="q-header">
+      <header className="q-header" style={headerStyle}>
         <button className="q-hdr-back" onClick={onBack} type="button" aria-label="Volver">
           <IconArrowLeft />
         </button>
@@ -63,26 +70,43 @@ export default function Header() {
       C1: 'Mis datos',
     }
     return (
-      <header className="q-header">
+      <header className="q-header" style={headerStyle}>
         <span className="q-hdr-title-left">{titles[s]}</span>
         <div className="q-hdr-right" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {s === 'I1' && (
             <>
               <button
                 className={`q-hdr-btn${i1SearchOpen ? ' is-active' : ''}`}
-                onClick={toggleI1Search}
+                onClick={() => {
+                  haptic.tap()
+                  toggleI1Search()
+                }}
                 aria-label="Buscar movimientos"
                 aria-pressed={i1SearchOpen}
               >
                 <IconSearch />
               </button>
-              <button className="q-hdr-btn" onClick={() => navigate('I2')} aria-label="Nuevo pago">
+              <button
+                className="q-hdr-btn"
+                onClick={() => {
+                  haptic.tap()
+                  navigate('I2')
+                }}
+                aria-label="Nuevo pago"
+              >
                 <IconPlus />
               </button>
             </>
           )}
           {s === 'A1' && (
-            <button className="q-hdr-btn" onClick={() => navigate('A7')} aria-label="Exportar">
+            <button
+              className="q-hdr-btn"
+              onClick={() => {
+                haptic.tap()
+                navigate('A7')
+              }}
+              aria-label="Exportar"
+            >
               <IconDownload />
             </button>
           )}
@@ -104,8 +128,15 @@ export default function Header() {
   }
 
   return (
-    <header className="q-header">
-      <button className="q-hdr-back" onClick={goBack} aria-label="Volver">
+    <header className="q-header" style={headerStyle}>
+      <button
+        className="q-hdr-back"
+        onClick={() => {
+          haptic.tap()
+          goBack()
+        }}
+        aria-label="Volver"
+      >
         <IconArrowLeft />
       </button>
       {titles[s] && <span className="q-hdr-title-center">{titles[s]}</span>}

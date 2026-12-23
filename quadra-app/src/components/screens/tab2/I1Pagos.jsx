@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { motion } from 'motion/react'
+import { useEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
 import { useAppStore } from '../../../store/useAppStore'
+import haptic from '../../../lib/haptics'
 
 const MotionSpan = motion.span
 const MotionDiv = motion.div
@@ -13,16 +13,12 @@ import { IconSliders } from '../../ui/Icons'
 import I1FilterSheet from './I1FilterSheet'
 
 const MONTH_LABELS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
-const SWIPE_ACTION_WIDTH = 156
-const SWIPE_THRESHOLD = 56
-const DIALOG_CLOSE_MS = 200
+const SWIPE_ACTION_WIDTH = 88
+const SWIPE_THRESHOLD = 48
 
-function SwipeRow({ payment, isOpen, onOpen, onClose, onDetail, onDelete, showDate, showSwipeHint, isLast }) {
-  const startXRef = useRef(null)
-  const dragStartedRef = useRef(false)
-  const [dragging, setDragging] = useState(false)
-  const [dragOffset, setDragOffset] = useState(0)
-  const offset = dragging ? dragOffset : (isOpen ? -SWIPE_ACTION_WIDTH : 0)
+function SwipeRow({ payment, isOpen, onOpen, onClose, onDetail, showDate, showSwipeHint, isLast }) {
+  const draggingRef = useRef(false)
+  const crossedThresholdRef = useRef(false)
 
   const isIncome = payment.type !== 'pila'
   const amountMain = isIncome ? payment.gross || 0 : payment.pila || 0
@@ -46,42 +42,37 @@ function SwipeRow({ payment, isOpen, onOpen, onClose, onDetail, onDelete, showDa
     ? `${payment.method}${payment.currency !== 'COP' && payment.currency ? ` · ${payment.currency}` : ''} · ${getPaymentDateLabel(payment)}`
     : `${payment.method}${payment.currency !== 'COP' && payment.originalAmount ? ` · ${payment.currency} ${payment.originalAmount.toLocaleString('es-CO')}` : ''}`
 
-  const onPointerDown = (e) => {
-    startXRef.current = e.clientX
-    dragStartedRef.current = false
-    setDragOffset(isOpen ? -SWIPE_ACTION_WIDTH : 0)
-    setDragging(true)
+  const handleDragStart = () => {
+    draggingRef.current = true
+    crossedThresholdRef.current = isOpen
   }
 
-  const onPointerMove = (e) => {
-    if (startXRef.current === null) return
-    const delta = e.clientX - startXRef.current
-    if (Math.abs(delta) > 6) dragStartedRef.current = true
-    const base = isOpen ? -SWIPE_ACTION_WIDTH : 0
-    const next = Math.max(-SWIPE_ACTION_WIDTH, Math.min(0, base + delta))
-    setDragOffset(next)
-  }
-
-  const cancelDrag = () => {
-    startXRef.current = null
-    dragStartedRef.current = false
-    setDragging(false)
-  }
-
-  const endDrag = (clientX) => {
-    if (startXRef.current === null) return
-    const delta = clientX - startXRef.current
-    startXRef.current = null
-    setDragging(false)
-
-    if (!dragStartedRef.current) {
-      if (isOpen) onClose()
-      else onDetail()
-      return
+  const handleDrag = (_e, info) => {
+    const currentX = (isOpen ? -SWIPE_ACTION_WIDTH : 0) + info.offset.x
+    if (currentX <= -SWIPE_THRESHOLD && !crossedThresholdRef.current) {
+      crossedThresholdRef.current = true
+      haptic.selection()
+    } else if (currentX > -SWIPE_THRESHOLD && crossedThresholdRef.current) {
+      crossedThresholdRef.current = false
     }
+  }
 
-    if (delta < -SWIPE_THRESHOLD || offset < -(SWIPE_ACTION_WIDTH / 2)) onOpen()
-    else onClose()
+  const handleDragEnd = (_e, info) => {
+    const currentX = (isOpen ? -SWIPE_ACTION_WIDTH : 0) + info.offset.x
+    if (currentX < -SWIPE_THRESHOLD || info.velocity.x < -300) {
+      onOpen()
+    } else {
+      onClose()
+    }
+    setTimeout(() => {
+      draggingRef.current = false
+    }, 60)
+  }
+
+  const handleRowClick = () => {
+    if (draggingRef.current) return
+    if (isOpen) onClose()
+    else onDetail()
   }
 
   return (
@@ -93,37 +84,27 @@ function SwipeRow({ payment, isOpen, onOpen, onClose, onDetail, onDelete, showDa
           className="income-swipe-btn income-swipe-detail"
           onClick={onDetail}
           aria-label="Ver detalle del pago"
+          style={{ width: '100%' }}
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="11" cy="11" r="7.5" />
             <path d="M20 20l-3.5-3.5" />
           </svg>
-          Detalle
-        </button>
-        <button
-          type="button"
-          tabIndex={isOpen ? 0 : -1}
-          className="income-swipe-btn income-swipe-delete"
-          onClick={onDelete}
-          aria-label="Eliminar pago"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="3 6 5 6 21 6" />
-            <path d="M19 6l-1 14H6L5 6" />
-          </svg>
-          Eliminar
+          Ver detalle
         </button>
       </div>
 
-      <div
+      <MotionDiv
         className={`tx-row compact-row movement-row income-row ${rowTypeClass}${showSwipeHint ? ' tx-row--swipe-hint' : ''}`}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={(e) => endDrag(e.clientX)}
-        onPointerCancel={cancelDrag}
-        onPointerLeave={(e) => {
-          if (startXRef.current !== null) endDrag(e.clientX)
-        }}
+        drag="x"
+        dragConstraints={{ left: -SWIPE_ACTION_WIDTH, right: 0 }}
+        dragElastic={0.18}
+        onDragStart={handleDragStart}
+        onDrag={handleDrag}
+        onDragEnd={handleDragEnd}
+        animate={{ x: isOpen ? -SWIPE_ACTION_WIDTH : 0 }}
+        transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+        onClick={handleRowClick}
         role="button"
         tabIndex={0}
         onKeyDown={(e) => {
@@ -135,8 +116,6 @@ function SwipeRow({ payment, isOpen, onOpen, onClose, onDetail, onDelete, showDa
         style={{
           position: 'relative',
           borderBottom: 'none',
-          transform: `translateX(${offset}px)`,
-          transition: dragging ? 'none' : 'transform var(--motion-shift) var(--ease-spring-gentle)',
           userSelect: 'none',
           touchAction: 'pan-y',
         }}
@@ -212,19 +191,19 @@ function SwipeRow({ payment, isOpen, onOpen, onClose, onDetail, onDelete, showDa
             }}
           />
         )}
-      </div>
+      </MotionDiv>
     </div>
   )
 }
 
-function I1VacioFiltro({ period, typeFilter, onReset }) {
+function I1VacioFiltro({ period, typeFilter, onReset, onRegister }) {
   const labels = { mes: 'este mes', anio: 'este año', todo: 'todo el histórico' }
   const typeLabel = typeFilter === 'pila' ? ' de PILA' : typeFilter === 'ingresos' ? ' de ingresos' : ''
   return (
     <StatusCard
       variant="empty"
       title={`Sin pagos${typeLabel} en ${labels[period] || ''}`}
-      description="No hay movimientos visibles con los filtros actuales. Puedes limpiar los filtros o ver todo el histórico."
+      description="No hay movimientos visibles con los filtros actuales. Puedes registrar uno nuevo o limpiar los filtros."
       icon={(
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <circle cx="11" cy="11" r="8" />
@@ -232,9 +211,14 @@ function I1VacioFiltro({ period, typeFilter, onReset }) {
         </svg>
       )}
       actions={(
-        <button type="button" className="btn btn-secondary btn-full" onClick={onReset}>
-          Limpiar filtros y ver todo
-        </button>
+        <>
+          <button type="button" className="btn btn-primary btn-full" onClick={onRegister}>
+            Registrar pago
+          </button>
+          <button type="button" className="btn btn-secondary btn-full" onClick={onReset}>
+            Limpiar filtros y ver todo
+          </button>
+        </>
       )}
     />
   )
@@ -271,7 +255,7 @@ function I1Vacio() {
 
 export default function I1Pagos() {
   const {
-    payments, navigate, switchTab, setSelectedPayment, removePayment, showToast,
+    payments, navigate, switchTab, setSelectedPayment,
     bannerI1Dismissed, setBannerI1Dismissed, i1SearchOpen, setI1SearchOpen,
   } = useAppStore()
 
@@ -281,55 +265,26 @@ export default function I1Pagos() {
   const [search, setSearch] = useState('')
   const showSearch = i1SearchOpen
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const [deleteId, setDeleteId] = useState(null)
-  const [deleteClosing, setDeleteClosing] = useState(false)
   const [openRowId, setOpenRowId] = useState(null)
   const [footerExpanded, setFooterExpanded] = useState(false)
   const [swipeHintShown, setSwipeHintShown] = useState(() => !!localStorage.getItem('q_swipeHint'))
   const pageRef = useRef(null)
-  const deleteOverlayRef = useRef(null)
-  const deleteDialogRef = useRef(null)
-  const deleteTimerRef = useRef(null)
 
   const now = new Date()
   const currentMonth = now.getMonth()
   const currentYear = now.getFullYear()
 
-  const closeDeleteDialog = useCallback(() => {
-    if (deleteClosing) return
-    setDeleteClosing(true)
-    if (deleteOverlayRef.current) {
-      deleteOverlayRef.current.style.transition = `opacity ${DIALOG_CLOSE_MS}ms ease`
-      deleteOverlayRef.current.style.opacity = '0'
-    }
-    if (deleteDialogRef.current) {
-      deleteDialogRef.current.style.transition = `transform ${DIALOG_CLOSE_MS}ms cubic-bezier(0.4, 0, 1, 1), opacity ${DIALOG_CLOSE_MS}ms ease`
-      deleteDialogRef.current.style.transform = 'translateY(8px) scale(0.95)'
-      deleteDialogRef.current.style.opacity = '0'
-    }
-    if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current)
-    deleteTimerRef.current = setTimeout(() => {
-      setDeleteId(null)
-      setDeleteClosing(false)
-    }, DIALOG_CLOSE_MS)
-  }, [deleteClosing])
-
-  useEffect(() => () => {
-    if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current)
-  }, [])
-
   useEffect(() => {
-    if (!deleteId && !openRowId) return
+    if (!openRowId) return
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
         e.preventDefault()
-        if (deleteId) closeDeleteDialog()
-        else setOpenRowId(null)
+        setOpenRowId(null)
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [deleteId, openRowId, closeDeleteDialog])
+  }, [openRowId])
 
   const scrollToTop = () => {
     const el = pageRef.current
@@ -427,15 +382,6 @@ export default function I1Pagos() {
     ? Object.entries(rawGrouped).sort(([a], [b]) => a.localeCompare(b, 'es'))
     : Object.entries(rawGrouped)
 
-  const handleConfirmDelete = () => {
-    if (!deleteId) return
-    removePayment(deleteId)
-    setDeleteId(null)
-    setDeleteClosing(false)
-    setOpenRowId(null)
-    showToast({ type: 'success', message: 'Pago eliminado' })
-  }
-
   const changePeriod = (v) => {
     setPeriod(v)
     setOpenRowId(null)
@@ -444,6 +390,7 @@ export default function I1Pagos() {
   }
 
   const changeTypeFilter = (v) => {
+    haptic.selection()
     setTypeFilter(v)
     setOpenRowId(null)
     scrollToTop()
@@ -454,7 +401,6 @@ export default function I1Pagos() {
     (groupBy !== 'fecha' ? 1 : 0)
   const hasActiveFilters = activeFilterCount > 0
   const periodChipLabel = period === 'anio' ? 'Este año' : period === 'todo' ? 'Todo' : null
-  const phoneEl = typeof document !== 'undefined' ? document.querySelector('.q-phone') : null
 
   return (
     <div className="q-body-inner income-page" ref={pageRef} style={{ position: 'relative' }}>
@@ -536,50 +482,6 @@ export default function I1Pagos() {
             </button>
           </div>
         </div>
-      )}
-
-      {/* Delete confirmation dialog portaled to .q-phone */}
-      {deleteId && phoneEl && createPortal(
-        <div ref={deleteOverlayRef} className="dialog-overlay" onClick={closeDeleteDialog}>
-          <div
-            ref={deleteDialogRef}
-            className="dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-label="¿Eliminar este pago?"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="dialog-body">
-              <div
-                className="dialog-icon"
-                style={{
-                  background: 'rgba(239, 68, 68, 0.12)',
-                  color: 'var(--fin-deduct)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  margin: '0 auto 14px',
-                }}
-              >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="3 6 5 6 21 6" />
-                  <path d="M19 6l-1 14H6L5 6" />
-                </svg>
-              </div>
-              <div className="dialog-title">¿Eliminar este pago?</div>
-              <div className="dialog-desc">Esta acción no se puede deshacer. El cálculo será revertido.</div>
-            </div>
-            <div className="dialog-btns">
-              <button type="button" className="dbtn dbtn-danger" onClick={handleConfirmDelete}>
-                Sí, eliminar
-              </button>
-              <button type="button" className="dbtn dbtn-ghost" onClick={closeDeleteDialog}>
-                Cancelar
-              </button>
-            </div>
-          </div>
-        </div>,
-        phoneEl
       )}
 
       {/* Toolbar: Single unified row (Quick Pills + Filter + Search) */}
@@ -764,160 +666,183 @@ export default function I1Pagos() {
       </button>
 
       {/* Empty search/filter or Grouped Movements List */}
-      {bySearch.length === 0 ? (
-        search ? (
-          <StatusCard
-            variant="empty"
-            title="Sin resultados"
-            description={`No hay pagos que coincidan con "${search}".`}
-            icon={(
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="11" cy="11" r="8" />
-                <path d="M21 21l-4.35-4.35" />
-              </svg>
-            )}
-            actions={(
-              <button type="button" className="btn btn-secondary btn-full" onClick={() => setSearch('')}>
-                Limpiar búsqueda
-              </button>
-            )}
-          />
-        ) : (
-          <I1VacioFiltro
-            period={period}
-            typeFilter={typeFilter}
-            onReset={() => { setPeriod('todo'); setTypeFilter('todos'); setSearch('') }}
-          />
-        )
-      ) : (
-        <MotionDiv layout className="tx-list income-list">
-          {groupEntries.map(([label, rows], gIdx) => (
+      <AnimatePresence mode="wait">
+        {bySearch.length === 0 ? (
+          search ? (
             <MotionDiv
-              key={label}
-              layout
-              initial={{ opacity: 0, y: 6 }}
+              key="empty-search"
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             >
-              <div
-                style={{
-                  padding: gIdx === 0 ? '16px 16px 6px' : '14px 16px 6px',
-                  fontSize: 12,
-                  fontWeight: 600,
-                  color: 'var(--txt-m)',
-                }}
-              >
-                {label}
-              </div>
-              {rows.map((payment, rIdx) => {
-                const isFirst = gIdx === 0 && rIdx === 0
-                const showHint = isFirst && !swipeHintShown
-                const isLastInGroup = rIdx === rows.length - 1
-                const isLastOverall = gIdx === groupEntries.length - 1 && isLastInGroup
-                return (
-                  <SwipeRow
-                    key={payment.id}
-                    payment={payment}
-                    isOpen={openRowId === payment.id}
-                    isLast={isLastOverall}
-                    onOpen={() => {
-                      if (isFirst && !swipeHintShown) {
-                        localStorage.setItem('q_swipeHint', '1')
-                        setSwipeHintShown(true)
-                      }
-                      setOpenRowId(payment.id)
-                    }}
-                    onClose={() => setOpenRowId(null)}
-                    onDetail={() => {
-                      setOpenRowId(null)
-                      setSelectedPayment(payment.id)
-                      navigate('I3')
-                    }}
-                    onDelete={() => {
-                      setOpenRowId(null)
-                      setDeleteId(payment.id)
-                    }}
-                    showDate={effectiveGroupBy === 'cliente'}
-                    showSwipeHint={showHint}
-                  />
-                )
-              })}
-              {effectiveGroupBy === 'cliente' && (() => {
-                const groupIncome = rows.filter((p) => p.type !== 'pila')
-                const groupBruto = groupIncome.reduce((s, p) => s + (p.gross || 0), 0)
-                const groupDisp = groupIncome.reduce((s, p) => s + (p.disponible || 0), 0)
-                return groupBruto > 0 ? (
-                  <div className="i1-client-subtotal">
-                    <span>{groupIncome.length} pago{groupIncome.length !== 1 ? 's' : ''}</span>
-                    <span>Bruto {formatCompact(groupBruto)} · Disponible {formatCompact(groupDisp)}</span>
-                  </div>
-                ) : null
-              })()}
+              <StatusCard
+                variant="empty"
+                title="Sin resultados"
+                description={`No hay pagos que coincidan con "${search}".`}
+                icon={(
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="11" cy="11" r="8" />
+                    <path d="M21 21l-4.35-4.35" />
+                  </svg>
+                )}
+                actions={(
+                  <button type="button" className="btn btn-secondary btn-full" onClick={() => setSearch('')}>
+                    Limpiar búsqueda
+                  </button>
+                )}
+              />
             </MotionDiv>
-          ))}
-
-          <button
-            type="button"
-            className="tx-total-row"
-            onClick={() => setFooterExpanded((e) => !e)}
-            style={{
-              width: 'calc(100% - 24px)',
-              margin: '8px 12px 12px',
-              textAlign: 'left',
-              background: 'var(--surf-1)',
-              border: 'none',
-              borderRadius: 14,
-            }}
+          ) : (
+            <MotionDiv
+              key={`empty-filter-${period}-${typeFilter}`}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <I1VacioFiltro
+                period={period}
+                typeFilter={typeFilter}
+                onRegister={() => navigate('I2')}
+                onReset={() => { setPeriod('todo'); setTypeFilter('todos'); setSearch('') }}
+              />
+            </MotionDiv>
+          )
+        ) : (
+          <MotionDiv
+            key="list"
+            layout
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="tx-list income-list"
           >
-            <div className="tx-total-l" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              {footerLabel}
-              <svg
-                width="13"
-                height="13"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                style={{ transform: footerExpanded ? 'rotate(180deg)' : 'none', transition: '200ms', flexShrink: 0 }}
+            {groupEntries.map(([label, rows], gIdx) => (
+              <MotionDiv
+                key={label}
+                layout
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.22, delay: Math.min(gIdx * 0.04, 0.2), ease: [0.22, 1, 0.36, 1] }}
               >
-                <path d="M6 9l6 6 6-6" />
-              </svg>
-            </div>
-            <div className="tx-total-v" style={{ color: 'var(--txt)', fontWeight: 700, fontSize: 'var(--type-body-strong, 14.5px)' }}>
-              {formatExact(filteredDisponible)}
-            </div>
-          </button>
+                <div
+                  style={{
+                    padding: gIdx === 0 ? '16px 16px 6px' : '14px 16px 6px',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    color: 'var(--txt-m)',
+                  }}
+                >
+                  {label}
+                </div>
+                {rows.map((payment, rIdx) => {
+                  const isFirst = gIdx === 0 && rIdx === 0
+                  const showHint = isFirst && !swipeHintShown
+                  const isLastInGroup = rIdx === rows.length - 1
+                  const isLastOverall = gIdx === groupEntries.length - 1 && isLastInGroup
+                  return (
+                    <SwipeRow
+                      key={payment.id}
+                      payment={payment}
+                      isOpen={openRowId === payment.id}
+                      isLast={isLastOverall}
+                      onOpen={() => {
+                        if (isFirst && !swipeHintShown) {
+                          localStorage.setItem('q_swipeHint', '1')
+                          setSwipeHintShown(true)
+                        }
+                        setOpenRowId(payment.id)
+                      }}
+                      onClose={() => setOpenRowId(null)}
+                      onDetail={() => {
+                        setOpenRowId(null)
+                        setSelectedPayment(payment.id)
+                        navigate('I3')
+                      }}
+                      showDate={effectiveGroupBy === 'cliente'}
+                      showSwipeHint={showHint}
+                    />
+                  )
+                })}
+                {effectiveGroupBy === 'cliente' && (() => {
+                  const groupIncome = rows.filter((p) => p.type !== 'pila')
+                  const groupBruto = groupIncome.reduce((s, p) => s + (p.gross || 0), 0)
+                  const groupDisp = groupIncome.reduce((s, p) => s + (p.disponible || 0), 0)
+                  return groupBruto > 0 ? (
+                    <div className="i1-client-subtotal">
+                      <span>{groupIncome.length} pago{groupIncome.length !== 1 ? 's' : ''}</span>
+                      <span>Bruto {formatCompact(groupBruto)} · Disponible {formatCompact(groupDisp)}</span>
+                    </div>
+                  ) : null
+                })()}
+              </MotionDiv>
+            ))}
 
-          {footerExpanded && (
-            <div className="i1-footer-breakdown">
-              <div className="i1-footer-row">
-                <span>Ingreso bruto</span>
-                <span style={{ color: 'var(--fin-income)', fontWeight: 600 }}>{formatExact(filteredBruto)}</span>
+            <button
+              type="button"
+              className="tx-total-row"
+              onClick={() => setFooterExpanded((e) => !e)}
+              style={{
+                width: 'calc(100% - 24px)',
+                margin: '8px 12px 12px',
+                textAlign: 'left',
+                background: 'var(--surf-1)',
+                border: 'none',
+                borderRadius: 14,
+              }}
+            >
+              <div className="tx-total-l" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                {footerLabel}
+                <svg
+                  width="13"
+                  height="13"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  style={{ transform: footerExpanded ? 'rotate(180deg)' : 'none', transition: '200ms', flexShrink: 0 }}
+                >
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
               </div>
-              {totalRetencion > 0 && (
+              <div className="tx-total-v" style={{ color: 'var(--txt)', fontWeight: 700, fontSize: 'var(--type-body-strong, 14.5px)' }}>
+                {formatExact(filteredDisponible)}
+              </div>
+            </button>
+
+            {footerExpanded && (
+              <div className="i1-footer-breakdown">
                 <div className="i1-footer-row">
-                  <span>Retenciones</span>
-                  <span style={{ color: 'var(--fin-deduct)', fontWeight: 600 }}>−{formatExact(totalRetencion)}</span>
+                  <span>Ingreso bruto</span>
+                  <span style={{ color: 'var(--fin-income)', fontWeight: 600 }}>{formatExact(filteredBruto)}</span>
                 </div>
-              )}
-              {totalPila > 0 && (
-                <div className="i1-footer-row">
-                  <span>PILA reservada</span>
-                  <span style={{ color: 'var(--fin-reserve)', fontWeight: 600 }}>−{formatExact(totalPila)}</span>
-                </div>
-              )}
-              {totalReserva > 0 && (
-                <div className="i1-footer-row">
-                  <span>Reserva renta</span>
-                  <span style={{ color: 'var(--txt)', fontWeight: 600 }}>−{formatExact(totalReserva)}</span>
-                </div>
-              )}
-            </div>
-          )}
-        </MotionDiv>
-      )}
+                {totalRetencion > 0 && (
+                  <div className="i1-footer-row">
+                    <span>Retenciones</span>
+                    <span style={{ color: 'var(--fin-deduct)', fontWeight: 600 }}>−{formatExact(totalRetencion)}</span>
+                  </div>
+                )}
+                {totalPila > 0 && (
+                  <div className="i1-footer-row">
+                    <span>PILA reservada</span>
+                    <span style={{ color: 'var(--fin-reserve)', fontWeight: 600 }}>−{formatExact(totalPila)}</span>
+                  </div>
+                )}
+                {totalReserva > 0 && (
+                  <div className="i1-footer-row">
+                    <span>Reserva renta</span>
+                    <span style={{ color: 'var(--txt)', fontWeight: 600 }}>−{formatExact(totalReserva)}</span>
+                  </div>
+                )}
+              </div>
+            )}
+          </MotionDiv>
+        )}
+      </AnimatePresence>
 
       <I1FilterSheet
         open={filtersOpen}

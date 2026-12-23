@@ -1,6 +1,10 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
 import { formatCompact, formatExact } from '../../lib/formatUtils'
 import { useCountUp } from '../../lib/useCountUp'
+import haptic from '../../lib/haptics'
+
+const MotionDiv = motion.div
 
 const MONTHS_LONG = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -138,8 +142,11 @@ export default function AnnualIncomeChart({
     const rect = el.getBoundingClientRect()
     const rel = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)))
     const idx = Math.min(11, Math.max(0, Math.round(rel * 11)))
-    setSelectedIdx(idx)
-  }, [setSelectedIdx])
+    if (idx !== selectedIdx) {
+      haptic.selection()
+      setSelectedIdx(idx)
+    }
+  }, [selectedIdx, setSelectedIdx])
 
   const handlePointerDown = (e) => {
     setIsScrubbing(true)
@@ -262,7 +269,7 @@ export default function AnnualIncomeChart({
       <div
         ref={plotRef}
         className="ych-plot"
-        style={{ minHeight: 190, overflowAnchor: 'none' }}
+        style={{ minHeight: 190, overflowAnchor: 'none', position: 'relative', touchAction: 'pan-y' }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -270,6 +277,44 @@ export default function AnnualIncomeChart({
         onPointerLeave={handlePointerUp}
         onKeyDown={handleKeyDown}
       >
+        <AnimatePresence>
+          {isScrubbing && selected && (
+            <MotionDiv
+              key="scrub-pill"
+              initial={{ opacity: 0, scale: 0.9, y: 4 }}
+              animate={{
+                opacity: 1,
+                scale: 1,
+                y: 0,
+                left: `${Math.min(82, Math.max(18, (selectedIdx / 11) * 100))}%`,
+              }}
+              exit={{ opacity: 0, scale: 0.9, y: 4 }}
+              transition={{ type: 'spring', stiffness: 440, damping: 32 }}
+              style={{
+                position: 'absolute',
+                top: -6,
+                transform: 'translateX(-50%)',
+                zIndex: 12,
+                pointerEvents: 'none',
+                background: 'var(--obsidian, #0B0F14)',
+                color: '#FFFFFF',
+                border: '1px solid rgba(184, 242, 0, 0.5)',
+                borderRadius: 9999,
+                padding: '4px 10px',
+                fontSize: 11.5,
+                fontWeight: 700,
+                fontVariantNumeric: 'tabular-nums',
+                whiteSpace: 'nowrap',
+                boxShadow: '0 6px 16px rgba(0, 0, 0, 0.24)',
+              }}
+            >
+              <span style={{ color: '#B8F200', marginRight: 5 }}>
+                {MONTHS_LONG[selected.index]}
+              </span>
+              {selected.value > 0 ? formatExact(selected.value) : 'Sin ingresos'}
+            </MotionDiv>
+          )}
+        </AnimatePresence>
         {/* Dashed Average Line */}
         {avgPct > 0 && (
           <div

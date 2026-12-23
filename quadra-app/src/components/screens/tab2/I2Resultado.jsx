@@ -1,31 +1,17 @@
 import { useEffect, useState } from 'react'
+import { motion } from 'motion/react'
 import { useAppStore } from '../../../store/useAppStore'
 import { CONSTANTES } from '../../../lib/calculadoraFinanciera'
 import { formatExact } from '../../../lib/formatUtils'
+import haptic from '../../../lib/haptics'
+import AnimatedNumber from '../../ui/AnimatedNumber'
 import ContextualHelp from '../../ui/ContextualHelp'
 import DistributionBar from '../../ui/DistributionBar'
 import StatusCard from '../../ui/StatusCard'
 
+const MotionDiv = motion.div
+const MotionPath = motion.path
 const UMBRAL_DECLARANTE_COP = CONSTANTES.UMBRAL_DECLARANTE_UVT * CONSTANTES.UVT
-
-function useCountUp(target, duration = 700) {
-  const [val, setVal] = useState(0)
-  useEffect(() => {
-    if (!target) return undefined
-    let raf
-    let start = null
-    const step = (ts) => {
-      if (!start) start = ts
-      const p = Math.min((ts - start) / duration, 1)
-      const ease = 1 - Math.pow(1 - p, 3)
-      setVal(Math.round(ease * target))
-      if (p < 1) raf = requestAnimationFrame(step)
-    }
-    raf = requestAnimationFrame(step)
-    return () => cancelAnimationFrame(raf)
-  }, [target, duration])
-  return target ? val : 0
-}
 
 const CONFETTI_COLORS = ['#B8F200', '#60EFFF', '#FF6B6B', '#FFD166', '#A78BFA']
 
@@ -56,10 +42,9 @@ export default function I2Resultado() {
   const disponible = latest?.disponible ?? 0
   const client = latest?.client || 'Cliente'
 
-  const countedDisponible = useCountUp(disponible, 700)
-
   useEffect(() => {
     if (!latest) return undefined
+    haptic.success()
     const timer = setTimeout(() => {
       triggerConfetti()
     }, 180)
@@ -134,12 +119,26 @@ export default function I2Resultado() {
       </div>
 
       {/* ── Obsidian Hero Card ── */}
-      <div className="hero-card" style={{ position: 'relative' }}>
+      <div className="hero-card" style={{ position: 'relative', overflow: 'hidden' }}>
         <div className="i2r-confetti" aria-hidden="true" />
 
-        <div style={{ marginBottom: 14 }}>
+        <div style={{ marginBottom: 14, position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
+          <MotionDiv
+            aria-hidden="true"
+            initial={{ scale: 0.4, opacity: 0.75 }}
+            animate={{ scale: 2.2, opacity: 0 }}
+            transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
+            style={{
+              position: 'absolute',
+              inset: -12,
+              borderRadius: 9999,
+              background: 'radial-gradient(circle, rgba(184, 242, 0, 0.42) 0%, rgba(184, 242, 0, 0) 70%)',
+              pointerEvents: 'none',
+            }}
+          />
           <span
             style={{
+              position: 'relative',
               display: 'inline-flex',
               alignItems: 'center',
               gap: 6,
@@ -152,14 +151,24 @@ export default function I2Resultado() {
             }}
           >
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="20 6 9 17 4 12" />
+              <MotionPath
+                d="M20 6L9 17L4 12"
+                initial={{ pathLength: 0 }}
+                animate={{ pathLength: 1 }}
+                transition={{ duration: 0.45, delay: 0.1, ease: 'easeOut' }}
+              />
             </svg>
             Pago guardado
           </span>
         </div>
 
         <div className="hero-eye">Disponible real</div>
-        <div className="hero-amount">${countedDisponible.toLocaleString('es-CO')}</div>
+        <div className="hero-amount">
+          <AnimatedNumber
+            value={disponible}
+            format={(v) => `$${Math.round(v).toLocaleString('es-CO')}`}
+          />
+        </div>
         <div className="hero-sub">De {fmt(gross)} brutos · {client}</div>
 
         {gross > 0 && (

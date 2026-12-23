@@ -349,10 +349,16 @@ export default function A8Calendario() {
           </span>
         </div>
 
-        <div className="cal2-agenda-card" style={{ overflow: 'hidden' }}>
+        <MotionDiv
+          className="cal2-agenda-card"
+          layout
+          transition={{ layout: { duration: 0.22, ease: [0.22, 1, 0.36, 1] } }}
+          style={{ overflow: 'hidden' }}
+        >
           <AnimatePresence mode="wait" initial={false}>
             <MotionDiv
               key={selectedDateKey}
+              layout
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
@@ -443,55 +449,65 @@ export default function A8Calendario() {
               )}
             </MotionDiv>
           </AnimatePresence>
-        </div>
+        </MotionDiv>
       </section>
 
       {/* Month Highlights */}
-      {filteredMonthEvents.length > 0 && (
-        <section className="cal2-section">
-          <div className="cal2-section-head">
-            <span className="cal2-section-title">Este mes</span>
-            <span className="cal2-section-meta">
-              {filteredMonthEvents.length} {filteredMonthEvents.length === 1 ? 'movimiento' : 'movimientos'}
-            </span>
-          </div>
-          <div className="cal2-agenda-card">
-            {filteredMonthEvents.slice(0, 5).map((ev) => {
-              const meta = eventMeta[ev.type] || eventMeta.income
-              return (
-                <button
-                  key={ev.id}
-                  type="button"
-                  className="cal2-event-row"
-                  onClick={() => {
-                    haptic(8)
-                    setSelectedDateKey(ev.dateKey)
-                    handleOpenEvent(ev)
-                  }}
-                >
-                  <span className="cal2-event-icon" style={{ background: meta.bg, color: meta.color }}>
-                    <EventIcon type={ev.type} />
-                  </span>
-                  <span className="cal2-event-body">
-                    <div className="cal2-event-title">{ev.title}</div>
-                    <div className="cal2-event-sub">{formatCalendarEventMeta(ev.date)}</div>
-                  </span>
-                  <span className="cal2-event-right">
-                    {ev.amount != null && (
-                      <span
-                        className={`cal2-event-amt ${ev.type === 'income' ? 'is-income' : ''}`}
-                        style={ev.type === 'income' ? { color: meta.color } : undefined}
-                      >
-                        {ev.type === 'income' ? '+' : '−'}{formatExact(ev.amount)}
-                      </span>
-                    )}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-        </section>
-      )}
+      <AnimatePresence initial={false}>
+        {filteredMonthEvents.length > 0 && (
+          <MotionDiv
+            key={`month-highlights-${monthKey}`}
+            layout
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            className="cal2-section"
+          >
+            <div className="cal2-section-head">
+              <span className="cal2-section-title">Este mes</span>
+              <span className="cal2-section-meta">
+                {filteredMonthEvents.length} {filteredMonthEvents.length === 1 ? 'movimiento' : 'movimientos'}
+              </span>
+            </div>
+            <div className="cal2-agenda-card">
+              {filteredMonthEvents.slice(0, 5).map((ev) => {
+                const meta = eventMeta[ev.type] || eventMeta.income
+                return (
+                  <button
+                    key={ev.id}
+                    type="button"
+                    className="cal2-event-row"
+                    onClick={() => {
+                      haptic(8)
+                      setSelectedDateKey(ev.dateKey)
+                      handleOpenEvent(ev)
+                    }}
+                  >
+                    <span className="cal2-event-icon" style={{ background: meta.bg, color: meta.color }}>
+                      <EventIcon type={ev.type} />
+                    </span>
+                    <span className="cal2-event-body">
+                      <div className="cal2-event-title">{ev.title}</div>
+                      <div className="cal2-event-sub">{formatCalendarEventMeta(ev.date)}</div>
+                    </span>
+                    <span className="cal2-event-right">
+                      {ev.amount != null && (
+                        <span
+                          className={`cal2-event-amt ${ev.type === 'income' ? 'is-income' : ''}`}
+                          style={ev.type === 'income' ? { color: meta.color } : undefined}
+                        >
+                          {ev.type === 'income' ? '+' : '−'}{formatExact(ev.amount)}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </MotionDiv>
+        )}
+      </AnimatePresence>
     </div>
   )
 }

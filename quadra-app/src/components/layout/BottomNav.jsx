@@ -1,7 +1,9 @@
 import { motion } from 'motion/react'
+import { useAppStore } from '../../store/useAppStore'
+import haptic from '../../lib/haptics'
+
 const MotionSpan = motion.span
 const MotionButton = motion.button
-import { useAppStore } from '../../store/useAppStore'
 
 const TABS = [
   {
@@ -67,7 +69,7 @@ export default function BottomNav({ onFabPress, fabOpen }) {
               type="button"
               className={`q-dock-btn ${isActive ? 'is-active' : ''}`}
               onClick={() => {
-                if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(8)
+                haptic.selection()
                 switchTab(i)
               }}
               aria-label={tab.label}
@@ -99,7 +101,7 @@ export default function BottomNav({ onFabPress, fabOpen }) {
         transition={{ type: 'spring', stiffness: 520, damping: 28 }}
         className={`q-dock-fab ${fabOpen ? 'is-open' : ''}`}
         onClick={() => {
-          if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(10)
+          haptic.tap()
           onFabPress?.()
         }}
         aria-label={fabOpen ? 'Cerrar menú' : 'Acciones rápidas'}

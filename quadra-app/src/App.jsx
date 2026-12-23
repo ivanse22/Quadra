@@ -45,7 +45,6 @@ const QUICK_ACTIONS = [
 import Header from './components/layout/Header'
 import BottomNav from './components/layout/BottomNav'
 import ToastContainer from './components/ui/Toast'
-import InstallBanner from './components/ui/InstallBanner'
 import NotificationDrawer from './components/ui/NotificationDrawer'
 
 // Onboarding
@@ -150,9 +149,7 @@ export default function App() {
       setDirection(nextLen > prevLen ? 1 : nextLen < prevLen ? -1 : 0)
     })
   }, [])
-  const deferredPrompt = useRef(null)
   const mazeTaskRef = useRef(getMazeTaskFromUrl())
-  const [showInstallBanner, setShowInstallBanner] = useState(false)
   const [showQuickMenu, setShowQuickMenu] = useState(false)
   const [sheetClosing, setSheetClosing] = useState(false)
   /** Evita tratar `session: null` inicial como cierre de sesión antes de getSession() */
@@ -277,58 +274,6 @@ export default function App() {
         overlayRef.current.style.transition = 'opacity 220ms ease'
         overlayRef.current.style.opacity = '1'
       }
-    }
-  }
-
-  // Intercept the native A2HS prompt so we can trigger it on demand
-  useEffect(() => {
-    if (mazeTaskRef.current) return
-    try {
-      if (localStorage.getItem('pwa-install-dismissed')) return
-    } catch {
-      // Continue without persisted install preference when storage is blocked.
-    }
-
-    const handleInstallPrompt = (e) => {
-      e.preventDefault()
-      deferredPrompt.current = e
-      setShowInstallBanner(true)
-    }
-
-    const handleInstalled = () => {
-      deferredPrompt.current = null
-      setShowInstallBanner(false)
-    }
-
-    window.addEventListener('beforeinstallprompt', handleInstallPrompt)
-    window.addEventListener('appinstalled', handleInstalled)
-    return () => {
-      window.removeEventListener('beforeinstallprompt', handleInstallPrompt)
-      window.removeEventListener('appinstalled', handleInstalled)
-    }
-  }, [])
-
-  const handleInstall = async () => {
-    if (!deferredPrompt.current) return
-    deferredPrompt.current.prompt()
-    const { outcome } = await deferredPrompt.current.userChoice
-    deferredPrompt.current = null
-    setShowInstallBanner(false)
-    if (outcome === 'dismissed') {
-      try {
-        localStorage.setItem('pwa-install-dismissed', '1')
-      } catch {
-        // Ignore storage failures in restricted browser contexts.
-      }
-    }
-  }
-
-  const handleDismissBanner = () => {
-    setShowInstallBanner(false)
-    try {
-      localStorage.setItem('pwa-install-dismissed', '1')
-    } catch {
-      // Ignore storage failures in restricted browser contexts.
     }
   }
 
@@ -542,9 +487,6 @@ export default function App() {
         </>
       )}
 
-      {showInstallBanner && !NAV_HIDDEN_ON.includes(currentScreen) && (
-        <InstallBanner onInstall={handleInstall} onDismiss={handleDismissBanner} />
-      )}
       {notifDrawerOpen && <NotificationDrawer />}
       <ToastContainer />
       </div>

@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { motion } from 'motion/react'
 import { useAppStore } from '../../../store/useAppStore'
+import haptic from '../../../lib/haptics'
 import { calcularPago } from '../../../lib/calculadoraFinanciera'
+
+const MotionDiv = motion.div
 import { formatDateButtonLabel, formatDateLabel, toDateInputValue } from '../../../lib/dateUtils'
 import { formatExact, getAvatarStyle, getInitials } from '../../../lib/formatUtils'
 import AmountField from '../../ui/AmountField'
@@ -215,7 +219,10 @@ export default function I2Registro() {
                 role="radio"
                 aria-checked={method === m}
                 className={`i2-method-pill${method === m ? ' active' : ''}`}
-                onClick={() => setMethod(m)}
+                onClick={() => {
+                  haptic.selection()
+                  setMethod(m)
+                }}
               >
                 {m}
               </button>
@@ -383,7 +390,14 @@ export default function I2Registro() {
             </div>
 
             {(calc.retencion > 0 || calc.pila > 0 || calc.reserva > 0 || hasPilaWarning || otherWarnings.length > 0) && (
-              <div className="card i2-preview-card" style={{ padding: '16px 18px' }}>
+              <MotionDiv
+                key={`preview-${calc.disponible}`}
+                className="card i2-preview-card"
+                style={{ padding: '16px 18px' }}
+                initial={{ scale: 0.988, boxShadow: '0 0 0 2px rgba(184, 242, 0, 0.45)' }}
+                animate={{ scale: 1, boxShadow: '0 0 0 0px rgba(184, 242, 0, 0)' }}
+                transition={{ type: 'spring', stiffness: 400, damping: 26 }}
+              >
                 <div className="i2-preview-header" style={{ marginBottom: 8 }}>
                   Descuentos estimados
                 </div>
@@ -554,7 +568,7 @@ export default function I2Registro() {
                     ))}
                   </div>
                 )}
-              </div>
+              </MotionDiv>
             )}
           </div>
         )}

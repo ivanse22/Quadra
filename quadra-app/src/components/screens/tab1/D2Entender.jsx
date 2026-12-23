@@ -1,12 +1,16 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useAppStore } from '../../../store/useAppStore'
 import { calcularPago } from '../../../lib/calculadoraFinanciera'
 import { formatExact } from '../../../lib/formatUtils'
+import haptic from '../../../lib/haptics'
+import AnimatedNumber from '../../ui/AnimatedNumber'
 import DistributionBar from '../../ui/DistributionBar'
 
 export default function D2Entender() {
   const { navigate, profile, theme } = useAppStore()
   const [montoBruto, setMontoBruto] = useState(2000000)
+  const lastHapticRef = useRef(0)
+  const lastSliderValRef = useRef(2000000)
   const isDark = theme === 'dark'
   const rentaColor = isDark ? '#94A3B8' : '#334155'
   const rentaBg = isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(51, 65, 85, 0.10)'
@@ -28,23 +32,36 @@ export default function D2Entender() {
 
   const retPct = ej.retencionDetalle?.tasaSobreBrutoPct
 
+  const handleSliderChange = (e) => {
+    const next = Number(e.target.value)
+    if (next !== lastSliderValRef.current) {
+      lastSliderValRef.current = next
+      const now = Date.now()
+      if (now - lastHapticRef.current >= 55) {
+        lastHapticRef.current = now
+        haptic.selection()
+      }
+    }
+    setMontoBruto(next)
+  }
+
   const breakdownPills = [
     {
       key: 'ret',
       label: retPct != null ? `Retención ${retPct}%` : 'Retención',
-      value: ej.retencion > 0 ? `−${formatExact(ej.retencion)}` : formatExact(0),
+      amount: ej.retencion,
       color: ej.retencion > 0 ? '#FCA5A5' : 'rgba(255, 255, 255, 0.62)',
     },
     {
       key: 'pila',
       label: 'PILA',
-      value: ej.pila > 0 ? `−${formatExact(ej.pila)}` : formatExact(0),
+      amount: ej.pila,
       color: ej.pila > 0 ? '#FCD34D' : 'rgba(255, 255, 255, 0.62)',
     },
     {
       key: 'renta',
       label: 'Renta',
-      value: ej.reserva > 0 ? `−${formatExact(ej.reserva)}` : formatExact(0),
+      amount: ej.reserva,
       color: ej.reserva > 0 ? '#E2E8F0' : 'rgba(255, 255, 255, 0.62)',
     },
   ]
@@ -113,7 +130,9 @@ export default function D2Entender() {
           </span>
         </div>
 
-        <div className="hero-amount" style={{ marginTop: 10 }}>{formatExact(ej.disponible)}</div>
+        <div className="hero-amount" style={{ marginTop: 10 }}>
+          <AnimatedNumber value={ej.disponible} format={formatExact} />
+        </div>
         <div className="hero-sub">Lo que es tuyo hoy después de descuentos</div>
 
         <div style={{ marginTop: 14, marginBottom: 14 }}>
@@ -124,7 +143,7 @@ export default function D2Entender() {
             max={15000000}
             step={500000}
             value={montoBruto}
-            onChange={(e) => setMontoBruto(Number(e.target.value))}
+            onChange={handleSliderChange}
             aria-label="Simular monto bruto del pago"
           />
           <div
@@ -184,7 +203,13 @@ export default function D2Entender() {
                   textOverflow: 'ellipsis',
                 }}
               >
-                {pill.value}
+                {pill.amount > 0 ? (
+                  <>
+                    −<AnimatedNumber value={pill.amount} format={formatExact} />
+                  </>
+                ) : (
+                  formatExact(0)
+                )}
               </div>
             </div>
           ))}

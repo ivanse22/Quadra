@@ -4,6 +4,7 @@ const MotionCircle = motion.circle
 import { useAppStore } from '../../../store/useAppStore'
 import { calcularMetaRenta } from '../../../lib/calculadoraFinanciera'
 import { formatCompact, formatExact } from '../../../lib/formatUtils'
+import AnimatedNumber from '../../ui/AnimatedNumber'
 import ContextualHelp from '../../ui/ContextualHelp'
 
 export default function D4Reserva() {
@@ -91,7 +92,9 @@ export default function D4Reserva() {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
           <div style={{ minWidth: 0, flex: 1 }}>
             <div className="hero-eye">Reservado hasta hoy para tu renta</div>
-            <div className="hero-amount">{formatExact(reservaActual)}</div>
+            <div className="hero-amount">
+              <AnimatedNumber value={reservaActual} format={formatExact} />
+            </div>
             <div className="hero-sub">
               Guardado automáticamente de {formatCompact(ytd)} ingresados.
             </div>
@@ -142,16 +145,20 @@ export default function D4Reserva() {
         <div className="hero-breakdown">
           <div>
             <div className="hero-bk-lbl">Ingresos YTD</div>
-            <div className="hero-bk-val">{formatCompact(ytd)}</div>
+            <div className="hero-bk-val">
+              <AnimatedNumber value={ytd} format={formatCompact} />
+            </div>
           </div>
           <div>
             <div className="hero-bk-lbl">Meta est.</div>
-            <div className="hero-bk-val">{formatExact(meta)}</div>
+            <div className="hero-bk-val">
+              <AnimatedNumber value={meta} format={formatExact} />
+            </div>
           </div>
           <div>
             <div className="hero-bk-lbl">{remaining > 0 ? 'Pendiente' : 'A tu favor'}</div>
             <div className="hero-bk-val" style={{ color: remaining === 0 && surplus > 0 ? '#B8F200' : '#FFFFFF' }}>
-              {formatExact(remaining > 0 ? remaining : surplus)}
+              <AnimatedNumber value={remaining > 0 ? remaining : surplus} format={formatExact} />
             </div>
           </div>
         </div>

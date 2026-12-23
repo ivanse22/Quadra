@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { motion, useReducedMotion } from 'motion/react'
 import { useAppStore } from '../../../store/useAppStore'
 import { formatExact } from '../../../lib/formatUtils'
+import haptic from '../../../lib/haptics'
 import { IconCalendar } from '../../ui/Icons'
 import DistributionBar from '../../ui/DistributionBar'
 import DatePickerSheet from '../../ui/DatePickerSheet'
 import StatusCard from '../../ui/StatusCard'
+
+const MotionPath = motion.path
 
 const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 const PLATFORM_OPTIONS = [
@@ -33,6 +37,7 @@ export default function D3PagarPILA() {
   const [showConfirmDialog, setShowConfirmDialog] = useState(false)
   const [dialogClosing, setDialogClosing] = useState(false)
   const [showMonthPicker, setShowMonthPicker] = useState(false)
+  const prefersReduced = useReducedMotion()
 
   const dialogRef = useRef(null)
   const dialogCloseTimerRef = useRef(null)
@@ -105,6 +110,7 @@ export default function D3PagarPILA() {
       if ((kpis?.reservadoPila || 0) > 0) {
         payPila(kpis.reservadoPila, periodLabel)
       }
+      haptic.success()
       setPaid(true)
       showToast({ type: 'success', message: 'Registro manual de PILA guardado' })
       const isMaze = window.location.pathname.includes('/maze/') || window.location.search.includes('mazeTask=')
@@ -119,13 +125,24 @@ export default function D3PagarPILA() {
   if (paid || isAllClear) {
     const periodLabel = formatContributionPeriod(periodValue)
     return (
-      <div className="q-body-inner">
+      <div className="q-body-inner d3-success-wrap">
+        <div className="d3-success-glow" aria-hidden="true" />
         <StatusCard
           variant="success"
           eyebrow="Seguridad social"
           title="Estás al día"
           description="No tienes saldos pendientes por pagar de PILA en este momento."
           meta={paid ? `Registro guardado · ${periodLabel}` : 'Sin pagos pendientes'}
+          icon={
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+              <MotionPath
+                d="M20 6L9 17l-5-5"
+                initial={prefersReduced ? { pathLength: 1 } : { pathLength: 0 }}
+                animate={{ pathLength: 1 }}
+                transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1], delay: 0.08 }}
+              />
+            </svg>
+          }
           actions={
             <>
               <button type="button" className="btn btn-primary btn-full" onClick={() => navigate('I5')}>

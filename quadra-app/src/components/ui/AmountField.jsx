@@ -1,5 +1,9 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
+import { motion } from 'motion/react'
+import haptic from '../../lib/haptics'
 import { IconDelete } from './Icons'
+
+const MotionButton = motion.button
 
 const CURRENCIES = ['COP', 'USD', 'EUR']
 
@@ -48,7 +52,7 @@ export default function AmountField({
   }, [currencyOpen])
 
   const handleKey = useCallback((key) => {
-    if (window.navigator?.vibrate) window.navigator.vibrate(30)
+    haptic.tap()
     if (key === 'del') {
       setRaw((r) => r.slice(0, -1))
     } else if (raw.length < 9) {
@@ -184,29 +188,36 @@ export default function AmountField({
               { label: `+$2k`, delta: 2000 },
             ]
         ).map((chip) => (
-          <button
+          <MotionButton
             key={chip.label}
             type="button"
             className="amount-quick-chip"
             style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+            whileTap={{ scale: 0.94 }}
+            transition={{ type: 'spring', stiffness: 500, damping: 28 }}
             onClick={() => {
-              if (window.navigator?.vibrate) window.navigator.vibrate(8)
+              haptic.tap()
               setRaw(String(Math.min(999999999, numVal + chip.delta)))
             }}
           >
             {chip.label}
-          </button>
+          </MotionButton>
         ))}
         {numVal > 0 && (
-          <button
+          <MotionButton
             type="button"
             className="amount-quick-chip is-clear"
             style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
-            onClick={() => setRaw('')}
+            whileTap={{ scale: 0.94 }}
+            transition={{ type: 'spring', stiffness: 500, damping: 28 }}
+            onClick={() => {
+              haptic.tap()
+              setRaw('')
+            }}
             aria-label="Limpiar monto"
           >
             Limpiar
-          </button>
+          </MotionButton>
         )}
       </div>
 

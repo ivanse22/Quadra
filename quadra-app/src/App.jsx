@@ -5,6 +5,7 @@ import './styles/index.css'
 import { useAppStore } from './store/useAppStore'
 import { supabase } from './lib/supabase'
 import { computeNotifications } from './lib/notifications'
+import haptic from './lib/haptics'
 
 const MONTH_LABELS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 
@@ -138,8 +139,10 @@ const getMazeTaskFromUrl = () => {
 const buildMazeScreenUrl = (task, screen) => `/maze/${task}/${screen}`
 
 export default function App() {
-  const { currentScreen, theme, wireframeMode, session, setSession, navigate, navigateRoot, switchTab, payments, loadUserData, clearUserData, selectedAnnualMonth, kpis, profile, alerts, syncNotifications, notifDrawerOpen, applyMazeScenario, mazePilaPaid } = useAppStore()
+  const { currentScreen, theme, wireframeMode, session, setSession, navigate, navigateRoot, goBack, switchTab, payments, loadUserData, clearUserData, selectedAnnualMonth, kpis, profile, alerts, syncNotifications, notifDrawerOpen, applyMazeScenario, mazePilaPaid } = useAppStore()
   const [direction, setDirection] = useState(0)
+  const [fabOriginI2, setFabOriginI2] = useState(false)
+  const edgeSwipeRef = useRef({ active: false, startX: 0, startY: 0 })
 
   useEffect(() => {
     return useAppStore.subscribe((state, prevState) => {
@@ -147,6 +150,9 @@ export default function App() {
       const nextLen = state.screenHistory.length
       const prevLen = prevState.screenHistory.length
       setDirection(nextLen > prevLen ? 1 : nextLen < prevLen ? -1 : 0)
+      if (state.currentScreen !== 'I2') {
+        setFabOriginI2(false)
+      }
     })
   }, [])
   const mazeTaskRef = useRef(getMazeTaskFromUrl())
@@ -383,23 +389,68 @@ export default function App() {
   const NAV_HIDDEN_ON = ['O1','O1C','O2','O3','O4','O5','B1','B2','I2','I2R','C4C']
   const showFab = !NAV_HIDDEN_ON.includes(currentScreen)
 
+  const ROOT_AND_ENTRY_SCREENS = ['D1', 'I1', 'A1', 'C1', 'O1', 'B1', 'B2']
+  const canEdgeSwipeBack = !ROOT_AND_ENTRY_SCREENS.includes(currentScreen)
+
+  const handleBodyTouchStart = (e) => {
+    if (!canEdgeSwipeBack) {
+      edgeSwipeRef.current.active = false
+      return
+    }
+    const touch = e.touches?.[0]
+    if (!touch) return
+    const rect = e.currentTarget.getBoundingClientRect()
+    const localX = touch.clientX - rect.left
+    if (localX >= 0 && localX <= 28) {
+      edgeSwipeRef.current = { active: true, startX: touch.clientX, startY: touch.clientY }
+    } else {
+      edgeSwipeRef.current.active = false
+    }
+  }
+
+  const handleBodyTouchEnd = (e) => {
+    if (!edgeSwipeRef.current.active) return
+    const { startX, startY } = edgeSwipeRef.current
+    edgeSwipeRef.current.active = false
+    const touch = e.changedTouches?.[0]
+    if (!touch) return
+    const deltaX = touch.clientX - startX
+    const deltaY = touch.clientY - startY
+    if (deltaX > 72 && Math.abs(deltaX) > Math.abs(deltaY) * 1.5) {
+      haptic.tap()
+      goBack()
+    }
+  }
+
+  const handleBodyTouchCancel = () => {
+    edgeSwipeRef.current.active = false
+  }
+
+  const screenCustom = {
+    dir: direction,
+    isFabI2: currentScreen === 'I2' && fabOriginI2,
+  }
+
   const screenTransition = { duration: 0.14, ease: [0.22, 1, 0.36, 1] }
   const screenVariants = {
-    initial: (dir) => {
-      if (dir > 0) return { opacity: 0, x: 18, scale: 1 }
-      if (dir < 0) return { opacity: 0, x: -18, scale: 1 }
-      return { opacity: 0, x: 0, scale: 0.985 }
+    initial: ({ dir, isFabI2 }) => {
+      if (isFabI2) return { opacity: 0, scale: 0.92, y: 24, x: 0, transformOrigin: '85% 95%' }
+      if (dir > 0) return { opacity: 0, x: 18, y: 0, scale: 1 }
+      if (dir < 0) return { opacity: 0, x: -18, y: 0, scale: 1 }
+      return { opacity: 0, x: 0, y: 0, scale: 0.985 }
     },
     animate: {
       opacity: 1,
       x: 0,
+      y: 0,
       scale: 1,
       transition: screenTransition,
     },
-    exit: (dir) => {
-      if (dir > 0) return { opacity: 0, x: -12, scale: 1, transition: screenTransition }
-      if (dir < 0) return { opacity: 0, x: 12, scale: 1, transition: screenTransition }
-      return { opacity: 0, x: 0, scale: 0.985, transition: screenTransition }
+    exit: ({ dir, isFabI2 }) => {
+      if (isFabI2) return { opacity: 0, scale: 0.94, y: 16, x: 0, transition: screenTransition }
+      if (dir > 0) return { opacity: 0, x: -12, y: 0, scale: 1, transition: screenTransition }
+      if (dir < 0) return { opacity: 0, x: 12, y: 0, scale: 1, transition: screenTransition }
+      return { opacity: 0, x: 0, y: 0, scale: 0.985, transition: screenTransition }
     },
   }
 
@@ -413,11 +464,14 @@ export default function App() {
           ref={bodyRef}
           tabIndex={-1}
           style={currentScreen === 'O1' ? { paddingTop: 0 } : {}}
+          onTouchStart={handleBodyTouchStart}
+          onTouchEnd={handleBodyTouchEnd}
+          onTouchCancel={handleBodyTouchCancel}
         >
-          <AnimatePresence mode="popLayout" initial={false} custom={direction}>
+          <AnimatePresence mode="popLayout" initial={false} custom={screenCustom}>
             <MotionDiv
               key={currentScreen}
-              custom={direction}
+              custom={screenCustom}
               variants={screenVariants}
               initial="initial"
               animate="animate"
@@ -469,6 +523,7 @@ export default function App() {
                   }}
                   onClick={() => {
                     if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(8)
+                    if (item.id === 'nuevo-pago') setFabOriginI2(true)
                     closeQuickMenu(() => item.action(navigate, switchTab))
                   }}
                 >

@@ -2,8 +2,11 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { useAppStore } from '../../../store/useAppStore'
 import { getPaymentDateLabel } from '../../../lib/dateUtils'
 import { formatCompact, formatExact } from '../../../lib/formatUtils'
+import haptic from '../../../lib/haptics'
 import DistributionBar from '../../ui/DistributionBar'
+import DraggableSheet from '../../ui/DraggableSheet'
 import StatusCard from '../../ui/StatusCard'
+import { QuadraLogo, IconBell } from '../../ui/Icons'
 import '../../../styles/home-concept.css'
 
 function useCountUp(target, duration = 650) {
@@ -28,10 +31,6 @@ function useCountUp(target, duration = 650) {
   }, [target, duration])
 
   return value
-}
-
-const haptic = (ms = 8) => {
-  if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(ms)
 }
 
 function TxRow({ payment, onClick, hideBalance }) {
@@ -97,16 +96,24 @@ function TxRow({ payment, onClick, hideBalance }) {
 }
 
 export default function D1Home() {
-  const { navigate, switchTab, kpis, payments, setSelectedPayment, profile, theme } = useAppStore()
+  const { navigate, switchTab, kpis, payments, setSelectedPayment, profile, theme, notifications, setNotifDrawerOpen } = useAppStore()
+  const unreadCount = (notifications || []).filter((n) => !n.read).length
   const [hideBalance, setHideBalance] = useState(false)
   const [showMiniPill, setShowMiniPill] = useState(false)
   const [activePocket, setActivePocket] = useState(null)
-  const [sheetClosing, setSheetClosing] = useState(false)
+  const [quickMenuPocket, setQuickMenuPocket] = useState(null)
+  const [pressingPocket, setPressingPocket] = useState(null)
+  const [pullDistance, setPullDistance] = useState(0)
+  const [isRefreshing, setIsRefreshing] = useState(false)
+  const [refreshPulse, setRefreshPulse] = useState(false)
 
-  const sheetRef = useRef(null)
-  const overlayRef = useRef(null)
-  const sheetCloseTimerRef = useRef(null)
-  const sheetDragRef = useRef({ startY: null, startTime: null })
+  const heroRef = useRef(null)
+  const pullStartYRef = useRef(null)
+  const pullThresholdHitRef = useRef(false)
+  const refreshTimersRef = useRef([])
+  const longPressTimerRef = useRef(null)
+  const longPressTriggeredRef = useRef(false)
+  const pressStartPosRef = useRef(null)
 
   const isDark = theme === 'dark'
   const rentaTone = {
@@ -122,107 +129,151 @@ export default function D1Home() {
     fg: 'var(--c-amber)',
   }
 
-  const closePocketSheet = useCallback((cb) => {
-    if (!activePocket || sheetClosing) {
-      if (cb) cb()
+  const prefersReducedMotion = () =>
+    typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+  const handleHeroPointerMove = useCallback((e) => {
+    if (prefersReducedMotion()) return
+    const el = heroRef.current
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    if (!rect.width || !rect.height) return
+    const px = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
+    const py = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
+    const tiltY = ((px - 0.5) * 5).toFixed(2)
+    const tiltX = ((0.5 - py) * 5).toFixed(2)
+    el.classList.add('is-tilting')
+    el.style.setProperty('--tilt-x', `${tiltX}deg`)
+    el.style.setProperty('--tilt-y', `${tiltY}deg`)
+    el.style.setProperty('--sheen-x', `${(px * 100).toFixed(1)}%`)
+    el.style.setProperty('--sheen-y', `${(py * 100).toFixed(1)}%`)
+  }, [])
+
+  const resetHeroTilt = useCallback(() => {
+    const el = heroRef.current
+    if (!el) return
+    el.classList.remove('is-tilting')
+    el.style.setProperty('--tilt-x', '0deg')
+    el.style.setProperty('--tilt-y', '0deg')
+    el.style.setProperty('--sheen-x', '50%')
+    el.style.setProperty('--sheen-y', '50%')
+  }, [])
+
+  const handlePullStart = useCallback((e) => {
+    if (isRefreshing || e.touches.length !== 1) return
+    const scroller = document.querySelector('.q-body')
+    if (!scroller || scroller.scrollTop > 2) {
+      pullStartYRef.current = null
       return
     }
-    const reducedMotion = typeof window !== 'undefined'
-      && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    pullStartYRef.current = e.touches[0].clientY
+    pullThresholdHitRef.current = false
+  }, [isRefreshing])
 
-    if (reducedMotion) {
-      setActivePocket(null)
-      setSheetClosing(false)
-      if (cb) cb()
+  const handlePullMove = useCallback((e) => {
+    if (pullStartYRef.current === null || isRefreshing || e.touches.length !== 1) return
+    const scroller = document.querySelector('.q-body')
+    if (!scroller || scroller.scrollTop > 2) {
+      pullStartYRef.current = null
+      setPullDistance(0)
       return
     }
-
-    setSheetClosing(true)
-    const sheetEl = sheetRef.current
-    if (sheetEl) {
-      sheetEl.style.animation = 'none'
-      const currentTransform = sheetEl.style.transform || 'translateY(0)'
-      if (typeof sheetEl.animate === 'function') {
-        sheetEl.animate(
-          [{ transform: currentTransform }, { transform: 'translateY(100%)' }],
-          { duration: 200, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }
-        )
-      } else {
-        sheetEl.style.transition = 'transform 200ms cubic-bezier(0.4, 0, 1, 1)'
-        sheetEl.style.transform = 'translateY(100%)'
-      }
+    const dy = e.touches[0].clientY - pullStartYRef.current
+    if (dy <= 0) {
+      setPullDistance(0)
+      pullThresholdHitRef.current = false
+      return
     }
-    if (sheetCloseTimerRef.current) clearTimeout(sheetCloseTimerRef.current)
-    sheetCloseTimerRef.current = setTimeout(() => {
-      setActivePocket(null)
-      setSheetClosing(false)
-      if (cb) cb()
-    }, 200)
-  }, [activePocket, sheetClosing])
+    const pull = Math.min(72, Math.pow(dy, 0.78) * 1.3)
+    setPullDistance(pull)
+    if (pull >= 44 && !pullThresholdHitRef.current) {
+      pullThresholdHitRef.current = true
+      haptic.selection()
+    } else if (pull < 44) {
+      pullThresholdHitRef.current = false
+    }
+  }, [isRefreshing])
+
+  const handlePullEnd = useCallback(() => {
+    if (pullStartYRef.current === null) return
+    pullStartYRef.current = null
+    if (pullThresholdHitRef.current) {
+      pullThresholdHitRef.current = false
+      haptic.success()
+      setIsRefreshing(true)
+      setPullDistance(48)
+      setRefreshPulse(true)
+      const t1 = setTimeout(() => {
+        setIsRefreshing(false)
+        setPullDistance(0)
+      }, 650)
+      const t2 = setTimeout(() => {
+        setRefreshPulse(false)
+      }, 850)
+      refreshTimersRef.current.push(t1, t2)
+    } else {
+      setPullDistance(0)
+    }
+  }, [])
+
+  const openPocketSheet = useCallback((pocketId) => {
+    haptic.tap()
+    setActivePocket(pocketId)
+  }, [])
+
+  const cancelPocketPress = useCallback(() => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current)
+      longPressTimerRef.current = null
+    }
+    pressStartPosRef.current = null
+    setPressingPocket(null)
+  }, [])
+
+  const startPocketPress = useCallback((pocketId, e) => {
+    if (e.button && e.button !== 0) return
+    cancelPocketPress()
+    longPressTriggeredRef.current = false
+    pressStartPosRef.current = { x: e.clientX, y: e.clientY }
+    setPressingPocket(pocketId)
+    longPressTimerRef.current = setTimeout(() => {
+      longPressTriggeredRef.current = true
+      setPressingPocket(null)
+      haptic.heavy()
+      setQuickMenuPocket(pocketId)
+    }, 420)
+  }, [cancelPocketPress])
+
+  const movePocketPress = useCallback((e) => {
+    const start = pressStartPosRef.current
+    if (!start) return
+    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) {
+      cancelPocketPress()
+    }
+  }, [cancelPocketPress])
+
+  const handlePocketClick = useCallback((pocketId, e) => {
+    if (longPressTriggeredRef.current) {
+      e.preventDefault()
+      longPressTriggeredRef.current = false
+      return
+    }
+    openPocketSheet(pocketId)
+  }, [openPocketSheet])
 
   useEffect(() => {
-    if (!activePocket) return
+    if (!quickMenuPocket) return
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') closePocketSheet()
+      if (e.key === 'Escape') setQuickMenuPocket(null)
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [activePocket, closePocketSheet])
+  }, [quickMenuPocket])
 
   useEffect(() => () => {
-    if (sheetCloseTimerRef.current) clearTimeout(sheetCloseTimerRef.current)
+    if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current)
+    refreshTimersRef.current.forEach((t) => clearTimeout(t))
   }, [])
-
-  const onSheetPointerDown = (e) => {
-    if (sheetClosing) return
-    sheetDragRef.current = { startY: e.clientY, startTime: Date.now() }
-    if (sheetRef.current) sheetRef.current.style.animation = 'none'
-    e.currentTarget.setPointerCapture?.(e.pointerId)
-  }
-
-  const onSheetPointerMove = (e) => {
-    const { startY } = sheetDragRef.current
-    if (startY === null || !sheetRef.current) return
-    const rawDy = e.clientY - startY
-    const dy = rawDy >= 0 ? rawDy : -Math.pow(Math.abs(rawDy), 0.72) * 1.4
-    sheetRef.current.style.transition = 'none'
-    sheetRef.current.style.transform = `translateY(${dy}px)`
-    if (overlayRef.current) {
-      const fade = Math.max(0.15, 1 - Math.max(0, rawDy) / 220)
-      overlayRef.current.style.transition = 'none'
-      overlayRef.current.style.opacity = String(fade)
-    }
-  }
-
-  const onSheetPointerUp = (e) => {
-    const { startY, startTime } = sheetDragRef.current
-    if (startY === null || !sheetRef.current) return
-    sheetDragRef.current = { startY: null, startTime: null }
-    const dy = Math.max(0, e.clientY - startY)
-    const dt = Date.now() - startTime
-    const velocity = dt > 0 ? dy / dt : 0
-    if (dy > 64 || velocity > 0.45) {
-      if (overlayRef.current) {
-        overlayRef.current.style.transition = ''
-        overlayRef.current.style.opacity = ''
-      }
-      closePocketSheet()
-    } else {
-      sheetRef.current.style.transition = 'transform 340ms cubic-bezier(0.34, 1.4, 0.64, 1)'
-      sheetRef.current.style.transform = 'translateY(0)'
-      if (overlayRef.current) {
-        overlayRef.current.style.transition = 'opacity 220ms ease'
-        overlayRef.current.style.opacity = '1'
-      }
-    }
-  }
-
-  const openPocketSheet = (pocketId) => {
-    haptic(8)
-    if (sheetCloseTimerRef.current) clearTimeout(sheetCloseTimerRef.current)
-    setSheetClosing(false)
-    setActivePocket(pocketId)
-  }
 
   useEffect(() => {
     const scroller = document.querySelector('.q-body')
@@ -235,6 +286,7 @@ export default function D1Home() {
   const dispVal = Math.max(0, kpis?.disponibleHoy || 0)
   const pilaVal = Math.max(0, kpis?.reservadoPila || 0)
   const rentaVal = Math.max(0, kpis?.reservadoRenta || 0)
+  const isPilaUpToDate = pilaVal <= 0
   const allocTotal = dispVal + pilaVal + rentaVal
   const pct = (v) => (allocTotal > 0 ? (v / allocTotal) * 100 : 0)
   const animatedBalance = useCountUp(dispVal, 700)
@@ -307,7 +359,26 @@ export default function D1Home() {
 
   if (payments.length === 0) {
     return (
-      <div className="d1c-page">
+      <div className="d1c-page" style={{ padding: '16px 16px 120px' }}>
+        <div className="d1c-hero-topbar" style={{ marginBottom: 16 }}>
+          <div className="q-hdr-logo">
+            <QuadraLogo size={28} color="var(--txt)" />
+            <span className="q-hdr-logo-name" style={{ color: 'var(--txt)' }}>quadra</span>
+          </div>
+          <button
+            type="button"
+            className="q-hdr-btn"
+            onClick={() => {
+              haptic.tap()
+              setNotifDrawerOpen(true)
+            }}
+            aria-label={unreadCount > 0 ? `${unreadCount} notificaciones sin leer` : 'Notificaciones'}
+            style={{ position: 'relative' }}
+          >
+            <IconBell />
+            {unreadCount > 0 && <span className="bell-badge">{unreadCount}</span>}
+          </button>
+        </div>
         <StatusCard
           variant="empty"
           icon={
@@ -329,7 +400,27 @@ export default function D1Home() {
   }
 
   return (
-    <div className="d1c-page">
+    <div
+      className="d1c-page is-edge-to-edge"
+      onTouchStart={handlePullStart}
+      onTouchMove={handlePullMove}
+      onTouchEnd={handlePullEnd}
+      onTouchCancel={handlePullEnd}
+    >
+      {/* Elastic Pull-to-Refresh Volt Pill */}
+      {(pullDistance > 6 || isRefreshing) && (
+        <div
+          className={`d1c-ptr-wrap ${isRefreshing ? 'is-refreshing' : ''} ${pullDistance >= 44 ? 'is-ready' : ''}`}
+          style={{ height: `${Math.round(pullDistance)}px` }}
+          aria-live="polite"
+        >
+          <div className="d1c-ptr-pill">
+            <span className="d1c-ptr-dot" aria-hidden="true" />
+            <span>Actualizando disponible...</span>
+          </div>
+        </div>
+      )}
+
       {/* Scroll-reactive mini-balance pill (zero layout flow space) */}
       <button
         type="button"
@@ -344,101 +435,146 @@ export default function D1Home() {
         <span className={`d1c-blur-val ${hideBalance ? 'is-blurred' : ''}`}>{formatExact(dispVal)}</span>
       </button>
 
-      {/* 1. Elevated Obsidian Hero Card */}
-      <section className="d1c-hero-card">
-        <div className="d1c-hero-row">
-          <span className="d1c-eyebrow-wrap">
-            <span className="d1c-eyebrow">Lo que es tuyo hoy</span>
-            <button
-              type="button"
-              className="d1c-help-btn"
-              onClick={() => navigate('D2')}
-              aria-label="¿Cómo se calcula este número?"
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="10" />
-                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-                <line x1="12" y1="17" x2="12.01" y2="17" />
-              </svg>
-            </button>
-          </span>
+      {/* 1. Edge-to-Edge Obsidian Hero Card + Integrated Header */}
+      <div className="d1c-hero-stage">
+        <section
+          ref={heroRef}
+          className={`d1c-hero-card is-edge-to-edge ${refreshPulse ? 'is-refresh-pulse' : ''}`}
+          onPointerMove={handleHeroPointerMove}
+          onPointerLeave={resetHeroTilt}
+          onPointerCancel={resetHeroTilt}
+        >
+          <div className="d1c-hero-topbar">
+            <div className="d1c-hero-brand">
+              <QuadraLogo size={26} color="#FFFFFF" />
+              <span className="d1c-hero-brand-name">quadra</span>
+            </div>
+
+            <div className="d1c-hero-topbar-actions">
+              <button
+                type="button"
+                className="d1c-eye-btn"
+                onClick={() => { haptic.tap(); setHideBalance((v) => !v) }}
+                aria-label={hideBalance ? 'Mostrar saldo' : 'Ocultar saldo'}
+              >
+                {hideBalance ? (
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                    <line x1="1" y1="1" x2="23" y2="23" />
+                  </svg>
+                ) : (
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                )}
+              </button>
+
+              <button
+                type="button"
+                className="d1c-eye-btn"
+                onClick={() => {
+                  haptic.tap()
+                  setNotifDrawerOpen(true)
+                }}
+                aria-label={unreadCount > 0 ? `${unreadCount} notificaciones sin leer` : 'Notificaciones'}
+                style={{ position: 'relative' }}
+              >
+                <IconBell />
+                {unreadCount > 0 && <span className="bell-badge">{unreadCount}</span>}
+              </button>
+            </div>
+          </div>
+
+          <div className="d1c-hero-row">
+            <span className="d1c-eyebrow-wrap">
+              <span className="d1c-eyebrow">Lo que es tuyo hoy</span>
+              <button
+                type="button"
+                className="d1c-help-btn"
+                onClick={() => navigate('D2')}
+                aria-label="¿Cómo se calcula este número?"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                  <line x1="12" y1="17" x2="12.01" y2="17" />
+                </svg>
+              </button>
+            </span>
+          </div>
 
           <button
             type="button"
-            className="d1c-eye-btn"
-            onClick={() => { haptic(8); setHideBalance((v) => !v) }}
-            aria-label={hideBalance ? 'Mostrar saldo' : 'Ocultar saldo'}
+            className={`d1c-balance ${hideBalance ? 'is-blurred' : ''}`}
+            onClick={() => { if (latestPayment) { setSelectedPayment(latestPayment.id); navigate('I3') } }}
+            aria-label="Ver desglose de tu disponible real"
           >
-            {hideBalance ? (
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
-                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
-                <line x1="1" y1="1" x2="23" y2="23" />
-              </svg>
-            ) : (
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                <circle cx="12" cy="12" r="3" />
-              </svg>
-            )}
+            {formatExact(animatedBalance)}
+          </button>
+
+          <div className="d1c-hero-meta">
+            <span>{latestPayment ? getPaymentDateLabel(latestPayment) : 'Sin fecha'}</span>
+            <span className={`d1c-status-pill ${isPilaUpToDate ? 'is-quadra' : ''}`}>
+              <span className="d1c-status-dot" />
+              {isPilaUpToDate ? 'Todo quadra · Al día' : 'Disponible actualizado'}
+            </span>
+          </div>
+
+          {allocTotal > 0 && (
+            <div className={`d1c-hero-bar-wrap ${isPilaUpToDate ? 'is-quadra' : ''}`}>
+              <DistributionBar
+                tone="dark"
+                onClick={() => navigate('D2')}
+                ariaLabel="Ver distribución del saldo"
+                segments={[
+                  { key: 'disp', label: 'Disp.', pct: pct(dispVal), value: `${Math.round(pct(dispVal))}%`, color: '#B8F200' },
+                  { key: 'pila', label: 'PILA', pct: pct(pilaVal), value: `${Math.round(pct(pilaVal))}%`, color: '#FBBF24' },
+                  { key: 'renta', label: 'Renta', pct: pct(rentaVal), value: `${Math.round(pct(rentaVal))}%`, color: 'rgba(255,255,255,0.55)' },
+                ]}
+              />
+            </div>
+          )}
+        </section>
+
+        {/* 2. 2 spacious pill quick actions on dark stage */}
+        <div className="d1c-actions">
+          <button type="button" className="d1c-action-pill is-primary" onClick={() => navigate('I2')}>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            <span>Registrar pago</span>
+          </button>
+          <button type="button" className="d1c-action-pill" onClick={() => navigate('D3')}>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              <path d="m9 12 2 2 4-4" />
+            </svg>
+            <span>Pagar PILA</span>
           </button>
         </div>
-
-        <button
-          type="button"
-          className={`d1c-balance ${hideBalance ? 'is-blurred' : ''}`}
-          onClick={() => { if (latestPayment) { setSelectedPayment(latestPayment.id); navigate('I3') } }}
-          aria-label="Ver desglose de tu disponible real"
-        >
-          {formatExact(animatedBalance)}
-        </button>
-
-        <div className="d1c-hero-meta">
-          <span>{latestPayment ? getPaymentDateLabel(latestPayment) : 'Sin fecha'}</span>
-          <span className="d1c-status-pill">
-            <span className="d1c-status-dot" />
-            Disponible actualizado
-          </span>
-        </div>
-
-        {allocTotal > 0 && (
-          <div className="d1c-hero-bar-wrap">
-            <DistributionBar
-              tone="dark"
-              onClick={() => navigate('D2')}
-              ariaLabel="Ver distribución del saldo"
-              segments={[
-                { key: 'disp', label: 'Disp.', pct: pct(dispVal), value: `${Math.round(pct(dispVal))}%`, color: '#B8F200' },
-                { key: 'pila', label: 'PILA', pct: pct(pilaVal), value: `${Math.round(pct(pilaVal))}%`, color: '#FBBF24' },
-                { key: 'renta', label: 'Renta', pct: pct(rentaVal), value: `${Math.round(pct(rentaVal))}%`, color: 'rgba(255,255,255,0.55)' },
-              ]}
-            />
-          </div>
-        )}
-      </section>
-
-      {/* 2. 2 spacious pill quick actions */}
-      <div className="d1c-actions">
-        <button type="button" className="d1c-action-pill is-primary" onClick={() => navigate('I2')}>
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <line x1="12" y1="5" x2="12" y2="19" />
-            <line x1="5" y1="12" x2="19" y2="12" />
-          </svg>
-          <span>Registrar pago</span>
-        </button>
-        <button type="button" className="d1c-action-pill" onClick={() => navigate('D3')}>
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-            <path d="m9 12 2 2 4-4" />
-          </svg>
-          <span>Pagar PILA</span>
-        </button>
       </div>
+
+      {/* 3. Rounded Light Sheet Body for Pockets & Activity */}
+      <div className="d1c-sheet-body">
+        <div className="d1c-sheet-grab" aria-hidden="true" />
 
       {/* 3. Reserved Obligations Pockets (PILA & Renta) */}
       <div className="d1c-pockets-grid" aria-label="Lo que tienes apartado">
 
-        <button type="button" className="d1c-pocket" onClick={() => openPocketSheet('pila')}>
+        <button
+          type="button"
+          className={`d1c-pocket ${pressingPocket === 'pila' ? 'is-pressing' : ''}`}
+          onClick={(e) => handlePocketClick('pila', e)}
+          onPointerDown={(e) => startPocketPress('pila', e)}
+          onPointerMove={movePocketPress}
+          onPointerUp={cancelPocketPress}
+          onPointerCancel={cancelPocketPress}
+          onPointerLeave={cancelPocketPress}
+          onContextMenu={(e) => e.preventDefault()}
+        >
           <div className="d1c-pocket-head">
             <span className="d1c-pocket-icon" style={{ background: pilaTone.bg, color: pilaTone.fg }}>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -456,7 +592,17 @@ export default function D1Home() {
           </div>
         </button>
 
-        <button type="button" className="d1c-pocket" onClick={() => openPocketSheet('renta')}>
+        <button
+          type="button"
+          className={`d1c-pocket ${pressingPocket === 'renta' ? 'is-pressing' : ''}`}
+          onClick={(e) => handlePocketClick('renta', e)}
+          onPointerDown={(e) => startPocketPress('renta', e)}
+          onPointerMove={movePocketPress}
+          onPointerUp={cancelPocketPress}
+          onPointerCancel={cancelPocketPress}
+          onPointerLeave={cancelPocketPress}
+          onContextMenu={(e) => e.preventDefault()}
+        >
           <div className="d1c-pocket-head">
             <span className="d1c-pocket-icon" style={{ background: rentaTone.bg, color: rentaTone.fg }}>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -572,10 +718,73 @@ export default function D1Home() {
       <button type="button" className="d1c-footer-link" onClick={() => navigate('D2')}>
         ¿Cómo se calculan tus descuentos?
       </button>
+      </div>
+
+      {/* Long-press Pocket Quick-Action Popover */}
+      {quickMenuPocket && (() => {
+        const isPila = quickMenuPocket === 'pila'
+        const quickActions = [
+          {
+            key: 'pay',
+            label: isPila ? 'Pagar ahora' : 'Ver reserva',
+            onSelect: () => navigate(isPila ? 'D3' : 'D4'),
+            accent: true,
+          },
+          {
+            key: 'breakdown',
+            label: 'Ver desglose',
+            onSelect: () => navigate('D2'),
+          },
+          {
+            key: 'adjust',
+            label: 'Ajustar',
+            onSelect: () => navigate('C1'),
+          },
+        ]
+        return (
+          <div
+            className="d1c-quickmenu-overlay"
+            onClick={() => setQuickMenuPocket(null)}
+            role="presentation"
+          >
+            <div
+              className="d1c-quickmenu"
+              role="menu"
+              aria-label={isPila ? 'Acciones rápidas de PILA' : 'Acciones rápidas de Renta'}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="d1c-quickmenu-head">
+                <span className="d1c-quickmenu-title">{isPila ? 'PILA' : 'Renta'}</span>
+                <span className={`d1c-quickmenu-val d1c-blur-val ${hideBalance ? 'is-blurred' : ''}`}>
+                  {formatExact(isPila ? pilaVal : rentaVal)}
+                </span>
+              </div>
+              <div className="d1c-quickmenu-list">
+                {quickActions.map((act) => (
+                  <button
+                    key={act.key}
+                    type="button"
+                    role="menuitem"
+                    className={`d1c-quickmenu-item ${act.accent ? 'is-accent' : ''}`}
+                    onClick={() => {
+                      haptic.tap()
+                      setQuickMenuPocket(null)
+                      act.onSelect()
+                    }}
+                  >
+                    <span>{act.label}</span>
+                    <span className="d1c-quickmenu-arrow" aria-hidden="true">›</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )
+      })()}
 
       {/* Pocket quick-detail bottom sheet */}
-      {activePocket && (() => {
-        const meta = {
+      {(() => {
+        const meta = activePocket ? {
           disp: {
             title: 'Disponible',
             amount: dispVal,
@@ -606,31 +815,17 @@ export default function D1Home() {
             screen: 'D4',
             desc: 'Reserva acumulada para tu declaración de renta.',
           },
-        }[activePocket]
+        }[activePocket] : null
+
         return (
-          <>
-            <div
-              ref={overlayRef}
-              className="d1c-sheet-overlay"
-              style={sheetClosing ? { animation: 'fabFadeOut 200ms ease both', pointerEvents: 'none' } : undefined}
-              onClick={() => closePocketSheet()}
-              aria-hidden="true"
-            />
-            <div
-              ref={sheetRef}
-              className="d1c-sheet"
-              style={sheetClosing ? { pointerEvents: 'none' } : undefined}
-              role="dialog"
-              aria-label={meta.title}
-            >
-              <div
-                className="fab-sheet-drag-zone"
-                onPointerDown={onSheetPointerDown}
-                onPointerMove={onSheetPointerMove}
-                onPointerUp={onSheetPointerUp}
-                onPointerCancel={onSheetPointerUp}
-              >
-                <div className="d1c-sheet-handle" />
+          <DraggableSheet
+            open={Boolean(meta)}
+            onClose={() => setActivePocket(null)}
+            ariaLabel={meta?.title || 'Detalle del bolsillo'}
+            className="d1c-sheet-draggable"
+          >
+            {meta && (
+              <div className="d1c-sheet-inner">
                 <div className="d1c-sheet-head">
                   <span className="d1c-sheet-icon" style={{ background: meta.bg, color: meta.fg }}>
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -649,25 +844,29 @@ export default function D1Home() {
                     <span className="d1c-sheet-pct">{meta.pctLabel}</span>
                   </div>
                 </div>
+                <div className={`d1c-sheet-amount d1c-blur-val ${hideBalance ? 'is-blurred' : ''}`}>
+                  {formatExact(meta.amount)}
+                </div>
+                <p className="d1c-sheet-desc">{meta.desc}</p>
+                <div className="d1c-sheet-actions">
+                  <button type="button" className="d1c-sheet-btn d1c-sheet-btn--ghost" onClick={() => setActivePocket(null)}>
+                    Cerrar
+                  </button>
+                  <button
+                    type="button"
+                    className="d1c-sheet-btn d1c-sheet-btn--primary"
+                    onClick={() => {
+                      const target = meta.screen
+                      setActivePocket(null)
+                      navigate(target)
+                    }}
+                  >
+                    {meta.cta}
+                  </button>
+                </div>
               </div>
-              <div className={`d1c-sheet-amount d1c-blur-val ${hideBalance ? 'is-blurred' : ''}`}>
-                {formatExact(meta.amount)}
-              </div>
-              <p className="d1c-sheet-desc">{meta.desc}</p>
-              <div className="d1c-sheet-actions">
-                <button type="button" className="d1c-sheet-btn d1c-sheet-btn--ghost" onClick={() => closePocketSheet()}>
-                  Cerrar
-                </button>
-                <button
-                  type="button"
-                  className="d1c-sheet-btn d1c-sheet-btn--primary"
-                  onClick={() => closePocketSheet(() => navigate(meta.screen))}
-                >
-                  {meta.cta}
-                </button>
-              </div>
-            </div>
-          </>
+            )}
+          </DraggableSheet>
         )
       })()}
     </div>

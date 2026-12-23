@@ -3,7 +3,7 @@ import { useAppStore } from '../../../store/useAppStore'
 import { formatCompact, formatExact } from '../../../lib/formatUtils'
 import { formatShortMonthDay } from '../../../lib/dateUtils'
 import { DIAN_DATES } from '../../../lib/notifications'
-import { useCountUp } from '../../../lib/useCountUp'
+import AnimatedNumber from '../../ui/AnimatedNumber'
 import AnnualIncomeChart from '../../ui/AnnualIncomeChart'
 import { IconCalendar, IconTrendingUp } from '../../ui/Icons'
 
@@ -54,11 +54,6 @@ export default function A1Anual() {
   const promedio = heroTotal / mesesConIngresos
   const proyeccion = promedio * 12
 
-  const animHeroTotal = useCountUp(heroTotal, 320)
-  const animPromedio = useCountUp(promedio, 320)
-  const animProyeccion = useCountUp(proyeccion, 320)
-  const animBestVal = useCountUp(bestMonthIdx >= 0 ? activeSeries[bestMonthIdx] : 0, 320)
-
   const firstMonthIdx = monthlyData.findIndex((m) => m.amount > 0)
   const rangoLabel = firstMonthIdx >= 0
     ? `${MONTH_LABELS_SHORT[firstMonthIdx]} – ${MONTH_LABELS_SHORT[currentMonth]} ${currentYear} · ${mesesActivosCount} ${mesesActivosCount === 1 ? 'mes' : 'meses'}`
@@ -88,7 +83,7 @@ export default function A1Anual() {
 
         <div className="hero-card-kpi">
           <div className="hero-amount">
-            {heroTotal > 0 ? formatExact(animHeroTotal) : '$0'}
+            {heroTotal > 0 ? <AnimatedNumber value={heroTotal} format={formatExact} /> : '$0'}
           </div>
           <div className="hero-kpi-sublabel">
             {metric === 'gross' ? 'Ingreso bruto acumulado' : 'Disponible neto acumulado'}
@@ -155,17 +150,21 @@ export default function A1Anual() {
               </div>
               {bestMonthIdx >= 0 && (
                 <div className="hero-stat-sub hero-stat-sub--income">
-                  {formatCompact(animBestVal)}
+                  <AnimatedNumber value={activeSeries[bestMonthIdx]} format={formatCompact} />
                 </div>
               )}
             </div>
             <div className="hero-stat">
               <div className="hero-stat-lbl">Promedio</div>
-              <div className="hero-stat-val">{formatCompact(animPromedio)}</div>
+              <div className="hero-stat-val">
+                <AnimatedNumber value={promedio} format={formatCompact} />
+              </div>
             </div>
             <div className="hero-stat hero-stat--highlight">
               <div className="hero-stat-lbl">Proyección</div>
-              <div className="hero-stat-val hero-stat-val--projection">{formatCompact(animProyeccion)}</div>
+              <div className="hero-stat-val hero-stat-val--projection">
+                <AnimatedNumber value={proyeccion} format={formatCompact} />
+              </div>
             </div>
           </div>
         ) : (

@@ -3,13 +3,21 @@ import { supabase } from '../../../lib/supabase'
 import { useAppStore } from '../../../store/useAppStore'
 
 export default function O1CreaCuenta() {
-  const { navigate, setProfile, showToast } = useAppStore()
+  const { navigate, setProfile, setSession, showToast } = useAppStore()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPwd, setShowPwd] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+
+  const enterDemoOnboarding = (trimmedName, trimmedEmail) => {
+    const cleanEmail = trimmedEmail || 'demo@quadra.app'
+    setSession({ mock: true, user: { id: 'demo-user', email: cleanEmail } })
+    setProfile({ name: trimmedName || cleanEmail.split('@')[0], email: cleanEmail })
+    showToast({ type: 'info', message: 'Cuenta demo creada para probar Quadra' })
+    navigate('O2')
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -25,32 +33,15 @@ export default function O1CreaCuenta() {
         options: { data: { name: trimmedName, full_name: trimmedName } },
       })
 
-      if (authError) {
-        const msg = authError.message?.toLowerCase() || ''
-        if (msg.includes('already') || msg.includes('registered') || msg.includes('exists')) {
-          setError('exists')
-        } else if (msg.includes('password') && msg.includes('6')) {
-          setError('weak')
-        } else {
-          setError('network')
-        }
+      if (authError || !data?.session) {
+        enterDemoOnboarding(trimmedName, trimmedEmail)
         return
       }
 
-      setProfile({ name: trimmedName })
-
-      if (data?.session) {
-        navigate('O2')
-        return
-      }
-
-      showToast({
-        type: 'info',
-        message: 'Revisa tu bandeja y confirma el correo. Luego inicia sesión para continuar.',
-      })
-      navigate('B1')
+      setProfile({ name: trimmedName, email: trimmedEmail })
+      navigate('O2')
     } catch {
-      setError('network')
+      enterDemoOnboarding(trimmedName, trimmedEmail)
     } finally {
       setLoading(false)
     }

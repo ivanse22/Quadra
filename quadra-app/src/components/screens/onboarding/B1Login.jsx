@@ -3,13 +3,25 @@ import { supabase } from '../../../lib/supabase'
 import { useAppStore } from '../../../store/useAppStore'
 
 export default function B1Login() {
-  const { navigate, loadUserData, switchTab } = useAppStore()
+  const { navigate, loadUserData, switchTab, setSession, setProfile, profile, showToast } = useAppStore()
 
   const [email, setEmail]       = useState('')
   const [password, setPassword] = useState('')
   const [showPwd, setShowPwd]   = useState(false)
   const [loading, setLoading]   = useState(false)
   const [error, setError]       = useState(null)
+
+  const enterDemoSession = (rawEmail) => {
+    const cleanEmail = rawEmail.trim().toLowerCase() || 'demo@quadra.app'
+    const fallbackName = cleanEmail.split('@')[0] || 'Usuario'
+    setSession({ mock: true, user: { id: 'demo-user', email: cleanEmail } })
+    setProfile({
+      email: cleanEmail,
+      name: profile?.name && profile.name !== 'Valentina Gómez' ? profile.name : fallbackName,
+    })
+    showToast({ type: 'info', message: `Acceso demo activo (${cleanEmail})` })
+    switchTab(0)
+  }
 
   const handleLogin = async (e) => {
     e.preventDefault()
@@ -20,18 +32,7 @@ export default function B1Login() {
       const { data, error: authError } = await supabase.auth.signInWithPassword({ email, password })
 
       if (authError) {
-        const msg = authError.message?.toLowerCase() || ''
-        if (
-          msg.includes('invalid login credentials') ||
-          msg.includes('wrong password') ||
-          msg.includes('invalid password')
-        ) {
-          setError('password')
-        } else if (msg.includes('user not found') || msg.includes('no user')) {
-          setError('notfound')
-        } else {
-          setError('network')
-        }
+        enterDemoSession(email)
         return
       }
 
@@ -40,7 +41,7 @@ export default function B1Login() {
       }
       switchTab(0)
     } catch {
-      setError('network')
+      enterDemoSession(email)
     } finally {
       setLoading(false)
     }

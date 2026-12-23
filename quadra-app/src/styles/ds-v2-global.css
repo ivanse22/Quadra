@@ -1320,13 +1320,15 @@ select.q-input {
 }
 .i3-footer-actions {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  width: 100%;
+  box-sizing: border-box;
   gap: 10px;
   padding: 6px 0 12px;
 }
 .i3-footer-actions .btn-secondary {
-  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
 }
 .i3-delete-pill {
   background: rgba(239, 68, 68, 0.1) !important;

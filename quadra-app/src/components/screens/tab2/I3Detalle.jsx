@@ -406,8 +406,21 @@ export default function I3Detalle() {
         )}
       </div>
 
-      {/* ── Segmented Switcher (.seg) ── */}
-      <div className="seg seg-ctrl" role="tablist" style={{ display: 'flex', gap: 4 }}>
+      {/* ── Segmented Switcher (consistent with I1Pagos pill switcher) ── */}
+      <div
+        role="tablist"
+        aria-label="Vista del detalle"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: '1fr 1fr',
+          gap: 4,
+          padding: 4,
+          borderRadius: 9999,
+          background: 'var(--bg)',
+          border: '1px solid var(--border)',
+          boxShadow: 'var(--shadow-xs)',
+        }}
+      >
         {[
           { id: 'timeline', label: 'Resumen' },
           { id: 'details', label: 'Detalles' },
@@ -419,32 +432,27 @@ export default function I3Detalle() {
               type="button"
               role="tab"
               aria-selected={isActive}
-              className="seg-btn"
+              className={`i1-quick-pill${isActive ? ' is-active' : ''}`}
               style={{
-                flex: 1,
-                position: 'relative',
-                borderBottom: 'none',
-                marginBottom: 0,
                 height: 36,
-                background: 'transparent',
-                color: isActive ? 'var(--txt)' : 'var(--txt-m)',
+                padding: '0 14px',
+                fontSize: 13,
                 fontWeight: isActive ? 700 : 600,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
               }}
-              onClick={() => setTab(item.id)}
+              onClick={() => {
+                haptic.selection()
+                setTab(item.id)
+              }}
             >
               {isActive && (
                 <MotionSpan
                   layoutId="i3-tab-pill"
+                  className="i1-quick-pill-bg"
                   transition={{ type: 'spring', stiffness: 480, damping: 34 }}
                   aria-hidden="true"
-                  style={{
-                    position: 'absolute',
-                    inset: 0,
-                    borderRadius: 9999,
-                    background: 'var(--surf-1)',
-                    boxShadow: '0 2px 8px rgba(11, 15, 20, 0.08)',
-                    zIndex: 0,
-                  }}
                 />
               )}
               <span style={{ position: 'relative', zIndex: 1 }}>{item.label}</span>
@@ -506,15 +514,27 @@ export default function I3Detalle() {
                   className="tl-date"
                   style={{
                     color: item.last ? 'var(--fin-income)' : 'var(--txt-m)',
-                    fontSize: 11.5,
+                    fontFamily: 'var(--q-font)',
+                    fontSize: 12,
                     fontWeight: 600,
-                    letterSpacing: '0.01em',
+                    letterSpacing: '-0.005em',
                   }}
                 >
                   {item.eyebrow || item.date}
                 </div>
-                <div className="tl-label" style={{ marginTop: 2 }}>
-                  {item.last ? <strong>{item.label}</strong> : item.label}
+                <div
+                  className="tl-label"
+                  style={{
+                    marginTop: 2,
+                    fontFamily: 'var(--q-font)',
+                    fontSize: 15,
+                    fontWeight: 700,
+                    letterSpacing: '-0.02em',
+                    lineHeight: 1.3,
+                    color: 'var(--txt)',
+                  }}
+                >
+                  {item.label}
                 </div>
                 {item.pills && item.pills.length > 0 && (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
@@ -540,7 +560,9 @@ export default function I3Detalle() {
                   <div
                     style={{
                       marginTop: 4,
-                      fontSize: 12.5,
+                      fontFamily: 'var(--q-font)',
+                      fontSize: 13,
+                      fontWeight: 400,
                       lineHeight: 1.45,
                       color: 'var(--txt-2)',
                     }}
@@ -719,20 +741,20 @@ export default function I3Detalle() {
       )}
 
       {/* ── Footer acciones DS v2 ── */}
-      <div className="i3-footer-actions" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+      <div className="i3-footer-actions" style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, width: '100%' }}>
           <button
             type="button"
             className="btn btn-secondary"
-            style={{ flex: 1, height: 44 }}
+            style={{ width: '100%', minWidth: 0, height: 44, padding: '0 12px', fontSize: 13, fontWeight: 600 }}
             onClick={() => navigate('D2')}
           >
-            ¿Cómo se calculó esto?
+            Ver cálculo
           </button>
           <button
             type="button"
             className="btn btn-secondary"
-            style={{ flex: 1, height: 44, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+            style={{ width: '100%', minWidth: 0, height: 44, padding: '0 12px', fontSize: 13, fontWeight: 600, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
             onClick={handleDuplicate}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

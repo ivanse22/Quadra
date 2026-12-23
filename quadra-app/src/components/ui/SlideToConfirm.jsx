@@ -70,11 +70,31 @@ export default function SlideToConfirm({
 
   const isLocked = disabled || loading || completed
   const isVoltTrack = variant === 'volt'
-  const trackBg = isVoltTrack ? '#B8F200' : '#0B0F14'
-  const knobBg = isVoltTrack ? '#0B0F14' : '#B8F200'
-  const knobColor = isVoltTrack ? '#B8F200' : '#0B0F14'
-  const textColor = isVoltTrack ? '#0B0F14' : '#FFFFFF'
-  const fillBg = isVoltTrack ? 'rgba(11, 15, 20, 0.10)' : 'rgba(184, 242, 0, 0.18)'
+  const trackBg = completed
+    ? 'var(--fin-income, #16A34A)'
+    : isVoltTrack
+      ? '#B8F200'
+      : '#0B0F14'
+  const knobBg = completed
+    ? '#FFFFFF'
+    : isVoltTrack
+      ? '#0B0F14'
+      : '#B8F200'
+  const knobColor = completed
+    ? 'var(--fin-income, #16A34A)'
+    : isVoltTrack
+      ? '#B8F200'
+      : '#0B0F14'
+  const textColor = completed
+    ? '#FFFFFF'
+    : isVoltTrack
+      ? '#0B0F14'
+      : '#FFFFFF'
+  const fillBg = completed
+    ? 'var(--fin-income, #16A34A)'
+    : isVoltTrack
+      ? '#78AE00'
+      : '#B8F200'
 
   const displayLabel = loading
     ? loadingLabel
@@ -107,7 +127,32 @@ export default function SlideToConfirm({
         transition: 'background-color 180ms ease, opacity 180ms ease',
       }}
     >
-      {/* Progressive Fill */}
+      {/* Center Label (covered left-to-right by solid fill as you slide) */}
+      <MotionDiv
+        style={{
+          position: 'absolute',
+          inset: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          paddingLeft: completed ? 18 : KNOB_SIZE + 8,
+          paddingRight: completed ? KNOB_SIZE + 8 : 18,
+          fontSize: 13.5,
+          fontWeight: 700,
+          letterSpacing: '-0.01em',
+          color: disabled ? 'var(--txt-2, #64748B)' : textColor,
+          opacity: loading || completed ? 1 : labelOpacity,
+          pointerEvents: 'none',
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          zIndex: completed ? 2 : 0,
+        }}
+      >
+        {displayLabel}
+      </MotionDiv>
+
+      {/* Solid Progressive Wipe Fill */}
       {!disabled && (
         <MotionDiv
           aria-hidden="true"
@@ -120,33 +165,11 @@ export default function SlideToConfirm({
             borderRadius: 9999,
             background: fillBg,
             pointerEvents: 'none',
+            zIndex: 1,
+            transition: 'background-color 220ms ease',
           }}
         />
       )}
-
-      {/* Center Label */}
-      <MotionDiv
-        style={{
-          position: 'absolute',
-          inset: 0,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          paddingLeft: KNOB_SIZE + 8,
-          paddingRight: 18,
-          fontSize: 13.5,
-          fontWeight: 700,
-          letterSpacing: '-0.01em',
-          color: disabled ? 'var(--txt-2, #64748B)' : textColor,
-          opacity: loading || completed ? 1 : labelOpacity,
-          pointerEvents: 'none',
-          whiteSpace: 'nowrap',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-        }}
-      >
-        {displayLabel}
-      </MotionDiv>
 
       {/* Draggable Knob */}
       <MotionDiv
@@ -165,9 +188,10 @@ export default function SlideToConfirm({
           alignItems: 'center',
           justifyContent: 'center',
           cursor: isLocked ? 'default' : 'grab',
-          boxShadow: disabled ? '0 1px 3px rgba(0,0,0,0.08)' : '0 4px 12px rgba(0, 0, 0, 0.22)',
-          zIndex: 2,
+          boxShadow: disabled ? '0 1px 3px rgba(0,0,0,0.08)' : '0 4px 14px rgba(0, 0, 0, 0.24)',
+          zIndex: 3,
           flexShrink: 0,
+          transition: 'background-color 220ms ease, color 220ms ease',
         }}
         whileDrag={isLocked ? undefined : { scale: 1.05, cursor: 'grabbing' }}
         onDrag={(_, info) => {
@@ -214,8 +238,13 @@ export default function SlideToConfirm({
             }}
           />
         ) : completed ? (
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="20 6 9 17 4 12" />
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+            <motion.path
+              d="M20 6L9 17l-5-5"
+              initial={{ pathLength: 0 }}
+              animate={{ pathLength: 1 }}
+              transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+            />
           </svg>
         ) : (
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">

@@ -4,16 +4,18 @@ import { useAppStore } from '../../../store/useAppStore'
 import { QuadraLogo } from '../../ui/Icons'
 
 const MotionDiv = motion.div
+const MotionPath = motion.path
 const MotionButton = motion.button
 
 export default function O1Welcome() {
   const { navigate } = useAppStore()
   const [showSplash, setShowSplash] = useState(true)
+  const [frontCard, setFrontCard] = useState('net') // 'net' | 'gross'
 
   useEffect(() => {
     const reduced = typeof window !== 'undefined'
       && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    const timer = setTimeout(() => setShowSplash(false), reduced ? 250 : 1550)
+    const timer = setTimeout(() => setShowSplash(false), reduced ? 250 : 1850)
     return () => clearTimeout(timer)
   }, [])
 
@@ -24,53 +26,104 @@ export default function O1Welcome() {
           <MotionDiv
             key="quadra-splash"
             initial={{ opacity: 1 }}
-            exit={{ opacity: 0, scale: 1.03 }}
-            transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+            exit={{ opacity: 0, scale: 1.06, filter: 'blur(6px)' }}
+            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
             onClick={() => setShowSplash(false)}
             style={{
               flex: 1,
               minHeight: '100%',
-              background: 'radial-gradient(circle at 50% 42%, rgba(184, 242, 0, 0.20) 0%, rgba(11, 15, 20, 0) 56%), #0B0F14',
+              background: 'radial-gradient(circle at 50% 45%, #D2FF3A 0%, #B8F200 42%, #86B300 100%)',
+              position: 'relative',
+              overflow: 'hidden',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: 18,
+              gap: 20,
               padding: 32,
               cursor: 'pointer',
             }}
           >
+            {/* Kinetic Ripple Rings */}
             <MotionDiv
-              initial={{ scale: 0.68, opacity: 0, rotate: -10 }}
-              animate={{ scale: 1, opacity: 1, rotate: 0 }}
-              transition={{ type: 'spring', stiffness: 320, damping: 22 }}
+              aria-hidden="true"
+              initial={{ scale: 0.4, opacity: 0.55 }}
+              animate={{ scale: 2.6, opacity: 0 }}
+              transition={{ duration: 1.35, ease: [0.16, 1, 0.3, 1] }}
               style={{
-                width: 78,
-                height: 78,
-                borderRadius: 24,
-                background: 'rgba(255, 255, 255, 0.05)',
-                border: '1px solid rgba(184, 242, 0, 0.28)',
-                boxShadow: '0 18px 48px rgba(184, 242, 0, 0.16)',
+                position: 'absolute',
+                width: 150,
+                height: 150,
+                borderRadius: 9999,
+                border: '2px solid rgba(11, 15, 20, 0.25)',
+                pointerEvents: 'none',
+              }}
+            />
+
+            {/* Obsidian Squircle holding 4-quadrant assembling Logo */}
+            <MotionDiv
+              initial={{ scale: 0.6, opacity: 0, y: 14 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              transition={{ type: 'spring', stiffness: 340, damping: 22 }}
+              style={{
+                position: 'relative',
+                zIndex: 2,
+                width: 98,
+                height: 98,
+                borderRadius: 30,
+                background: '#0B0F14',
+                boxShadow: '0 24px 54px rgba(11, 15, 20, 0.34), inset 0 1px 0 rgba(255,255,255,0.14)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <QuadraLogo size={42} color="#FFFFFF" />
+              {/* 4-quadrant SVG snapping into place */}
+              <svg width="54" height="54" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                <MotionPath
+                  d="M4 11C4 7.134 7.134 4 11 4H16.5V16.5H4V11Z"
+                  fill="#FFFFFF"
+                  initial={{ opacity: 0, x: -5, y: -5 }}
+                  animate={{ opacity: 1, x: 0, y: 0 }}
+                  transition={{ delay: 0.12, type: 'spring', stiffness: 400, damping: 24 }}
+                />
+                <MotionPath
+                  d="M19.5 4H25C28.866 4 32 7.134 32 11V16.5H19.5V4Z"
+                  fill="#FFFFFF"
+                  initial={{ opacity: 0, x: 5, y: -5 }}
+                  animate={{ opacity: 1, x: 0, y: 0 }}
+                  transition={{ delay: 0.2, type: 'spring', stiffness: 400, damping: 24 }}
+                />
+                <MotionPath
+                  d="M4 19.5H16.5V32H11C7.134 32 4 28.866 4 25V19.5Z"
+                  fill="#FFFFFF"
+                  initial={{ opacity: 0, x: -5, y: 5 }}
+                  animate={{ opacity: 1, x: 0, y: 0 }}
+                  transition={{ delay: 0.28, type: 'spring', stiffness: 400, damping: 24 }}
+                />
+                <MotionPath
+                  d="M19.5 27C19.5 22.858 22.858 19.5 27 19.5H32V32H19.5V27Z"
+                  fill="#B8F200"
+                  initial={{ opacity: 0, scale: 0.5 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ delay: 0.38, type: 'spring', stiffness: 440, damping: 18 }}
+                />
+              </svg>
             </MotionDiv>
 
+            {/* Wordmark */}
             <MotionDiv
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.18, duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
-              style={{ textAlign: 'center' }}
+              transition={{ delay: 0.3, duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+              style={{ position: 'relative', zIndex: 2, textAlign: 'center' }}
             >
               <div
                 style={{
-                  fontSize: 28,
-                  fontWeight: 700,
-                  letterSpacing: '-0.04em',
-                  color: '#FFFFFF',
+                  fontSize: 38,
+                  fontWeight: 800,
+                  letterSpacing: '-0.05em',
+                  color: '#0B0F14',
                   lineHeight: 1,
                 }}
               >
@@ -79,39 +132,14 @@ export default function O1Welcome() {
               <div
                 style={{
                   marginTop: 8,
-                  fontSize: 12.5,
-                  fontWeight: 500,
-                  color: 'rgba(255, 255, 255, 0.56)',
-                  letterSpacing: '0.01em',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  color: 'rgba(11, 15, 20, 0.72)',
                 }}
               >
-                Tu plata real, sin sorpresas
+                Tu plata real, al instante
               </div>
             </MotionDiv>
-
-            {/* Subtle Volt progress sweep */}
-            <div
-              style={{
-                width: 84,
-                height: 3,
-                borderRadius: 99,
-                background: 'rgba(255, 255, 255, 0.10)',
-                overflow: 'hidden',
-                marginTop: 6,
-              }}
-            >
-              <MotionDiv
-                initial={{ x: '-100%' }}
-                animate={{ x: '0%' }}
-                transition={{ duration: 1.25, ease: [0.22, 1, 0.36, 1] }}
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  background: '#B8F200',
-                  borderRadius: 99,
-                }}
-              />
-            </div>
           </MotionDiv>
         ) : (
           <MotionDiv
@@ -120,91 +148,117 @@ export default function O1Welcome() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
-            style={{ gap: 20, justifyContent: 'space-between', flex: 1 }}
+            style={{ gap: 18, justifyContent: 'space-between', flex: 1 }}
           >
-            {/* Minimal Header */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-                <QuadraLogo size={26} color="var(--txt)" />
-                <span style={{ fontSize: 17, fontWeight: 700, letterSpacing: '-0.03em', color: 'var(--txt)' }}>
-                  quadra
-                </span>
-              </div>
-              <span
-                style={{
-                  fontSize: 11.5,
-                  fontWeight: 600,
-                  color: 'var(--txt-2)',
-                  background: 'var(--surf-2)',
-                  padding: '5px 11px',
-                  borderRadius: 9999,
-                }}
-              >
-                Freelancers · CO
+            {/* Prominent Centered Brand Header (uses transform so layout below never shifts) */}
+            <div style={{ width: '100%', height: 64, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, transform: 'translate(4px, 22px)' }}>
+              <QuadraLogo size={42} color="var(--txt)" />
+              <span style={{ fontSize: 26, fontWeight: 800, letterSpacing: '-0.04em', color: 'var(--txt)' }}>
+                quadra
               </span>
             </div>
 
-            {/* Layered Floating Card Composition (Apple / Revolut / Wise feel) */}
+            {/* Interactive 3D-feel Apple Wallet Stack (tap cards to flip focus) */}
             <div
               style={{
                 position: 'relative',
-                padding: '28px 8px 34px',
+                padding: '22px 6px 28px',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
-                justifyContent: 'center',
               }}
             >
-              {/* Soft Aurora Glow Backdrop */}
+              {/* Aurora Glow */}
               <div
                 aria-hidden="true"
                 style={{
                   position: 'absolute',
-                  inset: '-10px 0',
-                  background: 'radial-gradient(circle at 55% 48%, rgba(184, 242, 0, 0.28) 0%, rgba(184, 242, 0, 0.06) 50%, transparent 74%)',
+                  inset: '-8px 0',
+                  background: 'radial-gradient(circle at 50% 48%, rgba(184, 242, 0, 0.28) 0%, rgba(184, 242, 0, 0.05) 54%, transparent 74%)',
                   pointerEvents: 'none',
                 }}
               />
 
-              {/* Back Tilted Volt Card */}
-              <MotionDiv
-                initial={{ opacity: 0, y: 18, rotate: -6 }}
-                animate={{ opacity: 1, y: 0, rotate: -3.5 }}
-                transition={{ delay: 0.08, type: 'spring', stiffness: 260, damping: 24 }}
+              {/* Back Glass Accent Layer */}
+              <div
+                aria-hidden="true"
                 style={{
-                  width: '88%',
-                  background: '#B8F200',
+                  width: '80%',
+                  height: 16,
+                  borderRadius: '18px 18px 0 0',
+                  background: 'rgba(11, 15, 20, 0.07)',
+                  marginBottom: -6,
+                }}
+              />
+
+              {/* Interactive Top Volt Card (Gross Income) */}
+              <MotionDiv
+                onClick={() => setFrontCard('gross')}
+                whileTap={{ scale: 0.98 }}
+                animate={{
+                  y: frontCard === 'gross' ? 4 : 0,
+                  rotate: frontCard === 'gross' ? 0 : -2.5,
+                  scale: frontCard === 'gross' ? 1 : 0.96,
+                  zIndex: frontCard === 'gross' ? 3 : 1,
+                }}
+                transition={{ type: 'spring', stiffness: 320, damping: 24 }}
+                style={{
+                  width: '92%',
+                  background: 'linear-gradient(135deg, #CAFF1A 0%, #B8F200 100%)',
                   color: '#0B0F14',
                   borderRadius: 22,
-                  padding: '14px 18px 26px',
-                  marginBottom: -22,
-                  boxShadow: '0 10px 24px rgba(184, 242, 0, 0.24)',
+                  padding: '15px 18px 26px',
+                  marginBottom: -20,
+                  boxShadow: '0 12px 28px rgba(184, 242, 0, 0.26), inset 0 1px 0 rgba(255,255,255,0.55)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
+                  cursor: 'pointer',
                 }}
               >
-                <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '-0.01em' }}>
-                  Pago recibido
-                </span>
-                <span style={{ fontSize: 13, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span
+                    style={{
+                      width: 24,
+                      height: 24,
+                      borderRadius: 8,
+                      background: 'rgba(11, 15, 20, 0.10)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: 12,
+                      fontWeight: 700,
+                    }}
+                  >
+                    ↙
+                  </span>
+                  <span style={{ fontSize: 12.5, fontWeight: 700, letterSpacing: '-0.01em' }}>
+                    Factura recibida
+                  </span>
+                </div>
+                <span style={{ fontSize: 14, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
                   +$3.000.000
                 </span>
               </MotionDiv>
 
-              {/* Front Obsidian Hero Card */}
+              {/* Interactive Obsidian Hero Card (Net Available) */}
               <MotionDiv
-                initial={{ opacity: 0, y: 20, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={{ delay: 0.14, type: 'spring', stiffness: 280, damping: 24 }}
+                onClick={() => setFrontCard('net')}
+                whileTap={{ scale: 0.985 }}
+                animate={{
+                  y: frontCard === 'net' ? 0 : 6,
+                  scale: frontCard === 'net' ? 1 : 0.97,
+                  zIndex: frontCard === 'net' ? 3 : 2,
+                }}
+                transition={{ type: 'spring', stiffness: 320, damping: 24 }}
                 className="hero-card"
                 style={{
                   width: '100%',
                   position: 'relative',
-                  zIndex: 2,
                   padding: '22px 22px 20px',
-                  border: '1px solid rgba(255, 255, 255, 0.12)',
-                  boxShadow: '0 22px 44px rgba(11, 15, 20, 0.22)',
+                  border: '1px solid rgba(255, 255, 255, 0.14)',
+                  boxShadow: '0 24px 48px rgba(11, 15, 20, 0.24), inset 0 1px 0 rgba(255,255,255,0.12)',
+                  cursor: 'pointer',
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
@@ -215,11 +269,11 @@ export default function O1Welcome() {
                       fontWeight: 700,
                       color: '#0B0F14',
                       background: '#B8F200',
-                      padding: '3px 9px',
+                      padding: '3px 10px',
                       borderRadius: 9999,
                     }}
                   >
-                    ✓ Cuadrado
+                    ✓ Todo quadra
                   </span>
                 </div>
 
@@ -237,11 +291,32 @@ export default function O1Welcome() {
                   $2.107.000
                 </div>
 
-                <div style={{ display: 'flex', gap: 4, height: 6, marginBottom: 10 }}>
-                  <div style={{ width: '70%', borderRadius: 99, background: '#B8F200' }} />
-                  <div style={{ width: '13%', borderRadius: 99, background: '#FBBF24' }} />
-                  <div style={{ width: '10%', borderRadius: 99, background: '#F87171' }} />
-                  <div style={{ width: '7%', borderRadius: 99, background: 'rgba(255,255,255,0.45)' }} />
+                {/* Animated Live Split Bar */}
+                <div style={{ display: 'flex', gap: 4, height: 6, marginBottom: 12 }}>
+                  <MotionDiv
+                    initial={{ width: 0 }}
+                    animate={{ width: '70%' }}
+                    transition={{ delay: 0.25, duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                    style={{ borderRadius: 99, background: '#B8F200' }}
+                  />
+                  <MotionDiv
+                    initial={{ width: 0 }}
+                    animate={{ width: '13%' }}
+                    transition={{ delay: 0.32, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                    style={{ borderRadius: 99, background: '#FBBF24' }}
+                  />
+                  <MotionDiv
+                    initial={{ width: 0 }}
+                    animate={{ width: '10%' }}
+                    transition={{ delay: 0.38, duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                    style={{ borderRadius: 99, background: '#F87171' }}
+                  />
+                  <MotionDiv
+                    initial={{ width: 0 }}
+                    animate={{ width: '7%' }}
+                    transition={{ delay: 0.44, duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+                    style={{ borderRadius: 99, background: 'rgba(255,255,255,0.45)' }}
+                  />
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'rgba(255,255,255,0.68)', fontWeight: 500 }}>
@@ -254,11 +329,11 @@ export default function O1Welcome() {
               <MotionDiv
                 initial={{ opacity: 0, y: 12, scale: 0.94 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={{ delay: 0.24, type: 'spring', stiffness: 300, damping: 24 }}
+                transition={{ delay: 0.3, type: 'spring', stiffness: 300, damping: 24 }}
                 style={{
                   position: 'relative',
-                  zIndex: 3,
-                  marginTop: -16,
+                  zIndex: 4,
+                  marginTop: -15,
                   alignSelf: 'flex-end',
                   marginRight: 10,
                   background: 'var(--card-bg, #FFFFFF)',
@@ -303,7 +378,17 @@ export default function O1Welcome() {
                 }}
               >
                 Tu plata por fin{' '}
-                <span style={{ color: 'var(--volt-text)' }}>cuadra.</span>
+                <span
+                  style={{
+                    background: '#B8F200',
+                    color: '#0B0F14',
+                    padding: '0 8px',
+                    borderRadius: 10,
+                    display: 'inline-block',
+                  }}
+                >
+                  quadra.
+                </span>
               </h1>
               <p
                 style={{

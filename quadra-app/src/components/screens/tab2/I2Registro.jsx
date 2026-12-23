@@ -793,7 +793,7 @@ export default function I2Registro() {
                       }}
                     >
                       <div className="tx-drow" style={{ border: 'none', padding: 0, alignItems: 'center' }}>
-                        <div className="tx-drow-l" style={{ color: 'var(--txt-2)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <div className="tx-drow-l" style={{ color: 'var(--txt-2)', display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                           <TapToLearn
                             term="Retención"
                             title="¿Por qué y cuándo aplica retención?"
@@ -802,7 +802,7 @@ export default function I2Registro() {
                           />
                           <span>en la fuente</span>
                         </div>
-                        <div className="tx-drow-v" style={{ color: 'var(--fin-deduct)' }}>
+                        <div className="tx-drow-v" style={{ color: 'var(--fin-deduct)', flexShrink: 0, whiteSpace: 'nowrap' }}>
                           −{formatExact(calc.retencion)}
                         </div>
                       </div>

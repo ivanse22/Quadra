@@ -1,5 +1,8 @@
+import { motion } from 'motion/react'
 import DraggableSheet from '../../ui/DraggableSheet'
 import haptic from '../../../lib/haptics'
+
+const MotionSpan = motion.span
 
 export default function I1FilterSheet({
   open,
@@ -10,12 +13,12 @@ export default function I1FilterSheet({
   setGroupBy,
 }) {
   const handleSelectPeriod = (next) => {
-    haptic.tap()
+    haptic.selection()
     setPeriod(next)
   }
 
   const handleSelectGroup = (next) => {
-    haptic.tap()
+    haptic.selection()
     setGroupBy(next)
   }
 
@@ -30,6 +33,15 @@ export default function I1FilterSheet({
     onClose()
   }
 
+  const segContainerStyle = {
+    display: 'grid',
+    gap: 4,
+    padding: 4,
+    borderRadius: 9999,
+    background: 'var(--surf-1)',
+    border: '1px solid var(--border)',
+  }
+
   return (
     <DraggableSheet
       open={open}
@@ -37,67 +49,113 @@ export default function I1FilterSheet({
       ariaLabel="Filtros"
       className="filter-sheet"
     >
-      <div style={{ padding: '4px 20px 20px' }}>
+      <div style={{ padding: '4px 20px 22px' }}>
         <h3
           className="filter-sheet-title"
-          style={{ fontWeight: 700, fontFamily: 'var(--q-font)', marginTop: 4 }}
+          style={{
+            fontFamily: 'var(--q-font)',
+            fontSize: 20,
+            fontWeight: 700,
+            letterSpacing: '-0.025em',
+            color: 'var(--txt)',
+            margin: '4px 0 16px',
+          }}
         >
           Filtros
         </h3>
 
         <div className="filter-group">
-          <span className="filter-group-label" style={{ fontFamily: 'var(--q-font)' }}>
+          <span
+            className="filter-group-label"
+            style={{
+              fontFamily: 'var(--q-font)',
+              fontSize: 12.5,
+              fontWeight: 600,
+              letterSpacing: '-0.005em',
+              textTransform: 'none',
+              color: 'var(--txt-2)',
+              marginBottom: 8,
+              display: 'block',
+            }}
+          >
             Período
           </span>
-          <div className="seg seg-ctrl" style={{ display: 'flex', gap: 4 }}>
-            <button
-              type="button"
-              className={`seg-btn${period === 'mes' ? ' active' : ''}`}
-              style={{ flex: 1, borderBottom: 'none', marginBottom: 0, height: 36 }}
-              onClick={() => handleSelectPeriod('mes')}
-            >
-              Este mes
-            </button>
-            <button
-              type="button"
-              className={`seg-btn${period === 'anio' ? ' active' : ''}`}
-              style={{ flex: 1, borderBottom: 'none', marginBottom: 0, height: 36 }}
-              onClick={() => handleSelectPeriod('anio')}
-            >
-              Este año
-            </button>
-            <button
-              type="button"
-              className={`seg-btn${period === 'todo' ? ' active' : ''}`}
-              style={{ flex: 1, borderBottom: 'none', marginBottom: 0, height: 36 }}
-              onClick={() => handleSelectPeriod('todo')}
-            >
-              Todo
-            </button>
+          <div style={{ ...segContainerStyle, gridTemplateColumns: 'repeat(3, 1fr)' }} role="tablist" aria-label="Período">
+            {[
+              { id: 'mes', label: 'Este mes' },
+              { id: 'anio', label: 'Este año' },
+              { id: 'todo', label: 'Todo' },
+            ].map((opt) => {
+              const active = period === opt.id
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  className={`i1-quick-pill${active ? ' is-active' : ''}`}
+                  style={{ height: 36, fontSize: 13, fontWeight: active ? 700 : 600 }}
+                  onClick={() => handleSelectPeriod(opt.id)}
+                >
+                  {active && (
+                    <MotionSpan
+                      layoutId="filter-period-pill"
+                      className="i1-quick-pill-bg"
+                      transition={{ type: 'spring', stiffness: 480, damping: 34 }}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span style={{ position: 'relative', zIndex: 1 }}>{opt.label}</span>
+                </button>
+              )
+            })}
           </div>
         </div>
 
         <div className="filter-group">
-          <span className="filter-group-label" style={{ fontFamily: 'var(--q-font)' }}>
+          <span
+            className="filter-group-label"
+            style={{
+              fontFamily: 'var(--q-font)',
+              fontSize: 12.5,
+              fontWeight: 600,
+              letterSpacing: '-0.005em',
+              textTransform: 'none',
+              color: 'var(--txt-2)',
+              marginBottom: 8,
+              display: 'block',
+            }}
+          >
             Agrupar por
           </span>
-          <div className="seg seg-ctrl" style={{ display: 'flex', gap: 4 }}>
-            <button
-              type="button"
-              className={`seg-btn${groupBy === 'fecha' ? ' active' : ''}`}
-              style={{ flex: 1, borderBottom: 'none', marginBottom: 0, height: 36 }}
-              onClick={() => handleSelectGroup('fecha')}
-            >
-              Por fecha
-            </button>
-            <button
-              type="button"
-              className={`seg-btn${groupBy === 'cliente' ? ' active' : ''}`}
-              style={{ flex: 1, borderBottom: 'none', marginBottom: 0, height: 36 }}
-              onClick={() => handleSelectGroup('cliente')}
-            >
-              Por cliente
-            </button>
+          <div style={{ ...segContainerStyle, gridTemplateColumns: 'repeat(2, 1fr)' }} role="tablist" aria-label="Agrupar por">
+            {[
+              { id: 'fecha', label: 'Por fecha' },
+              { id: 'cliente', label: 'Por cliente' },
+            ].map((opt) => {
+              const active = groupBy === opt.id
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  className={`i1-quick-pill${active ? ' is-active' : ''}`}
+                  style={{ height: 36, fontSize: 13, fontWeight: active ? 700 : 600 }}
+                  onClick={() => handleSelectGroup(opt.id)}
+                >
+                  {active && (
+                    <MotionSpan
+                      layoutId="filter-group-pill"
+                      className="i1-quick-pill-bg"
+                      transition={{ type: 'spring', stiffness: 480, damping: 34 }}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span style={{ position: 'relative', zIndex: 1 }}>{opt.label}</span>
+                </button>
+              )
+            })}
           </div>
         </div>
 

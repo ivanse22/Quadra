@@ -52,9 +52,8 @@ export default function A3TotalAnio() {
       bestMonthLabel: bestMonth?.amount
         ? `${bestMonth.month} · ${fmtCompact(bestMonth.amount)}`
         : 'Sin ingresos aún',
-      latestPaymentLabel: latestPayment
-        ? `${latestPayment.client} · ${getPaymentDateLabel(latestPayment)}`
-        : 'Aún no has registrado pagos este año',
+      latestPaymentClient: latestPayment?.client?.trim() || 'Pago registrado',
+      latestPaymentDate: latestPayment ? getPaymentDateLabel(latestPayment) : '',
     }
   }, [payments, monthlyData, currentMonth, currentYear])
 
@@ -180,28 +179,87 @@ export default function A3TotalAnio() {
 
       <div className="card annual-insights-card">
         <div className="annual-insights-head" style={{ marginBottom: 14 }}>
-          <div className="card-title" style={{ fontWeight: 700 }}>Lectura rápida del año</div>
+          <div
+            className="card-title"
+            style={{
+              fontFamily: 'var(--q-font)',
+              fontSize: 17,
+              fontWeight: 700,
+              letterSpacing: '-0.02em',
+              color: 'var(--txt)',
+            }}
+          >
+            Lectura rápida del año
+          </div>
         </div>
         <div className="annual-insights-list">
           <div className="annual-insight-row">
             <div className="annual-insight-copy">
-              <div className="annual-insight-label">Mejor mes</div>
-              <div className="annual-insight-note">El mes con mayor ingreso bruto registrado.</div>
+              <div
+                className="annual-insight-label"
+                style={{ fontFamily: 'var(--q-font)', fontSize: 14.5, fontWeight: 700, letterSpacing: '-0.015em', color: 'var(--txt)' }}
+              >
+                Mejor mes
+              </div>
+              <div
+                className="annual-insight-note"
+                style={{ fontFamily: 'var(--q-font)', fontSize: 12.5, lineHeight: 1.4, color: 'var(--txt-2)', marginTop: 2 }}
+              >
+                El mes con mayor ingreso bruto registrado.
+              </div>
             </div>
-            <div className="annual-insight-metric" style={{ fontWeight: 700 }}>{summary.bestMonthLabel}</div>
+            <div
+              className="annual-insight-metric"
+              style={{ fontFamily: 'var(--q-font)', fontSize: 15, fontWeight: 700, letterSpacing: '-0.015em', fontVariantNumeric: 'tabular-nums', color: 'var(--txt)', whiteSpace: 'nowrap' }}
+            >
+              {summary.bestMonthLabel}
+            </div>
           </div>
 
           <div className="annual-insight-row">
             <div className="annual-insight-copy">
-              <div className="annual-insight-label">Promedio mensual</div>
-              <div className="annual-insight-note">Tu ritmo promedio de ingreso en el año.</div>
+              <div
+                className="annual-insight-label"
+                style={{ fontFamily: 'var(--q-font)', fontSize: 14.5, fontWeight: 700, letterSpacing: '-0.015em', color: 'var(--txt)' }}
+              >
+                Promedio mensual
+              </div>
+              <div
+                className="annual-insight-note"
+                style={{ fontFamily: 'var(--q-font)', fontSize: 12.5, lineHeight: 1.4, color: 'var(--txt-2)', marginTop: 2 }}
+              >
+                Tu ritmo promedio de ingreso en el año.
+              </div>
             </div>
-            <div className="annual-insight-metric" style={{ fontWeight: 700 }}>{fmtCompact(summary.averageMonth)}</div>
+            <div
+              className="annual-insight-metric"
+              style={{ fontFamily: 'var(--q-font)', fontSize: 15, fontWeight: 700, letterSpacing: '-0.015em', fontVariantNumeric: 'tabular-nums', color: 'var(--txt)', whiteSpace: 'nowrap' }}
+            >
+              {fmtCompact(summary.averageMonth)}
+            </div>
           </div>
 
-          <div className="annual-insight-row annual-insight-row--stacked">
-            <div className="annual-insight-label">Último pago registrado</div>
-            <div className="annual-insight-value">{summary.latestPaymentLabel}</div>
+          <div className="annual-insight-row">
+            <div className="annual-insight-copy">
+              <div
+                className="annual-insight-label"
+                style={{ fontFamily: 'var(--q-font)', fontSize: 14.5, fontWeight: 700, letterSpacing: '-0.015em', color: 'var(--txt)' }}
+              >
+                Último pago registrado
+              </div>
+              <div
+                className="annual-insight-note"
+                style={{ fontFamily: 'var(--q-font)', fontSize: 12.5, lineHeight: 1.4, color: 'var(--txt-2)', marginTop: 2 }}
+              >
+                {summary.latestPaymentClient}
+              </div>
+            </div>
+            <div
+              className="annual-insight-metric"
+              style={{ fontFamily: 'var(--q-font)', fontSize: 15, fontWeight: 700, letterSpacing: '-0.015em', fontVariantNumeric: 'tabular-nums', color: 'var(--txt)', whiteSpace: 'nowrap' }}
+            >
+              {summary.latestPaymentDate}
+            </div>
           </div>
         </div>
       </div>

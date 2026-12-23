@@ -39,9 +39,11 @@ function SwipeRow({ payment, isOpen, onOpen, onClose, onDetail, showDate, showSw
       ? 'income-row--renta'
       : 'income-row--income'
 
-  const sub = showDate
-    ? `${payment.method}${payment.currency !== 'COP' && payment.currency ? ` · ${payment.currency}` : ''} · ${getPaymentDateLabel(payment)}`
-    : `${payment.method}${payment.currency !== 'COP' && payment.originalAmount ? ` · ${payment.currency} ${payment.originalAmount.toLocaleString('es-CO')}` : ''}`
+  const fxPart = showDate
+    ? (payment.currency !== 'COP' && payment.currency ? payment.currency : null)
+    : (payment.currency !== 'COP' && payment.originalAmount ? `${payment.currency} ${payment.originalAmount.toLocaleString('es-CO')}` : null)
+  const datePart = showDate ? getPaymentDateLabel(payment) : null
+  const sub = [payment.method, fxPart, datePart].filter(Boolean).join(' · ')
 
   const handleDragStart = () => {
     draggingRef.current = true

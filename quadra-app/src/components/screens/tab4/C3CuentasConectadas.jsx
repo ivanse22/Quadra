@@ -223,8 +223,8 @@ export default function C3CuentasConectadas() {
             aria-hidden="true"
             style={{
               position: 'absolute',
-              left: 68,
-              right: 16,
+              left: 70,
+              right: 18,
               bottom: 0,
               height: 1,
               background: 'var(--border)',
@@ -235,7 +235,7 @@ export default function C3CuentasConectadas() {
         <button
           type="button"
           className="tx-row compact-row"
-          style={{ width: '100%', textAlign: 'left', background: 'transparent', border: 'none', borderBottom: 'none' }}
+          style={{ width: '100%', textAlign: 'left', background: 'transparent', border: 'none', borderBottom: 'none', padding: '14px 18px' }}
           onClick={() => navigate('C2')}
         >
           <div

@@ -161,11 +161,12 @@ export default function C4AgregarCuenta() {
                 placeholder="tu@email.com"
                 value={notifyEmail}
                 onChange={e => setNotifyEmail(e.target.value)}
-                style={{ flex: 1 }}
+                style={{ flex: 1, minWidth: 0 }}
               />
               <button
                 type="button"
                 className="btn btn-secondary"
+                style={{ flexShrink: 0 }}
                 onClick={handleNotify}
                 disabled={!notifyEmail.includes('@')}
               >

@@ -80,10 +80,12 @@ function TxRow({ payment, onClick, hideBalance }) {
       <span className="d1c-tx-info">
         <div className="d1c-tx-name">{payment.client}</div>
         <div className="d1c-tx-sub">
-          {payment.method}
-          {payment.currency && payment.currency !== 'COP' && payment.originalAmount
-            ? ` · ${payment.currency} ${payment.originalAmount.toLocaleString('es-CO')}`
-            : ''}
+          {[
+            payment.method,
+            payment.currency && payment.currency !== 'COP' && payment.originalAmount
+              ? `${payment.currency} ${payment.originalAmount.toLocaleString('es-CO')}`
+              : null,
+          ].filter(Boolean).join(' · ')}
         </div>
       </span>
 

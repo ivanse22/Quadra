@@ -310,7 +310,7 @@ export default function D3PagarPILA() {
         </div>
         <div className="dtotal">
           <div className="dtotal-l">Total a pagar PILA</div>
-          <div className="tx-drow-v">{formatExact(deuda)}</div>
+          <div className="dtotal-v">{formatExact(deuda)}</div>
         </div>
       </div>
 
@@ -319,7 +319,7 @@ export default function D3PagarPILA() {
         <div
           id="pila-platform-group"
           className="seg"
-          style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 4, marginTop: 4 }}
+          style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.28fr', gap: 4, marginTop: 4 }}
           role="radiogroup"
           aria-label="Plataforma de pago"
         >
@@ -335,8 +335,9 @@ export default function D3PagarPILA() {
                 style={{
                   borderBottom: 'none',
                   height: 36,
-                  padding: '0 6px',
-                  fontSize: 12,
+                  padding: '0 4px',
+                  fontSize: 11.5,
+                  whiteSpace: 'nowrap',
                   minWidth: 0,
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',

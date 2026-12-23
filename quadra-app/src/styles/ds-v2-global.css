@@ -590,8 +590,10 @@
 
 /* ── Visual audit fixes (D3, I1, I2, I2R, I3, I5, A6) ── */
 .tx-drow-l {
-  display: inline-flex;
-  align-items: center;
+  display: flex;
+  align-items: flex-start;
+  flex: 1;
+  min-width: 0;
   gap: 8px;
 }
 .income-row-amount,

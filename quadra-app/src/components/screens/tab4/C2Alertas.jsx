@@ -1,4 +1,5 @@
 import { useAppStore } from '../../../store/useAppStore'
+import Switch from '../../ui/Switch'
 
 const ALERT_DEFS = [
   { key: 'pila', title: 'Recordatorio PILA', desc: 'Aviso antes del vencimiento mensual de salud y pensión' },
@@ -9,12 +10,11 @@ const ALERT_DEFS = [
 ]
 
 export default function C2Alertas() {
-  const { alerts, toggleAlert, theme } = useAppStore()
-  const isDark = theme === 'dark'
+  const { alerts, toggleAlert } = useAppStore()
   const activeCount = ALERT_DEFS.filter((a) => Boolean(alerts?.[a.key])).length
 
   return (
-    <div className="q-body-inner">
+    <div className="q-body-inner" style={{ paddingTop: 12 }}>
       <div className="hero-card">
         <div className="hero-eye">Canal · En la app</div>
         <div
@@ -42,7 +42,8 @@ export default function C2Alertas() {
             padding: '5px 11px',
             borderRadius: 9999,
             background: activeCount > 0 ? 'rgba(184, 242, 0, 0.16)' : 'rgba(255, 255, 255, 0.10)',
-            color: activeCount > 0 ? '#B8F200' : 'rgba(255, 255, 255, 0.70)',
+            border: activeCount > 0 ? '1px solid rgba(184, 242, 0, 0.28)' : '1px solid rgba(255, 255, 255, 0.14)',
+            color: activeCount > 0 ? '#B8F200' : 'rgba(255, 255, 255, 0.78)',
             fontSize: 'var(--type-meta)',
             fontWeight: 600,
           }}
@@ -60,11 +61,14 @@ export default function C2Alertas() {
         </div>
       </div>
 
-      <div className="tx-list" role="group" aria-label="Configuración de alertas">
+      <div
+        className="tx-list"
+        role="group"
+        aria-label="Configuración de alertas"
+        style={{ border: '1px solid var(--border)', overflow: 'hidden' }}
+      >
         {ALERT_DEFS.map((alert, i) => {
           const isOn = Boolean(alerts?.[alert.key])
-          const trackBg = isOn ? (isDark ? '#B8F200' : '#0B0F14') : 'var(--surf-3)'
-          const thumbBg = isOn && isDark ? '#0B0F14' : '#FFFFFF'
           return (
             <button
               key={alert.key}
@@ -79,7 +83,7 @@ export default function C2Alertas() {
                 background: 'transparent',
                 border: 'none',
                 borderBottom: 'none',
-                padding: '15px 18px',
+                padding: '16px 18px',
                 gap: 14,
                 position: 'relative',
               }}
@@ -97,34 +101,7 @@ export default function C2Alertas() {
                   {alert.desc}
                 </div>
               </div>
-              <span
-                aria-hidden="true"
-                style={{
-                  width: 44,
-                  height: 26,
-                  borderRadius: 9999,
-                  background: trackBg,
-                  position: 'relative',
-                  flexShrink: 0,
-                  transition: 'background 160ms cubic-bezier(0.16, 1, 0.3, 1)',
-                  display: 'inline-block',
-                }}
-              >
-                <span
-                  style={{
-                    width: 20,
-                    height: 20,
-                    borderRadius: '50%',
-                    background: thumbBg,
-                    position: 'absolute',
-                    top: 3,
-                    left: 3,
-                    boxShadow: '0 1px 3px rgba(11, 15, 20, 0.18)',
-                    transform: isOn ? 'translateX(18px)' : 'translateX(0)',
-                    transition: 'transform 160ms cubic-bezier(0.16, 1, 0.3, 1)',
-                  }}
-                />
-              </span>
+              <Switch checked={isOn} />
               {i < ALERT_DEFS.length - 1 && (
                 <div
                   aria-hidden="true"

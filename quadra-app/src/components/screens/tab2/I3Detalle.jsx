@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { motion } from 'motion/react'
 import { useAppStore } from '../../../store/useAppStore'
+
+const MotionSpan = motion.span
 import { getPaymentDateLabel } from '../../../lib/dateUtils'
 import { formatExact } from '../../../lib/formatUtils'
 import ContextualHelp from '../../ui/ContextualHelp'
@@ -95,21 +98,25 @@ export default function I3Detalle() {
     return [
       {
         icon: 'doc',
-        date: paymentDateLabel,
+        eyebrow: 'Registro',
         label: 'Quadra registró tu pago',
         note: [p.client, paymentMethodLabel].filter(Boolean).join(' · '),
         last: false,
       },
       {
         icon: 'calc',
-        date: paymentDateLabel,
+        eyebrow: 'Obligaciones separadas',
         label: 'Cálculo completado',
-        note: `Retención ${fmt(p.retencion)} · PILA ${fmt(p.pila)} · Renta ${fmt(p.reserva)}`,
+        pills: [
+          p.retencion > 0 ? { text: `Retención −${fmt(p.retencion)}`, bg: 'var(--fin-deduct-dim)', fg: 'var(--fin-deduct)' } : null,
+          p.pila > 0 ? { text: `PILA −${fmt(p.pila)}`, bg: 'var(--fin-reserve-dim)', fg: 'var(--fin-reserve)' } : null,
+          p.reserva > 0 ? { text: `Renta −${fmt(p.reserva)}`, bg: 'var(--surf-2)', fg: 'var(--txt-2)' } : null,
+        ].filter(Boolean),
         last: false,
       },
       {
         icon: 'check',
-        date: paymentDateLabel,
+        eyebrow: 'Disponible hoy',
         label: `Tu disponible real: ${fmt(p.disponible)}`,
         note: 'Libre para usar hoy después de separar tus obligaciones.',
         last: true,
@@ -331,52 +338,143 @@ export default function I3Detalle() {
       </div>
 
       {/* ── Segmented Switcher (.seg) ── */}
-      <div className="seg seg-ctrl" style={{ display: 'flex', gap: 4 }}>
-        <button
-          type="button"
-          className={`seg-btn${tab === 'timeline' ? ' active' : ''}`}
-          style={{ flex: 1, borderBottom: 'none', marginBottom: 0, height: 36 }}
-          onClick={() => setTab('timeline')}
-        >
-          Actualizaciones
-        </button>
-        <button
-          type="button"
-          className={`seg-btn${tab === 'details' ? ' active' : ''}`}
-          style={{ flex: 1, borderBottom: 'none', marginBottom: 0, height: 36 }}
-          onClick={() => setTab('details')}
-        >
-          Detalles
-        </button>
+      <div className="seg seg-ctrl" role="tablist" style={{ display: 'flex', gap: 4 }}>
+        {[
+          { id: 'timeline', label: 'Resumen' },
+          { id: 'details', label: 'Detalles' },
+        ].map((item) => {
+          const isActive = tab === item.id
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              className="seg-btn"
+              style={{
+                flex: 1,
+                position: 'relative',
+                borderBottom: 'none',
+                marginBottom: 0,
+                height: 36,
+                background: 'transparent',
+                color: isActive ? 'var(--txt)' : 'var(--txt-m)',
+                fontWeight: isActive ? 700 : 600,
+              }}
+              onClick={() => setTab(item.id)}
+            >
+              {isActive && (
+                <MotionSpan
+                  layoutId="i3-tab-pill"
+                  transition={{ type: 'spring', stiffness: 480, damping: 34 }}
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    borderRadius: 9999,
+                    background: 'var(--surf-1)',
+                    boxShadow: '0 2px 8px rgba(11, 15, 20, 0.08)',
+                    zIndex: 0,
+                  }}
+                />
+              )}
+              <span style={{ position: 'relative', zIndex: 1 }}>{item.label}</span>
+            </button>
+          )
+        })}
       </div>
 
       {/* ── Timeline Tab ── */}
       {tab === 'timeline' && (
         <div className="card tx-timeline" style={{ padding: '18px 16px' }}>
           {timelineItems.map((item, i) => (
-            <div key={i} className="tl-row">
-              <div className="tl-left" style={{ width: 28 }}>
+            <div
+              key={i}
+              className="tl-row"
+              style={{ paddingBottom: item.last ? 0 : 20, position: 'relative' }}
+            >
+              <div className="tl-left" style={{ width: 30, position: 'relative' }}>
                 <div
                   className="tl-check"
                   style={item.last
-                    ? { background: 'var(--volt)', width: 28, height: 28, borderRadius: 10 }
-                    : { background: 'var(--surf-2)', width: 26, height: 26, borderRadius: 10, border: 'none' }
+                    ? {
+                        background: 'var(--volt)',
+                        width: 30,
+                        height: 30,
+                        borderRadius: 9999,
+                        border: 'none',
+                        boxShadow: '0 0 0 4px rgba(184, 242, 0, 0.24)',
+                        zIndex: 1,
+                      }
+                    : {
+                        background: 'var(--surf-2)',
+                        width: 28,
+                        height: 28,
+                        borderRadius: 9999,
+                        border: '1px solid var(--border)',
+                        zIndex: 1,
+                      }
                   }
                 >
                   <TlIcon type={item.icon} isLast={item.last} />
                 </div>
-                {!item.last && <div className="tl-line-seg" />}
+                {!item.last && (
+                  <div
+                    className="tl-line-seg"
+                    style={{
+                      width: 2,
+                      flex: 1,
+                      background: 'var(--border)',
+                      margin: 0,
+                      marginBottom: -20,
+                      minHeight: 20,
+                    }}
+                  />
+                )}
               </div>
-              <div className="tl-content">
-                <div className="tl-date" style={{ color: item.last ? 'var(--fin-income)' : 'var(--txt-m)' }}>
-                  {item.date}
+              <div className="tl-content" style={{ minWidth: 0, flex: 1 }}>
+                <div
+                  className="tl-date"
+                  style={{
+                    color: item.last ? 'var(--fin-income)' : 'var(--txt-m)',
+                    fontSize: 11.5,
+                    fontWeight: 600,
+                    letterSpacing: '0.01em',
+                  }}
+                >
+                  {item.eyebrow || item.date}
                 </div>
-                <div className="tl-label">
+                <div className="tl-label" style={{ marginTop: 2 }}>
                   {item.last ? <strong>{item.label}</strong> : item.label}
                 </div>
+                {item.pills && item.pills.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                    {item.pills.map((pill) => (
+                      <span
+                        key={pill.text}
+                        style={{
+                          fontSize: 11.5,
+                          fontWeight: 600,
+                          fontVariantNumeric: 'tabular-nums',
+                          padding: '4px 9px',
+                          borderRadius: 9999,
+                          background: pill.bg,
+                          color: pill.fg,
+                        }}
+                      >
+                        {pill.text}
+                      </span>
+                    ))}
+                  </div>
+                )}
                 {item.note && (
                   <div
-                    className={item.last ? 'tl-note tl-note--final' : 'tl-note tl-note--subtle'}
+                    style={{
+                      marginTop: 4,
+                      fontSize: 12.5,
+                      lineHeight: 1.45,
+                      color: 'var(--txt-2)',
+                    }}
                   >
                     {item.note}
                   </div>
@@ -552,15 +650,26 @@ export default function I3Detalle() {
       )}
 
       {/* ── Footer acciones DS v2 ── */}
-      <div className="i3-footer-actions">
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate('D2')}>
+      <div className="i3-footer-actions" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          style={{ flex: 1, height: 44 }}
+          onClick={() => navigate('D2')}
+        >
           ¿Cómo se calculó esto?
         </button>
         <button
           type="button"
-          className="btn btn-sm i3-delete-pill"
+          className="btn i3-delete-pill"
+          style={{ height: 44, paddingLeft: 18, paddingRight: 18, display: 'inline-flex', alignItems: 'center', gap: 6 }}
           onClick={() => { setDialogClosing(false); setShowDelDialog(true) }}
         >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <polyline points="3 6 5 6 21 6" />
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+            <path d="M10 11v6M14 11v6" />
+          </svg>
           Eliminar
         </button>
       </div>

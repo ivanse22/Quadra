@@ -88,17 +88,74 @@ export default function A6Proyectar() {
   const resPct = Math.round(reservaRate * 100)
 
   const barSegments = [
-    { key: 'disp', label: 'Disp.', pct: dispPct, value: `${dispPct}%`, color: 'var(--fin-available)' },
-    ...(retPct > 0 ? [{ key: 'ret', label: 'Ret.', pct: retPct, value: `${retPct}%`, color: 'var(--fin-deduct)' }] : []),
-    ...(pilaPct > 0 ? [{ key: 'pila', label: 'PILA', pct: pilaPct, value: `${pilaPct}%`, color: 'var(--fin-reserve)' }] : []),
-    ...(resPct > 0 ? [{ key: 'res', label: 'Renta', pct: resPct, value: `${resPct}%`, color: 'var(--fin-renta-bar)' }] : []),
+    { key: 'disp', label: 'Disp.', pct: dispPct, value: `${dispPct}%`, color: '#B8F200' },
+    ...(retPct > 0 ? [{ key: 'ret', label: 'Ret.', pct: retPct, value: `${retPct}%`, color: '#F87171' }] : []),
+    ...(pilaPct > 0 ? [{ key: 'pila', label: 'PILA', pct: pilaPct, value: `${pilaPct}%`, color: '#FBBF24' }] : []),
+    ...(resPct > 0 ? [{ key: 'res', label: 'Renta', pct: resPct, value: `${resPct}%`, color: 'rgba(255,255,255,0.55)' }] : []),
   ]
+
+  const sliderValue = Math.min(20000000, Math.max(1000000, monthly || 1000000))
+  const sliderPct = ((sliderValue - 1000000) / (20000000 - 1000000)) * 100
 
   return (
     <div className="q-body-inner">
       <div className="field">
         <label htmlFor="a6-monthly-input" className="field-label">¿Cuánto esperas ganar por mes?</label>
         <span className="field-sub">Estimación de tu ingreso bruto mensual</span>
+
+        {/* ── Smooth Range Slider ($1M – $20M, step 500k) ── */}
+        <div
+          className="card"
+          style={{
+            marginTop: 10,
+            padding: '14px 16px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 10,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+            <label htmlFor="a6-monthly-slider" style={{ fontSize: 12, fontWeight: 600, color: 'var(--txt-m)' }}>
+              Ajuste rápido
+            </label>
+            <span
+              style={{
+                fontFamily: 'var(--q-font)',
+                fontSize: 16,
+                fontWeight: 700,
+                color: 'var(--txt)',
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              {formatExact(monthly)}
+            </span>
+          </div>
+          <input
+            id="a6-monthly-slider"
+            type="range"
+            className="d2-sim-slider"
+            min={1000000}
+            max={20000000}
+            step={500000}
+            value={sliderValue}
+            onChange={(e) => {
+              const nextVal = Number(e.target.value)
+              setMonthly(nextVal)
+              setCustomMode(!PRESETS.includes(nextVal))
+              setSaved(false)
+            }}
+            aria-label="Ingreso mensual esperado"
+            style={{
+              background: `linear-gradient(to right, #B8F200 0%, #B8F200 ${sliderPct}%, var(--surf-2) ${sliderPct}%, var(--surf-2) 100%)`,
+            }}
+          />
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--txt-m)', fontVariantNumeric: 'tabular-nums' }}>
+            <span>$1M</span>
+            <span>$10.5M</span>
+            <span>$20M</span>
+          </div>
+        </div>
+
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
           {PRESETS.map((v) => {
             const active = monthly === v && !customMode
@@ -124,63 +181,105 @@ export default function A6Proyectar() {
           </button>
         </div>
         {customMode && (
-          <input
-            id="a6-monthly-input"
-            ref={customInputRef}
-            className="q-input"
-            style={{ marginTop: 10 }}
-            type="number"
-            inputMode="numeric"
-            min="0"
-            value={monthly || ''}
-            onChange={(e) => {
-              setMonthly(Math.max(0, Number(e.target.value) || 0))
-              setSaved(false)
-            }}
-            placeholder="Ingreso mensual bruto"
-          />
+          <div style={{ position: 'relative', marginTop: 10 }}>
+            <span
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                left: 14,
+                top: '50%',
+                transform: 'translateY(-50%)',
+                fontSize: 15,
+                fontWeight: 700,
+                color: 'var(--txt-m)',
+                pointerEvents: 'none',
+              }}
+            >
+              $
+            </span>
+            <input
+              id="a6-monthly-input"
+              ref={customInputRef}
+              className="q-input"
+              style={{ paddingLeft: 28, fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}
+              type="text"
+              inputMode="numeric"
+              value={monthly ? monthly.toLocaleString('es-CO') : ''}
+              onChange={(e) => {
+                const digits = e.target.value.replace(/\D/g, '')
+                setMonthly(digits ? Number(digits) : 0)
+                setSaved(false)
+              }}
+              placeholder="Ej. 8.500.000"
+            />
+          </div>
         )}
       </div>
 
       {monthly > 0 ? (
         <>
-          <div className="card">
-            <div className="hero-eye" style={{ color: 'var(--txt-m)', marginBottom: 6 }}>
+          <div
+            className="hero-card"
+            style={{
+              background: '#0B0F14',
+              color: '#FFFFFF',
+              borderRadius: 24,
+              padding: 20,
+              marginBottom: 0,
+            }}
+          >
+            <div className="hero-eye" style={{ color: 'rgba(255, 255, 255, 0.64)', marginBottom: 6 }}>
               Disponible real estimado / mes
             </div>
-            <div
-              style={{
-                fontFamily: 'var(--q-font)',
-                fontSize: 'var(--type-display)',
-                fontWeight: 700,
-                letterSpacing: '-0.04em',
-                lineHeight: 1.05,
-                color: 'var(--txt)',
-                fontVariantNumeric: 'tabular-nums',
-              }}
-            >
-              {formatExact(disposable)}
+            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+              <div
+                className="hero-amount"
+                style={{
+                  color: '#FFFFFF',
+                  fontFamily: 'var(--q-font)',
+                  fontSize: 'var(--type-display)',
+                  fontWeight: 700,
+                  letterSpacing: '-0.04em',
+                  lineHeight: 1.05,
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                {formatExact(disposable)}
+              </div>
+              <span
+                style={{
+                  padding: '3px 9px',
+                  borderRadius: 9999,
+                  background: 'rgba(184, 242, 0, 0.16)',
+                  color: '#B8F200',
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                {dispPct}% neto
+              </span>
             </div>
-            <div style={{ fontSize: 12.5, color: 'var(--txt-m)', marginTop: 4, lineHeight: 1.35 }}>
-              {dispPct}% de {formatExact(monthly)} brutos · basado en tu perfil
+            <div className="hero-sub" style={{ color: 'rgba(255, 255, 255, 0.64)', marginTop: 6 }}>
+              De {formatExact(monthly)} brutos · basado en tu perfil
             </div>
 
             <div style={{ marginTop: 14, marginBottom: 14 }}>
-              <DistributionBar tone="light" segments={barSegments} />
+              <DistributionBar tone="dark" segments={barSegments} />
             </div>
 
             <div>
-              <div className="tx-drow">
-                <span className="tx-drow-l">PILA</span>
-                <span className="tx-drow-v" style={{ color: 'var(--fin-reserve)' }}>−{formatExact(calc.pila)}</span>
+              <div className="tx-drow" style={{ borderColor: 'rgba(255, 255, 255, 0.10)' }}>
+                <span className="tx-drow-l" style={{ color: 'rgba(255, 255, 255, 0.68)' }}>PILA</span>
+                <span className="tx-drow-v" style={{ color: '#FBBF24' }}>−{formatExact(calc.pila)}</span>
               </div>
-              <div className="tx-drow">
-                <span className="tx-drow-l">Retención ({retPct}%)</span>
-                <span className="tx-drow-v" style={{ color: 'var(--fin-deduct)' }}>−{formatExact(calc.retencion)}</span>
+              <div className="tx-drow" style={{ borderColor: 'rgba(255, 255, 255, 0.10)' }}>
+                <span className="tx-drow-l" style={{ color: 'rgba(255, 255, 255, 0.68)' }}>Retención ({retPct}%)</span>
+                <span className="tx-drow-v" style={{ color: '#F87171' }}>−{formatExact(calc.retencion)}</span>
               </div>
-              <div className="tx-drow">
-                <span className="tx-drow-l">Reserva renta</span>
-                <span className="tx-drow-v" style={{ color: 'var(--txt-2)' }}>−{formatExact(calc.reserva)}</span>
+              <div className="tx-drow" style={{ borderBottom: 'none' }}>
+                <span className="tx-drow-l" style={{ color: 'rgba(255, 255, 255, 0.68)' }}>Reserva renta</span>
+                <span className="tx-drow-v" style={{ color: 'rgba(255, 255, 255, 0.88)' }}>−{formatExact(calc.reserva)}</span>
               </div>
             </div>
           </div>

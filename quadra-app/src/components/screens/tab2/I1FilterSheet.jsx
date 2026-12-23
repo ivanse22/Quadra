@@ -10,8 +10,6 @@ export default function I1FilterSheet({
   setPeriod,
   groupBy,
   setGroupBy,
-  typeFilter,
-  setTypeFilter,
 }) {
   const [prevOpen, setPrevOpen] = useState(open)
   const [mounted, setMounted] = useState(open)
@@ -148,7 +146,6 @@ export default function I1FilterSheet({
   const handleReset = () => {
     setPeriod('mes')
     setGroupBy('fecha')
-    setTypeFilter('todos')
   }
 
   return createPortal(
@@ -233,40 +230,8 @@ export default function I1FilterSheet({
           </div>
         </div>
 
-        <div className="filter-group">
-          <span className="filter-group-label" style={{ fontFamily: 'var(--q-font)' }}>
-            Tipo de movimiento
-          </span>
-          <div className="seg seg-ctrl" style={{ display: 'flex', gap: 4 }}>
-            <button
-              type="button"
-              className={`seg-btn${typeFilter === 'todos' ? ' active' : ''}`}
-              style={{ flex: 1, borderBottom: 'none', marginBottom: 0, height: 36 }}
-              onClick={() => setTypeFilter('todos')}
-            >
-              Todos
-            </button>
-            <button
-              type="button"
-              className={`seg-btn${typeFilter === 'ingresos' ? ' active' : ''}`}
-              style={{ flex: 1, borderBottom: 'none', marginBottom: 0, height: 36 }}
-              onClick={() => setTypeFilter('ingresos')}
-            >
-              Ingresos
-            </button>
-            <button
-              type="button"
-              className={`seg-btn${typeFilter === 'pila' ? ' active' : ''}`}
-              style={{ flex: 1, borderBottom: 'none', marginBottom: 0, height: 36 }}
-              onClick={() => setTypeFilter('pila')}
-            >
-              PILA
-            </button>
-          </div>
-        </div>
-
         <div className="filter-sheet-footer">
-          <button type="button" className="btn btn-ghost" onClick={handleReset}>
+          <button type="button" className="btn btn-secondary" onClick={handleReset}>
             Restaurar
           </button>
           <button type="button" className="btn btn-primary" onClick={requestClose}>

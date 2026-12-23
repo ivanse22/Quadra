@@ -1,18 +1,17 @@
 import { useAppStore } from '../../store/useAppStore'
-import { QuadraLogo, IconArrowLeft, IconBell, IconPlus, IconDownload, IconCalendar } from '../ui/Icons'
+import { QuadraLogo, IconArrowLeft, IconBell, IconPlus, IconDownload, IconSearch } from '../ui/Icons'
 
-const BACK_SCREENS = ['O1C','O2','O3','O4','O5','B1','B2','D2','D3','D4','I2','I2R','I3','I4','I5','A2','A3','A4','A5','A6','A7','A8','C1','C2','C3','C4','C4C']
 const MONTH_LABELS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 
 export default function Header() {
-  const { currentScreen, goBack, navigate, screenHistory, selectedAnnualMonth, notifications, setNotifDrawerOpen } = useAppStore()
+  const { currentScreen, goBack, navigate, screenHistory, selectedAnnualMonth, notifications, setNotifDrawerOpen, i1SearchOpen, toggleI1Search } = useAppStore()
 
   const unreadCount = notifications.filter(n => !n.read).length
 
   const s = currentScreen
 
-  // Header A — Logo (D1, C3) — DS §17 variant A
-  if (s === 'D1' || s === 'C3') {
+  // Header A — Logo (D1) — DS §17 variant A
+  if (s === 'D1') {
     return (
       <header className="q-header">
         <div className="q-hdr-logo">
@@ -32,11 +31,6 @@ export default function Header() {
               <span className="bell-badge">{unreadCount}</span>
             )}
           </button>
-          {s === 'D1' && (
-            <button className="q-hdr-btn" onClick={() => navigate('A8')} aria-label="Abrir calendario">
-              <IconCalendar />
-            </button>
-          )}
         </div>
       </header>
     )
@@ -71,11 +65,21 @@ export default function Header() {
     return (
       <header className="q-header">
         <span className="q-hdr-title-left">{titles[s]}</span>
-        <div className="q-hdr-right">
+        <div className="q-hdr-right" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {s === 'I1' && (
-            <button className="q-hdr-btn" onClick={() => navigate('I2')} aria-label="Nuevo pago">
-              <IconPlus />
-            </button>
+            <>
+              <button
+                className={`q-hdr-btn${i1SearchOpen ? ' is-active' : ''}`}
+                onClick={toggleI1Search}
+                aria-label="Buscar movimientos"
+                aria-pressed={i1SearchOpen}
+              >
+                <IconSearch />
+              </button>
+              <button className="q-hdr-btn" onClick={() => navigate('I2')} aria-label="Nuevo pago">
+                <IconPlus />
+              </button>
+            </>
           )}
           {s === 'A1' && (
             <button className="q-hdr-btn" onClick={() => navigate('A7')} aria-label="Exportar">
@@ -96,7 +100,7 @@ export default function Header() {
     D2:'Entender mis descuentos', D3:'Pagar PILA', D4:'Reserva declaración',
     I2:'Nuevo pago', I3:'Detalle del pago', I4:'Total ganado', I5:'Historial PILA',
     A2: annualMonthTitle, A3:'Resumen anual', A4:'Reserva declaración', A5:'Proyección', A6:'Proyectar ingresos', A7:'Exportar resumen', A8:'Calendario',
-    C1:'Mis datos', C2:'Alertas', C4:'Agregar cuenta',
+    C1:'Mis datos', C2:'Alertas', C3:'Cuentas conectadas', C4:'Agregar cuenta',
   }
 
   return (

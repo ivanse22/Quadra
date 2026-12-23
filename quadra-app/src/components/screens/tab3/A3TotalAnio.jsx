@@ -4,6 +4,7 @@ import { getPaymentDateLabel, toSafeDate } from '../../../lib/dateUtils'
 import { formatCompact as fmtCompact, formatExact as fmtCurrency } from '../../../lib/formatUtils'
 import ContextualHelp from '../../ui/ContextualHelp'
 import DistributionBar from '../../ui/DistributionBar'
+import DualBentoCard from '../../ui/DualBentoCard'
 import StatusCard from '../../ui/StatusCard'
 
 const MONTH_LABELS_SHORT = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
@@ -104,18 +105,21 @@ export default function A3TotalAnio() {
 
   return (
     <div className="q-body-inner">
-      <div className="hero-card">
-        <div className="hero-eye">{summary.rangeLabel}</div>
-        <div className="hero-amount">{fmtCurrency(summary.grossTotal)}</div>
-        <div className="hero-sub">
-          Ingresado bruto real · {summary.paymentCount} {summary.paymentCount === 1 ? 'pago registrado' : 'pagos registrados'}
-        </div>
+      <DualBentoCard
+        topEyebrow={`Ingreso Bruto · ${summary.rangeLabel}`}
+        topValue={fmtCurrency(summary.grossTotal)}
+        topSub={`${summary.paymentCount} ${summary.paymentCount === 1 ? 'pago registrado' : 'pagos registrados'}`}
+        bottomEyebrow="Disponible Real"
+        bottomValue={fmtCurrency(summary.disponibleTotal)}
+        bottomSub={`Libre después de retención, PILA y reserva · ${pct(summary.disponibleTotal)}% neto`}
+        onBridgeClick={() => navigate('D2')}
+      >
         {summary.grossTotal > 0 && (
           <div style={{ marginTop: 14 }}>
             <DistributionBar tone="dark" segments={barSegments} />
           </div>
         )}
-      </div>
+      </DualBentoCard>
 
       <div className="desglose">
         <div className="card-title">Desglose del total anual</div>

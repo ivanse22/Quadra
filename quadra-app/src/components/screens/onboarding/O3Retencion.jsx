@@ -59,13 +59,9 @@ export default function O3Retencion() {
       </div>
 
       <div className="ob-screen-main" style={{ gap: 12 }}>
-        <h1 className="ob-question" style={{ margin: 0 }}>
-          {isSimple ? '¿Cuánto ganas al año aproximadamente?' : '¿Cuánto te retienen?'}
-        </h1>
-
         <p style={{ fontSize: 14, color: 'var(--txt-2)', lineHeight: 1.45, margin: 0 }}>
           {isSimple
-            ? 'Con esto Quadra estima tu tarifa del Régimen Simple. Puedes ajustarlo después.'
+            ? 'Estima tus ingresos anuales para calcular tu tarifa del Régimen Simple. Puedes ajustarlo después.'
             : 'Tu cliente descuenta este porcentaje antes de transferirte. Lo encuentras en tu factura o contrato.'}
         </p>
 

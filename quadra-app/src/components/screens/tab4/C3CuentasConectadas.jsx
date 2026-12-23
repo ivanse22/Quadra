@@ -76,31 +76,7 @@ export default function C3CuentasConectadas() {
   return (
     <div className="q-body-inner">
       <div className="hero-card">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-          <div className="hero-eye">Cuentas y bancos</div>
-          <button
-            type="button"
-            onClick={() => switchTab(3)}
-            style={{
-              background: 'rgba(255, 255, 255, 0.10)',
-              color: 'rgba(255, 255, 255, 0.88)',
-              border: 'none',
-              borderRadius: 9999,
-              padding: '5px 11px',
-              fontSize: 'var(--type-meta)',
-              fontWeight: 600,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 4,
-            }}
-          >
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M15 18l-6-6 6-6" />
-            </svg>
-            Mi cuenta
-          </button>
-        </div>
+        <div className="hero-eye">Cuentas y bancos</div>
 
         <div
           style={{
@@ -142,7 +118,12 @@ export default function C3CuentasConectadas() {
           description="Conecta una cuenta bancaria o billetera para ver aquí tus métodos frecuentes."
         />
       ) : (
-        <div className="tx-list" role="list" aria-label="Cuentas conectadas">
+        <div
+          className="tx-list"
+          role="list"
+          aria-label="Cuentas conectadas"
+          style={{ border: '1px solid var(--border)', overflow: 'hidden' }}
+        >
           {accounts.map((acc, i) => {
             const iconStyle = ACCOUNT_STYLES[acc.id] || ACCOUNT_STYLES.bank
             return (
@@ -150,7 +131,7 @@ export default function C3CuentasConectadas() {
                 key={acc.id}
                 className="tx-row compact-row"
                 role="listitem"
-                style={{ cursor: 'default', borderBottom: 'none', position: 'relative' }}
+                style={{ cursor: 'default', borderBottom: 'none', padding: '14px 18px', position: 'relative' }}
               >
                 <div
                   aria-hidden="true"
@@ -183,6 +164,7 @@ export default function C3CuentasConectadas() {
                       fontSize: 'var(--type-meta)',
                       fontWeight: 600,
                       background: 'var(--fin-income-dim)',
+                      border: '1px solid var(--fin-income-border)',
                       color: 'var(--fin-income)',
                     }}
                   >
@@ -194,8 +176,8 @@ export default function C3CuentasConectadas() {
                     aria-hidden="true"
                     style={{
                       position: 'absolute',
-                      left: 68,
-                      right: 16,
+                      left: 70,
+                      right: 18,
                       bottom: 0,
                       height: 1,
                       background: 'var(--border)',
@@ -208,11 +190,16 @@ export default function C3CuentasConectadas() {
         </div>
       )}
 
-      <div className="tx-list" role="navigation" aria-label="Accesos de cuenta">
+      <div
+        className="tx-list"
+        role="navigation"
+        aria-label="Accesos de cuenta"
+        style={{ border: '1px solid var(--border)', overflow: 'hidden' }}
+      >
         <button
           type="button"
           className="tx-row compact-row"
-          style={{ width: '100%', textAlign: 'left', background: 'transparent', border: 'none', borderBottom: 'none', position: 'relative' }}
+          style={{ width: '100%', textAlign: 'left', background: 'transparent', border: 'none', borderBottom: 'none', padding: '14px 18px', position: 'relative' }}
           onClick={() => switchTab(3)}
         >
           <div

@@ -14,6 +14,7 @@ export default function AmountField({
   const [showNumpad, setShowNumpad] = useState(false)
   const [currencyOpen, setCurrencyOpen] = useState(false)
   const currencyWrapRef = useRef(null)
+  const inputWrapRef = useRef(null)
 
   const numVal = Number(raw) || 0
   const formatted = raw ? numVal.toLocaleString('es-CO') : ''
@@ -57,6 +58,8 @@ export default function AmountField({
 
   useEffect(() => {
     const handleKeyDown = (e) => {
+      const isFieldFocused = document.activeElement === inputWrapRef.current
+      if (!showNumpad && !isFieldFocused) return
       const tagName = document.activeElement?.tagName
       if (tagName === 'INPUT' || tagName === 'TEXTAREA') return
       if (e.key >= '0' && e.key <= '9') handleKey(e.key)
@@ -67,7 +70,7 @@ export default function AmountField({
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [handleKey])
+  }, [handleKey, showNumpad])
 
   const selectCurrency = (c) => {
     onCurrencyChange?.(c)
@@ -86,18 +89,22 @@ export default function AmountField({
             aria-haspopup="listbox"
             aria-label={`Moneda: ${currency}. Cambiar moneda`}
           >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-              <circle cx="12" cy="12" r="10" /><path d="M12 8v4l3 3" />
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="2" y1="12" x2="22" y2="12" />
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
             </svg>
             {currency}
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
               <polyline points="6,9 12,15 18,9" />
             </svg>
           </button>
         ) : (
           <div className="amount-currency-pill" aria-label="Moneda base COP">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-              <circle cx="12" cy="12" r="10" /><path d="M12 8v4l3 3" />
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="2" y1="12" x2="22" y2="12" />
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
             </svg>
             COP
           </div>
@@ -122,15 +129,17 @@ export default function AmountField({
       </div>
 
       <button
+        ref={inputWrapRef}
         type="button"
         className="amount-input-wrap"
         onClick={() => setShowNumpad(true)}
-        style={{ cursor: 'pointer', width: '100%' }}
+        aria-label={raw ? `Monto actual: ${prefix}${formatted} ${currency}. Toca para editar` : `Ingresar monto en ${currency}. Monto actual: ${prefix}0`}
+        style={{ cursor: 'pointer', width: '100%', justifyContent: 'flex-start' }}
       >
         <span className="amount-prefix">{prefix}</span>
         <div
           className={`amount-number${hasVal ? ' has-val' : ''}`}
-          style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'baseline' }}
+          style={{ width: 'auto', display: 'inline-flex', alignItems: 'baseline', textAlign: 'left' }}
         >
           {raw ? (
             <span className="twotone">
@@ -160,6 +169,46 @@ export default function AmountField({
       </button>
 
       <div className={`amount-divider${raw ? ' focused' : ''}`} />
+
+      <div className="amount-quick-chips" role="group" aria-label="Montos rápidos" style={{ gap: 6 }}>
+        {(currency === 'COP'
+          ? [
+              { label: '+$500k', delta: 500000 },
+              { label: '+$1M', delta: 1000000 },
+              { label: '+$2M', delta: 2000000 },
+              { label: '+$5M', delta: 5000000 },
+            ]
+          : [
+              { label: `+$500`, delta: 500 },
+              { label: `+$1k`, delta: 1000 },
+              { label: `+$2k`, delta: 2000 },
+            ]
+        ).map((chip) => (
+          <button
+            key={chip.label}
+            type="button"
+            className="amount-quick-chip"
+            style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+            onClick={() => {
+              if (window.navigator?.vibrate) window.navigator.vibrate(8)
+              setRaw(String(Math.min(999999999, numVal + chip.delta)))
+            }}
+          >
+            {chip.label}
+          </button>
+        ))}
+        {numVal > 0 && (
+          <button
+            type="button"
+            className="amount-quick-chip is-clear"
+            style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+            onClick={() => setRaw('')}
+            aria-label="Limpiar monto"
+          >
+            Limpiar
+          </button>
+        )}
+      </div>
 
       {currency !== 'COP' && numVal > 0 && (
         <p className="amount-fx-hint">

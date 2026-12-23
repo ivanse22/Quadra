@@ -11,6 +11,26 @@ export default function DistributionBar({
   const visible = segments.filter((s) => (s.pct || 0) > 0)
   if (!visible.length) return null
 
+  const roundedPcts = visible.map((s) => Math.round(s.pct || 0))
+  const sum = roundedPcts.reduce((acc, n) => acc + n, 0)
+  if (sum !== 100) {
+    let largestIdx = 0
+    for (let i = 1; i < roundedPcts.length; i++) {
+      if (roundedPcts[i] > roundedPcts[largestIdx]) largestIdx = i
+    }
+    roundedPcts[largestIdx] = Math.max(0, roundedPcts[largestIdx] + (100 - sum))
+  }
+
+  const normalized = visible.map((seg, idx) => {
+    const pct = roundedPcts[idx]
+    const isPctValue = typeof seg.value === 'string' && /^\s*\d+(?:[.,]\d+)?%\s*$/.test(seg.value)
+    return {
+      ...seg,
+      pct,
+      value: isPctValue ? `${pct}%` : seg.value,
+    }
+  })
+
   const Wrapper = onClick ? 'button' : 'div'
   return (
     <Wrapper
@@ -20,7 +40,7 @@ export default function DistributionBar({
       aria-label={onClick ? ariaLabel : undefined}
     >
       <span className="q-dist-track">
-        {visible.map((seg) => (
+        {normalized.map((seg) => (
           <span
             key={seg.key}
             className="q-dist-seg"
@@ -29,7 +49,7 @@ export default function DistributionBar({
         ))}
       </span>
       <span className="q-dist-legend">
-        {visible.map((seg) => (
+        {normalized.map((seg) => (
           <span key={seg.key} className="q-dist-item">
             <span className="q-dist-dot" style={{ background: seg.color }} />
             <span>

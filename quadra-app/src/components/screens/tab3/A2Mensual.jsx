@@ -1,6 +1,6 @@
 import { useAppStore } from '../../../store/useAppStore'
 import { toSafeDate } from '../../../lib/dateUtils'
-import { formatExact } from '../../../lib/formatUtils'
+import { formatCompact, formatExact } from '../../../lib/formatUtils'
 import DistributionBar from '../../ui/DistributionBar'
 import StatusCard from '../../ui/StatusCard'
 
@@ -23,6 +23,16 @@ export default function A2Mensual() {
   const pila = monthIncomePayments.reduce((sum, payment) => sum + (payment.pila || 0), 0)
   const reserva = monthIncomePayments.reduce((sum, payment) => sum + (payment.reserva || 0), 0)
   const disponible = monthIncomePayments.reduce((sum, payment) => sum + (payment.disponible || 0), 0)
+
+  const weeks = [0, 0, 0, 0]
+  monthIncomePayments.forEach((payment) => {
+    const d = toSafeDate(payment.date)
+    if (!d) return
+    const w = Math.min(3, Math.floor((d.getDate() - 1) / 7))
+    weeks[w] += payment.gross || 0
+  })
+  const maxWeek = Math.max(...weeks, 1)
+  const peakWeekIdx = weeks.reduce((best, val, idx) => (val > weeks[best] ? idx : best), 0)
 
   const pct = (value) => (gross > 0 ? Math.round((value / gross) * 100) : 0)
   const barSegments = [
@@ -76,6 +86,60 @@ export default function A2Mensual() {
         )}
       </div>
 
+      {/* Weekly hatched bar chart (Expenses reference style) */}
+      <div className="card" style={{ padding: '18px 18px 16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+          <span className="card-title" style={{ margin: 0 }}>Ritmo semanal</span>
+          <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--txt-m)', fontVariantNumeric: 'tabular-nums' }}>
+            {MONTH_LABELS_SHORT[monthIndex]} {currentYear}
+          </span>
+        </div>
+        <div
+          className="bar-chart ych-bars"
+          style={{
+            gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+            minWidth: 0,
+            width: '100%',
+            height: 'auto',
+            paddingTop: 4,
+          }}
+        >
+          {weeks.map((val, idx) => {
+            const hPct = val > 0 ? Math.max(16, Math.round((val / maxWeek) * 100)) : 8
+            const isPeak = idx === peakWeekIdx && val > 0
+            return (
+              <div
+                key={idx}
+                className={`bar-col ${isPeak ? 'is-selected' : 'is-dimmed'}`}
+                style={{ cursor: 'default', minWidth: 0 }}
+              >
+                <div className="ych-bar-val">
+                  {isPeak ? formatCompact(val) : ''}
+                </div>
+                <div className="bar-track" style={{ height: 96, maxWidth: 28, margin: '0 auto' }}>
+                  <div className="bar-fill ych-bar-fill" style={{ height: `${hPct}%` }} />
+                </div>
+                <div className="bar-lbl">Sem {idx + 1}</div>
+              </div>
+            )
+          })}
+        </div>
+        <div
+          style={{
+            marginTop: 12,
+            paddingTop: 10,
+            borderTop: '1px solid var(--border)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            fontSize: 12.5,
+            fontWeight: 600,
+          }}
+        >
+          <span style={{ color: 'var(--txt-m)' }}>Total bruto del mes</span>
+          <span style={{ color: 'var(--txt)', fontVariantNumeric: 'tabular-nums' }}>{formatExact(gross)}</span>
+        </div>
+      </div>
+
       <div className="desglose">
         <div className="tx-drow">
           <div className="tx-drow-l">
@@ -93,10 +157,10 @@ export default function A2Mensual() {
         </div>
         <div className="tx-drow">
           <div className="tx-drow-l">
-            <div className="drow-dot" style={{ background: '#D97706' }} />
+            <div className="drow-dot" style={{ background: 'var(--fin-reserve)' }} />
             PILA separada
           </div>
-          <div className="tx-drow-v" style={{ color: '#D97706' }}>−{formatExact(pila)}</div>
+          <div className="tx-drow-v" style={{ color: 'var(--fin-reserve)' }}>−{formatExact(pila)}</div>
         </div>
         <div className="tx-drow" style={{ borderBottom: 'none' }}>
           <div className="tx-drow-l">

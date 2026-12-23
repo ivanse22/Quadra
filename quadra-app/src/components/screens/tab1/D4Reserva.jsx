@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import { motion } from 'motion/react'
+const MotionCircle = motion.circle
 import { useAppStore } from '../../../store/useAppStore'
 import { calcularMetaRenta } from '../../../lib/calculadoraFinanciera'
 import { formatCompact, formatExact } from '../../../lib/formatUtils'
@@ -5,6 +8,7 @@ import ContextualHelp from '../../ui/ContextualHelp'
 
 export default function D4Reserva() {
   const { navigate, switchTab, kpis, profile, theme } = useAppStore()
+  const [expandedKey, setExpandedKey] = useState(null)
   const isDark = theme === 'dark'
 
   const ytd = kpis?.ytd || 0
@@ -13,13 +17,17 @@ export default function D4Reserva() {
   const meta = Math.max(0, Math.round(rawMeta))
   const progressPercent = meta > 0
     ? Math.min(Math.round((reservaActual / meta) * 100), 100)
-    : (reservaActual > 0 ? 100 : 0)
+    : 0
+  const isProactiveBuffer = meta === 0 && reservaActual > 0
+  const ringLabel = meta > 0 ? `${progressPercent}%` : (isProactiveBuffer ? 'Activa' : '0%')
+  const ringColor = meta > 0 ? '#B8F200' : 'rgba(255,255,255,0.68)'
+  const ringStroke = meta > 0 ? '#B8F200' : 'rgba(255,255,255,0.28)'
   const surplus = Math.max(0, reservaActual - meta)
   const remaining = Math.max(0, meta - reservaActual)
 
   const progressNote = meta === 0
     ? (reservaActual > 0
-        ? 'Tu impuesto estimado hoy es $0. Lo que separaste queda a tu favor si tus ingresos suben.'
+        ? 'Tu impuesto estimado hoy es $0. Tu reserva activa queda como colchón preventivo si tus ingresos suben.'
         : 'Con tus ingresos actuales aún no superas el umbral estimado para declarar renta.')
     : (remaining === 0
         ? 'Ya cubriste tu meta estimada para la declaración de este año.'
@@ -29,7 +37,7 @@ export default function D4Reserva() {
     {
       key: 'fvp',
       badge: 'Hasta 30%',
-      title: 'Fondos voluntarios de pensión (FVP)',
+      title: 'Fondos voluntarios (FVP)',
       desc: 'Tus aportes voluntarios son deducibles hasta el 30% del ingreso. Consúltalo con tu entidad financiera.',
       bg: 'var(--fin-income-dim)',
       fg: 'var(--fin-income)',
@@ -80,42 +88,52 @@ export default function D4Reserva() {
       />
 
       <div className="hero-card">
-        <div className="hero-eye">Reservado hasta hoy para tu renta</div>
-        <div className="hero-amount">{formatExact(reservaActual)}</div>
-        <div className="hero-sub">
-          Guardado automáticamente de {formatCompact(ytd)} ingresados.
-        </div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div className="hero-eye">Reservado hasta hoy para tu renta</div>
+            <div className="hero-amount">{formatExact(reservaActual)}</div>
+            <div className="hero-sub">
+              Guardado automáticamente de {formatCompact(ytd)} ingresados.
+            </div>
+          </div>
 
-        <div style={{ marginTop: 16, marginBottom: 16 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <span style={{ fontSize: 12.5, fontWeight: 500, color: 'rgba(255,255,255,0.72)' }}>
-              Progreso de la meta anual
-            </span>
-            <span
+          <div style={{ position: 'relative', width: 66, height: 66, flexShrink: 0 }} aria-hidden="true">
+            <svg width="66" height="66" viewBox="0 0 66 66">
+              <circle cx="33" cy="33" r="27" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="5.5" />
+              <MotionCircle
+                cx="33"
+                cy="33"
+                r="27"
+                fill="none"
+                stroke={ringStroke}
+                strokeWidth="5.5"
+                strokeLinecap="round"
+                strokeDasharray={2 * Math.PI * 27}
+                initial={{ strokeDashoffset: 2 * Math.PI * 27 }}
+                animate={{ strokeDashoffset: 2 * Math.PI * 27 * (1 - Math.min(1, Math.max(0, progressPercent / 100))) }}
+                transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
+                transform="rotate(-90 33 33)"
+              />
+            </svg>
+            <div
               style={{
-                fontSize: 12,
+                position: 'absolute',
+                inset: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: isProactiveBuffer ? 11.5 : 13,
                 fontWeight: 700,
-                color: '#B8F200',
-                background: 'rgba(184, 242, 0, 0.14)',
-                padding: '3px 9px',
-                borderRadius: 9999,
+                color: ringColor,
                 fontVariantNumeric: 'tabular-nums',
               }}
             >
-              {progressPercent}%
-            </span>
+              {ringLabel}
+            </div>
           </div>
-          <div style={{ height: 6, background: 'rgba(255,255,255,0.14)', borderRadius: 9999, overflow: 'hidden', marginBottom: 10 }}>
-            <div
-              style={{
-                height: '100%',
-                width: `${progressPercent}%`,
-                background: '#B8F200',
-                borderRadius: 9999,
-                transition: 'width 0.7s cubic-bezier(0.22, 1, 0.36, 1)',
-              }}
-            />
-          </div>
+        </div>
+
+        <div style={{ marginTop: 14, marginBottom: 16 }}>
           <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.45, color: 'rgba(255,255,255,0.68)' }}>
             {progressNote}
           </p>
@@ -139,7 +157,7 @@ export default function D4Reserva() {
         </div>
       </div>
 
-      {progressPercent < 50 && ytd > 0 && (
+      {meta > 0 && progressPercent < 50 && ytd > 0 && (
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '16px' }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
             <span
@@ -164,8 +182,8 @@ export default function D4Reserva() {
         </div>
       )}
 
-      <div className="card" style={{ padding: '16px 0 6px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '0 16px 6px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 2px' }}>
           <h3 className="card-title" style={{ margin: 0 }}>
             Cómo reducir tu impuesto
           </h3>
@@ -173,20 +191,42 @@ export default function D4Reserva() {
             Deducciones legales
           </span>
         </div>
-        {recommendations.map((item) => (
-          <div key={item.key} className="q-notif-item">
-            <span className="q-notif-icon" style={{ background: item.bg, color: item.fg }}>
-              {item.icon}
-            </span>
-            <div className="q-notif-body">
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <div className="tx-name">{item.title}</div>
+        {recommendations.map((item) => {
+          const isExpanded = expandedKey === item.key
+          return (
+            <div
+              key={item.key}
+              className="card"
+              style={{ padding: 0, border: '1px solid var(--border)', overflow: 'hidden' }}
+            >
+              <button
+                type="button"
+                aria-expanded={isExpanded}
+                onClick={() => setExpandedKey(isExpanded ? null : item.key)}
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 12,
+                  padding: '14px 16px',
+                  background: 'transparent',
+                  border: 'none',
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                }}
+              >
+                <span className="q-notif-icon" style={{ background: item.bg, color: item.fg }}>
+                  {item.icon}
+                </span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="tx-name" style={{ lineHeight: 1.3, whiteSpace: 'normal', overflow: 'visible', textOverflow: 'clip' }}>{item.title}</div>
+                </div>
                 <span
                   style={{
                     flexShrink: 0,
                     fontSize: 11,
                     fontWeight: 700,
-                    padding: '2px 8px',
+                    padding: '3px 9px',
                     borderRadius: 9999,
                     background: item.bg,
                     color: item.fg,
@@ -194,11 +234,38 @@ export default function D4Reserva() {
                 >
                   {item.badge}
                 </span>
-              </div>
-              <p className="tx-sub" style={{ margin: '4px 0 0', lineHeight: 1.48 }}>{item.desc}</p>
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="var(--txt-m)"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                  style={{
+                    flexShrink: 0,
+                    transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
+                    transition: 'transform 180ms cubic-bezier(0.16, 1, 0.3, 1)',
+                  }}
+                >
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </button>
+              {isExpanded && (
+                <div
+                  style={{
+                    padding: '10px 16px 14px',
+                    borderTop: '1px solid var(--border)',
+                  }}
+                >
+                  <p className="tx-sub" style={{ margin: 0, lineHeight: 1.5 }}>{item.desc}</p>
+                </div>
+              )}
             </div>
-          </div>
-        ))}
+          )
+        })}
       </div>
 
       <div className="q-status-actions">
@@ -207,9 +274,6 @@ export default function D4Reserva() {
         </button>
         <button type="button" className="btn btn-secondary btn-full" onClick={() => switchTab(2)}>
           Ver resumen anual
-        </button>
-        <button type="button" className="btn btn-ghost btn-full" onClick={() => switchTab(0)}>
-          Volver al inicio
         </button>
       </div>
 

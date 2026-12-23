@@ -1,3 +1,6 @@
+import { motion } from 'motion/react'
+const MotionSpan = motion.span
+const MotionButton = motion.button
 import { useAppStore } from '../../store/useAppStore'
 
 const TABS = [
@@ -56,11 +59,6 @@ export default function BottomNav({ onFabPress, fabOpen }) {
   return (
     <div className="q-dock-wrap" role="navigation" aria-label="Navegación principal">
       <div className="q-dock">
-        <span
-          className="q-dock-indicator"
-          style={{ transform: `translateX(${activeTab * 100}%)` }}
-          aria-hidden="true"
-        />
         {TABS.map((tab, i) => {
           const isActive = activeTab === i
           return (
@@ -75,9 +73,17 @@ export default function BottomNav({ onFabPress, fabOpen }) {
               aria-label={tab.label}
               aria-current={isActive ? 'page' : undefined}
             >
+              {isActive && (
+                <MotionSpan
+                  layoutId="quadra-dock-pill"
+                  className="q-dock-pill-bg"
+                  transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                  aria-hidden="true"
+                />
+              )}
               <span className="q-dock-icon">
                 {tab.icon(isActive)}
-                {i === 1 && newPaymentsToday > 0 && !isActive && (
+                {i === 1 && newPaymentsToday > 0 && (
                   <span className="q-dock-badge">{newPaymentsToday}</span>
                 )}
               </span>
@@ -87,8 +93,10 @@ export default function BottomNav({ onFabPress, fabOpen }) {
         })}
       </div>
 
-      <button
+      <MotionButton
         type="button"
+        whileTap={{ scale: 0.9 }}
+        transition={{ type: 'spring', stiffness: 520, damping: 28 }}
         className={`q-dock-fab ${fabOpen ? 'is-open' : ''}`}
         onClick={() => {
           if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(10)
@@ -100,7 +108,7 @@ export default function BottomNav({ onFabPress, fabOpen }) {
           <line x1="12" y1="5" x2="12" y2="19" />
           <line x1="5" y1="12" x2="19" y2="12" />
         </svg>
-      </button>
+      </MotionButton>
     </div>
   )
 }

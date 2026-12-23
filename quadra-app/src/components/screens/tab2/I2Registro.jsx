@@ -8,7 +8,7 @@ import AmountField from '../../ui/AmountField'
 import ContextualHelp from '../../ui/ContextualHelp'
 import DistributionBar from '../../ui/DistributionBar'
 import DatePickerSheet from '../../ui/DatePickerSheet'
-import { IconAlertTriangle, IconCalendar } from '../../ui/Icons'
+import { IconAlertTriangle, IconCalendar, IconChevronDown } from '../../ui/Icons'
 
 const METHODS = ['Transferencia', 'PSE', 'Wise', 'Efectivo']
 const TASAS_CAMBIO = { COP: 1, USD: 4000, EUR: 4560 }
@@ -129,6 +129,7 @@ export default function I2Registro() {
   }
 
   const hasPilaWarning = calc.warnings.some((w) => w.id === 'PILA_ALTA' || w.id === 'PILA_MIN')
+  const hasIbcFloor = calc.warnings.some((w) => w.id === 'PILA_MIN')
   const otherWarnings = calc.warnings.filter((w) => w.id !== 'PILA_ALTA' && w.id !== 'PILA_MIN')
   const phoneEl = typeof document !== 'undefined' ? document.querySelector('.q-phone') : null
 
@@ -224,9 +225,10 @@ export default function I2Registro() {
 
         {/* Cliente */}
         <div className="field" style={{ position: 'relative' }}>
-          <label className="field-label">Cliente</label>
+          <label className="field-label" htmlFor="i2-client-input">Cliente</label>
           <span className="field-sub">Como aparece en tu factura</span>
           <input
+            id="i2-client-input"
             className="q-input"
             style={{ marginTop: 4 }}
             value={client}
@@ -236,11 +238,6 @@ export default function I2Registro() {
             placeholder="Nombre del cliente"
             autoComplete="off"
           />
-          {uniqueClients.length > 0 && !showSuggestions && !client && (
-            <span style={{ display: 'block', fontSize: 12, color: 'var(--txt-m)', marginTop: 4 }}>
-              Toca para ver clientes anteriores
-            </span>
-          )}
           {showSuggestions && suggestions.length > 0 && (
             <div
               className="card"
@@ -320,8 +317,9 @@ export default function I2Registro() {
 
         {/* Fecha */}
         <div className="field">
-          <label className="field-label">Fecha del pago</label>
+          <label className="field-label" htmlFor="i2-date-btn">Fecha del pago</label>
           <div
+            id="i2-date-btn"
             className={`date-btn${showDatePicker ? ' open' : ''}`}
             style={{ marginTop: 4 }}
             onClick={openDatePicker}
@@ -443,24 +441,23 @@ export default function I2Registro() {
                           }}
                         >
                           PILA (seg. social, este pago)
-                          <svg
-                            width="13"
-                            height="13"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="var(--txt-m)"
-                            strokeWidth="2.4"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            style={{ transform: pilaExpanded ? 'rotate(180deg)' : 'none', transition: 'transform 200ms ease', flexShrink: 0 }}
+                          <span
+                            className="ctx-help-chevron"
+                            style={{ transform: pilaExpanded ? 'rotate(180deg)' : 'none', color: 'var(--txt-m)' }}
                           >
-                            <polyline points="6 9 12 15 18 9" />
-                          </svg>
+                            <IconChevronDown />
+                          </span>
                         </span>
                         <span style={{ color: 'var(--fin-reserve)', fontSize: 14.5, fontWeight: 600, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
                           −{formatExact(calc.pila)}
                         </span>
                       </button>
+
+                      {hasIbcFloor && (
+                        <div style={{ fontSize: 11.5, color: 'var(--txt-m)', paddingBottom: 8 }}>
+                          Aplica piso legal: IBC mínimo de 1 SMLMV.
+                        </div>
+                      )}
 
                       {pilaExpanded && calc.pilaDetalle && (
                         <div
@@ -570,6 +567,12 @@ export default function I2Registro() {
           className={`btn-confirm${btnState === 'loading' ? ' loading' : ''}${btnState === 'success' ? ' success' : ''}`}
           onClick={handleConfirm}
           disabled={!amount || btnState !== 'default'}
+          style={!amount && btnState === 'default' ? {
+            background: 'var(--surf-2)',
+            color: 'var(--txt-2)',
+            opacity: 1,
+            boxShadow: 'none',
+          } : undefined}
         >
           {btnState === 'loading' && <span className="spin" />}
           {btnState === 'success' && (

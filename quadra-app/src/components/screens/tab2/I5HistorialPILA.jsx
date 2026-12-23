@@ -169,7 +169,7 @@ export default function I5HistorialPILA() {
                     justifyContent: 'center',
                     flexShrink: 0,
                     background: isPending ? 'rgba(217, 119, 6, 0.12)' : 'rgba(22, 163, 74, 0.12)',
-                    color: isPending ? '#D97706' : '#16A34A',
+                    color: isPending ? 'var(--fin-reserve)' : '#16A34A',
                   }}
                 >
                   <svg
@@ -205,7 +205,7 @@ export default function I5HistorialPILA() {
                     <div
                       className="compact-row-amount-main"
                       style={{
-                        color: isPending ? '#D97706' : 'var(--txt)',
+                        color: isPending ? 'var(--fin-reserve)' : 'var(--txt)',
                         fontSize: 'var(--type-body-strong, 14.5px)',
                         fontWeight: 600,
                       }}

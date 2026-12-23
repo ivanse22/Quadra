@@ -166,9 +166,12 @@ export default function AnnualIncomeChart({
   }
 
   const selectedPoint = trendPoints[selectedIdx] || trendPoints[trendPoints.length - 1]
+  const leftPeak = Math.max(...series.slice(0, 4).map((s) => s.value), 0)
+  const rightPeak = Math.max(...series.slice(8, 12).map((s) => s.value), 0)
+  const avgTagOnLeft = rightPeak >= leftPeak
 
   return (
-    <div className="card mb5 year-chart-card ych-card">
+    <div className="card mb5 year-chart-card ych-card" style={{ overflowAnchor: 'none' }}>
       {/* Top row: Title + View Switcher */}
       <div className="ych-top">
         <div>
@@ -259,6 +262,7 @@ export default function AnnualIncomeChart({
       <div
         ref={plotRef}
         className="ych-plot"
+        style={{ minHeight: 190, overflowAnchor: 'none' }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -277,7 +281,12 @@ export default function AnnualIncomeChart({
             }}
             aria-hidden="true"
           >
-            <span className="ych-avg-tag">Prom. {formatCompact(avgVal)}</span>
+            <span
+              className="ych-avg-tag"
+              style={avgTagOnLeft ? { left: 0, right: 'auto' } : undefined}
+            >
+              Prom. {formatCompact(avgVal)}
+            </span>
           </div>
         )}
 
@@ -310,7 +319,15 @@ export default function AnnualIncomeChart({
                     {isSelected && m.value > 0 ? formatCompact(m.value) : ''}
                   </div>
                   <div className="bar-track">
-                    <div className="bar-fill ych-bar-fill" style={{ height: `${percent}%` }} />
+                    <div
+                      className="bar-fill ych-bar-fill"
+                      style={{
+                        height: `${percent}%`,
+                        ...(m.value > 0 && !isSelected
+                          ? { opacity: 1, boxShadow: 'inset 0 0 0 1px rgba(128, 138, 152, 0.28)' }
+                          : {}),
+                      }}
+                    />
                   </div>
                   <div className="bar-lbl">{m.month}</div>
                 </button>
@@ -388,7 +405,20 @@ export default function AnnualIncomeChart({
       {/* Legend */}
       <div className="year-chart-legend" style={{ marginTop: 16 }}>
         <span className="year-chart-chip">
-          <span className="year-chart-dot real" style={{ width: 6, height: 6, borderRadius: 9999 }} />
+          {chartMode === 'bars' ? (
+            <span
+              aria-hidden="true"
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: 9999,
+                background: 'repeating-linear-gradient(-45deg, rgba(11, 15, 20, 0.55) 0 2px, rgba(11, 15, 20, 0.14) 2px 4px)',
+                border: '1px solid rgba(128, 138, 152, 0.45)',
+              }}
+            />
+          ) : (
+            <span className="year-chart-dot real" style={{ width: 6, height: 6, borderRadius: 9999 }} />
+          )}
           Real
         </span>
         <span className="year-chart-chip">

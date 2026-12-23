@@ -3,41 +3,7 @@ import { useAppStore } from '../../../store/useAppStore'
 import { supabase } from '../../../lib/supabase'
 import { getInitials } from '../../../lib/formatUtils'
 import { IconInfo, IconMoon, IconSun } from '../../ui/Icons'
-
-function SwitchPill({ checked, dark }) {
-  const trackBg = checked ? (dark ? '#B8F200' : '#0B0F14') : 'var(--surf-3)'
-  const thumbBg = checked && dark ? '#0B0F14' : '#FFFFFF'
-  return (
-    <span
-      aria-hidden="true"
-      style={{
-        width: 44,
-        height: 26,
-        borderRadius: 9999,
-        background: trackBg,
-        position: 'relative',
-        flexShrink: 0,
-        transition: 'background 160ms cubic-bezier(0.16, 1, 0.3, 1)',
-        display: 'inline-block',
-      }}
-    >
-      <span
-        style={{
-          width: 20,
-          height: 20,
-          borderRadius: '50%',
-          background: thumbBg,
-          position: 'absolute',
-          top: 3,
-          left: 3,
-          boxShadow: '0 1px 3px rgba(11, 15, 20, 0.18)',
-          transform: checked ? 'translateX(18px)' : 'translateX(0)',
-          transition: 'transform 160ms cubic-bezier(0.16, 1, 0.3, 1)',
-        }}
-      />
-    </span>
-  )
-}
+import Switch from '../../ui/Switch'
 
 export default function C1DatosPersonales() {
   const { navigate, profile, session, setSession, navigateRoot, showToast, theme, toggleTheme, wireframeMode, toggleWireframeMode, setProfile, alerts } = useAppStore()
@@ -45,6 +11,7 @@ export default function C1DatosPersonales() {
   const totalAlerts = Object.keys(alerts || {}).length || 5
   const isDark = theme === 'dark'
   const [isEditing, setIsEditing] = useState(false)
+  const [showAppearanceInfo, setShowAppearanceInfo] = useState(false)
   const [showWireframeControl, setShowWireframeControl] = useState(false)
   const appearanceInfoTapsRef = useRef([])
   const appearanceInfoLongPressRef = useRef(null)
@@ -69,6 +36,7 @@ export default function C1DatosPersonales() {
   }
 
   const onAppearanceInfoClick = () => {
+    setShowAppearanceInfo((prev) => !prev)
     const now = Date.now()
     const next = appearanceInfoTapsRef.current.filter((t) => now - t < 3000)
     next.push(now)
@@ -107,15 +75,13 @@ export default function C1DatosPersonales() {
   }
 
   const regimenLabel = { simple: 'Régimen Simple', ordinario: 'Régimen Ordinario', unclear: 'Sin definir' }[profile.regimen] || 'Régimen Ordinario'
+  const pilaLabel = { auto: 'Automático (IBC)', manual: 'Manual', no: 'No aplica' }[profile.pila] || 'Automático (IBC)'
+  const retencionPct = profile.retencion ?? 11
 
-  const fields = [
-    { label: 'Nombre', value: profile.name || 'Sin definir' },
-    { label: 'Régimen', value: regimenLabel },
-    { label: 'Retención habitual', value: `${profile.retencion ?? 11}%` },
-    { label: 'PILA', value: { auto: 'Automático (IBC)', manual: 'Manual', no: 'No aplica' }[profile.pila] || 'Automático (IBC)' },
-    { label: 'Declarante de renta', value: profile.es_declarante ? 'Sí (reserva activa)' : 'No (por umbral automático)' },
-    { label: 'Email', value: session?.user?.email || 'Pendiente por conectar' },
+  const fiscalDetails = [
     { label: 'NIT / Cédula', value: profile.document || 'Pendiente' },
+    { label: 'Cotización PILA', value: pilaLabel },
+    { label: 'Declarante de renta', value: profile.es_declarante ? 'Sí (reserva activa)' : 'No (umbral automático)' },
   ]
 
   const handleSignOut = async () => {
@@ -146,7 +112,7 @@ export default function C1DatosPersonales() {
   }
 
   return (
-    <div className="q-body-inner">
+    <div className="q-body-inner" style={{ paddingTop: 12 }}>
       {isEditing ? (
         <div style={{ padding: '4px 2px 0' }}>
           <div
@@ -179,65 +145,95 @@ export default function C1DatosPersonales() {
         </div>
       ) : (
         <div className="hero-card">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-            <div
-              aria-hidden="true"
-              style={{
-                width: 54,
-                height: 54,
-                borderRadius: 18,
-                background: '#B8F200',
-                color: '#0B0F14',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: 18,
-                fontWeight: 700,
-                letterSpacing: '-0.02em',
-                flexShrink: 0,
-              }}
-            >
-              {getInitials(profile.name)}
-            </div>
-            <div style={{ minWidth: 0, flex: 1 }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0, flex: 1 }}>
               <div
+                aria-hidden="true"
                 style={{
-                  fontSize: 'var(--type-title-lg)',
+                  width: 54,
+                  height: 54,
+                  borderRadius: 18,
+                  background: '#B8F200',
+                  color: '#0B0F14',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: 18,
                   fontWeight: 700,
-                  letterSpacing: '-0.025em',
-                  color: '#FFFFFF',
-                  lineHeight: 1.2,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
+                  letterSpacing: '-0.02em',
+                  flexShrink: 0,
                 }}
               >
-                {profile.name || 'Sin definir'}
+                {getInitials(profile.name)}
               </div>
-              {session?.user?.email && (
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div
+                  style={{
+                    fontSize: 'var(--type-title-lg)',
+                    fontWeight: 700,
+                    letterSpacing: '-0.025em',
+                    color: '#FFFFFF',
+                    lineHeight: 1.2,
+                    overflowWrap: 'anywhere',
+                    wordBreak: 'break-word',
+                  }}
+                >
+                  {profile.name || 'Sin definir'}
+                </div>
                 <div
                   style={{
                     fontSize: 'var(--type-label)',
-                    color: 'rgba(255, 255, 255, 0.66)',
-                    marginTop: 2,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
+                    color: 'rgba(255, 255, 255, 0.72)',
+                    marginTop: 3,
+                    overflowWrap: 'anywhere',
+                    wordBreak: 'break-word',
                   }}
                 >
-                  {session.user.email}
+                  {session?.user?.email || 'Pendiente por conectar'}
                 </div>
-              )}
-              <span className="hero-year-tag" style={{ display: 'inline-block', marginTop: 8 }}>
-                {regimenLabel}
-              </span>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={() => setIsEditing(true)}
+              aria-label="Editar perfil"
+              style={{
+                flexShrink: 0,
+                padding: '6px 13px',
+                borderRadius: 9999,
+                background: 'rgba(255, 255, 255, 0.14)',
+                border: '1px solid rgba(255, 255, 255, 0.22)',
+                color: '#FFFFFF',
+                fontSize: 'var(--type-meta)',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              Editar
+            </button>
+          </div>
+          <div style={{ marginTop: 14, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                padding: '4px 11px',
+                borderRadius: 9999,
+                background: 'rgba(184, 242, 0, 0.16)',
+                border: '1px solid rgba(184, 242, 0, 0.28)',
+                color: '#B8F200',
+                fontSize: 'var(--type-meta)',
+                fontWeight: 600,
+              }}
+            >
+              {regimenLabel} · {retencionPct}%
+            </span>
           </div>
         </div>
       )}
 
-      <div className="card" style={{ padding: isEditing ? '20px 18px' : '6px 18px' }}>
-        {isEditing ? (
+      {isEditing ? (
+        <div className="card" style={{ padding: '20px 18px', border: '1px solid var(--border)' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div>
               <label style={fieldLabelStyle}>Nombre</label>
@@ -301,196 +297,245 @@ export default function C1DatosPersonales() {
                   </p>
                 </div>
                 <span style={{ marginTop: 2 }}>
-                  <SwitchPill checked={form.es_declarante} dark={isDark} />
+                  <Switch checked={form.es_declarante} />
                 </span>
               </button>
             </div>
           </div>
-        ) : (
-          fields.map((f, i) => (
-            <div key={f.label} className="tx-drow" style={{ borderBottom: 'none', position: 'relative' }}>
-              <span className="tx-drow-l">{f.label}</span>
-              <span className="tx-drow-v">{f.value}</span>
-              {i < fields.length - 1 && (
-                <div
-                  aria-hidden="true"
-                  style={{
-                    position: 'absolute',
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    height: 1,
-                    background: 'var(--border)',
-                  }}
-                />
-              )}
-            </div>
-          ))
-        )}
-      </div>
-
-      {!isEditing && (
-        <div className="tx-list" style={{ overflow: 'hidden' }}>
-          <button
-            type="button"
-            className="tx-row compact-row"
-            style={{ width: '100%', textAlign: 'left', background: 'transparent', border: 'none', borderBottom: 'none', position: 'relative' }}
-            onClick={() => navigate('C2')}
-          >
-            <div
-              aria-hidden="true"
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: 12,
-                background: 'rgba(217, 119, 6, 0.12)',
-                color: '#D97706',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-              }}
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9" />
-                <path d="M13.73 21a2 2 0 01-3.46 0" />
-              </svg>
-            </div>
-            <div className="tx-info compact-row-info">
-              <div className="tx-name compact-row-name">Alertas y notificaciones</div>
-              <div className="tx-sub compact-row-sub">{activeAlerts} de {totalAlerts} activas</div>
-            </div>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#87909E" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M9 18l6-6-6-6" />
-            </svg>
-            <div
-              aria-hidden="true"
-              style={{
-                position: 'absolute',
-                left: 68,
-                right: 16,
-                bottom: 0,
-                height: 1,
-                background: 'var(--border)',
-              }}
-            />
-          </button>
-
-          <button
-            type="button"
-            className="tx-row compact-row"
-            style={{ width: '100%', textAlign: 'left', background: 'transparent', border: 'none', borderBottom: 'none' }}
-            onClick={() => navigate('C3')}
-          >
-            <div
-              aria-hidden="true"
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: 12,
-                background: 'rgba(22, 163, 74, 0.12)',
-                color: 'var(--fin-income)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-              }}
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="3" y="10" width="2" height="8" />
-                <rect x="7" y="10" width="2" height="8" />
-                <rect x="11" y="10" width="2" height="8" />
-                <rect x="15" y="10" width="2" height="8" />
-                <rect x="19" y="10" width="2" height="8" />
-                <polygon points="12 2 2 9 22 9" />
-                <rect x="2" y="18" width="20" height="3" />
-              </svg>
-            </div>
-            <div className="tx-info compact-row-info">
-              <div className="tx-name compact-row-name">Cuentas conectadas</div>
-              <div className="tx-sub compact-row-sub">Bancos y billeteras</div>
-            </div>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#87909E" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M9 18l6-6-6-6" />
-            </svg>
-          </button>
         </div>
-      )}
-
-      {!isEditing && (
-        <div className="card" style={{ padding: '16px 18px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <div className="card-title" style={{ color: 'var(--txt)' }}>Apariencia</div>
-              <button
-                type="button"
-                aria-label="Más información sobre apariencia"
-                title="Cambia entre modo claro y oscuro. Mantén pulsado o toca 5 veces para opciones de vista."
-                style={{
-                  width: 28,
-                  height: 28,
-                  borderRadius: 9999,
-                  border: 'none',
-                  background: 'var(--surf-2)',
-                  color: 'var(--txt-m)',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                }}
-                onClick={onAppearanceInfoClick}
-                onPointerDown={onAppearanceInfoPointerDown}
-                onPointerUp={onAppearanceInfoPointerUp}
-                onPointerCancel={onAppearanceInfoPointerUp}
-                onPointerLeave={onAppearanceInfoPointerUp}
-              >
-                <IconInfo />
-              </button>
-            </div>
+      ) : (
+        <>
+          {/* iOS-style grouped action cards: Alertas & Cuentas conectadas */}
+          <div className="tx-list" style={{ overflow: 'hidden', border: '1px solid var(--border)' }}>
             <button
               type="button"
-              className="btn btn-secondary btn-sm"
-              style={{ minWidth: 132 }}
-              onClick={toggleTheme}
-              aria-label="Cambiar tema"
+              className="tx-row compact-row"
+              style={{ width: '100%', textAlign: 'left', background: 'transparent', border: 'none', borderBottom: 'none', padding: '14px 18px', position: 'relative' }}
+              onClick={() => navigate('C2')}
             >
-              {theme === 'light' ? <IconMoon /> : <IconSun />}
-              {theme === 'light' ? 'Modo oscuro' : 'Modo claro'}
-            </button>
-          </div>
-          {showWireframeControl && (
-            <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={wireframeMode}
-                onClick={toggleWireframeMode}
+              <div
+                aria-hidden="true"
                 style={{
-                  width: '100%',
+                  width: 40,
+                  height: 40,
+                  borderRadius: 12,
+                  background: 'rgba(217, 119, 6, 0.12)',
+                  color: isDark ? '#FBBF24' : '#B45309',
                   display: 'flex',
                   alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 14,
-                  padding: 0,
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                  <path d="M13.73 21a2 2 0 01-3.46 0" />
+                </svg>
+              </div>
+              <div className="tx-info compact-row-info">
+                <div className="tx-name compact-row-name">Alertas y notificaciones</div>
+                <div className="tx-sub compact-row-sub">{activeAlerts} de {totalAlerts} activas</div>
+              </div>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--txt-m)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M9 18l6-6-6-6" />
+              </svg>
+              <div
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  left: 70,
+                  right: 18,
+                  bottom: 0,
+                  height: 1,
+                  background: 'var(--border)',
+                }}
+              />
+            </button>
+
+            <button
+              type="button"
+              className="tx-row compact-row"
+              style={{ width: '100%', textAlign: 'left', background: 'transparent', border: 'none', borderBottom: 'none', padding: '14px 18px' }}
+              onClick={() => navigate('C3')}
+            >
+              <div
+                aria-hidden="true"
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 12,
+                  background: 'var(--fin-income-dim)',
+                  color: 'var(--fin-income)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="3" y="10" width="2" height="8" />
+                  <rect x="7" y="10" width="2" height="8" />
+                  <rect x="11" y="10" width="2" height="8" />
+                  <rect x="15" y="10" width="2" height="8" />
+                  <rect x="19" y="10" width="2" height="8" />
+                  <polygon points="12 2 2 9 22 9" />
+                  <rect x="2" y="18" width="20" height="3" />
+                </svg>
+              </div>
+              <div className="tx-info compact-row-info">
+                <div className="tx-name compact-row-name">Cuentas conectadas</div>
+                <div className="tx-sub compact-row-sub">Bancos y billeteras</div>
+              </div>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--txt-m)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M9 18l6-6-6-6" />
+              </svg>
+            </button>
+          </div>
+
+          {/* Apariencia grouped card */}
+          <div className="card" style={{ padding: '16px 18px', border: '1px solid var(--border)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div className="card-title" style={{ color: 'var(--txt)' }}>Apariencia</div>
+                <button
+                  type="button"
+                  aria-label="Más información sobre apariencia"
+                  aria-expanded={showAppearanceInfo}
+                  title="Cambia entre modo claro y oscuro. Mantén pulsado o toca 5 veces para opciones de vista."
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: 9999,
+                    border: 'none',
+                    background: 'var(--surf-2)',
+                    color: 'var(--txt-m)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                  }}
+                  onClick={onAppearanceInfoClick}
+                  onPointerDown={onAppearanceInfoPointerDown}
+                  onPointerUp={onAppearanceInfoPointerUp}
+                  onPointerCancel={onAppearanceInfoPointerUp}
+                  onPointerLeave={onAppearanceInfoPointerUp}
+                >
+                  <IconInfo />
+                </button>
+              </div>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                style={{ minWidth: 132 }}
+                onClick={toggleTheme}
+                aria-label="Cambiar tema"
+              >
+                {theme === 'light' ? <IconMoon /> : <IconSun />}
+                {theme === 'light' ? 'Modo oscuro' : 'Modo claro'}
+              </button>
+            </div>
+            {showAppearanceInfo && (
+              <p style={{ margin: '10px 0 0', fontSize: 'var(--type-label)', color: 'var(--txt-m)', lineHeight: 1.45 }}>
+                Cambia entre modo claro y oscuro según tu preferencia. Tu elección se guarda en este dispositivo.
+              </p>
+            )}
+            {showWireframeControl && (
+              <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={wireframeMode}
+                  onClick={toggleWireframeMode}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 14,
+                    padding: 0,
+                    background: 'transparent',
+                    border: 'none',
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: 'var(--type-body-strong)', fontWeight: 600, color: 'var(--txt)' }}>
+                      Vista wireframe
+                    </div>
+                    <div style={{ fontSize: 'var(--type-label)', color: 'var(--txt-m)', marginTop: 2, lineHeight: 1.4 }}>
+                      Estructura monocroma y bordes guía. La preferencia se guarda en este dispositivo.
+                    </div>
+                  </div>
+                  <Switch checked={wireframeMode} />
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* NIT / PILA grouped details card */}
+          <div className="card" style={{ padding: '14px 18px 6px', border: '1px solid var(--border)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+              <div className="card-title" style={{ color: 'var(--txt)' }}>Detalles NIT y PILA</div>
+              <button
+                type="button"
+                onClick={() => setIsEditing(true)}
+                style={{
                   background: 'transparent',
                   border: 'none',
-                  textAlign: 'left',
+                  padding: '2px 4px',
+                  fontSize: 'var(--type-meta)',
+                  fontWeight: 600,
+                  color: 'var(--txt-m)',
                   cursor: 'pointer',
                 }}
               >
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: 'var(--type-body-strong)', fontWeight: 600, color: 'var(--txt)' }}>
-                    Vista wireframe
-                  </div>
-                  <div style={{ fontSize: 'var(--type-label)', color: 'var(--txt-m)', marginTop: 2, lineHeight: 1.4 }}>
-                    Estructura monocroma y bordes guía. La preferencia se guarda en este dispositivo.
-                  </div>
-                </div>
-                <SwitchPill checked={wireframeMode} dark={isDark} />
+                Actualizar
               </button>
             </div>
-          )}
-        </div>
+            {fiscalDetails.map((f, i) => (
+              <div key={f.label} className="tx-drow" style={{ borderBottom: 'none', position: 'relative' }}>
+                <span className="tx-drow-l">{f.label}</span>
+                {f.label === 'NIT / Cédula' && !profile.document ? (
+                  <button
+                    type="button"
+                    onClick={() => setIsEditing(true)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      padding: '4px 10px',
+                      borderRadius: 9999,
+                      border: '1px solid var(--fin-reserve-border, rgba(217, 119, 6, 0.28))',
+                      background: 'var(--fin-reserve-dim, rgba(217, 119, 6, 0.12))',
+                      color: 'var(--fin-reserve, #D97706)',
+                      fontSize: 'var(--type-meta)',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Pendiente · Agregar
+                  </button>
+                ) : (
+                  <span className="tx-drow-v">{f.value}</span>
+                )}
+                {i < fiscalDetails.length - 1 && (
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      height: 1,
+                      background: 'var(--border)',
+                    }}
+                  />
+                )}
+              </div>
+            ))}
+          </div>
+        </>
       )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -500,24 +545,21 @@ export default function C1DatosPersonales() {
             <button type="button" className="btn btn-ghost btn-full" onClick={handleCancel}>Cancelar</button>
           </>
         ) : (
-          <>
-            <button type="button" className="btn btn-secondary btn-full" onClick={() => setIsEditing(true)}>Editar datos</button>
-            <button
-              type="button"
-              className="btn btn-full"
-              style={{
-                height: 50,
-                background: 'rgba(239, 68, 68, 0.10)',
-                color: isDark ? '#F87171' : '#DC2626',
-                border: 'none',
-                fontWeight: 600,
-                fontSize: 'var(--type-body-strong)',
-              }}
-              onClick={handleSignOut}
-            >
-              Cerrar sesión
-            </button>
-          </>
+          <button
+            type="button"
+            className="btn btn-full"
+            style={{
+              height: 50,
+              background: 'rgba(239, 68, 68, 0.10)',
+              color: isDark ? '#F87171' : '#DC2626',
+              border: 'none',
+              fontWeight: 600,
+              fontSize: 'var(--type-body-strong)',
+            }}
+            onClick={handleSignOut}
+          >
+            Cerrar sesión
+          </button>
         )}
       </div>
     </div>

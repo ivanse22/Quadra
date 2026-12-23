@@ -156,6 +156,10 @@
   --cal-selected-bg: var(--volt);
   --cal-selected-fg: var(--volt-on);
   --fin-renta-bar:   #64748B;
+  --surf-lime:       #F4F8E6;
+  --surf-lime-border:rgba(184, 242, 0, 0.34);
+  --surf-slate:      #EEF3F8;
+  --card-specular:   inset 0 1px 0 rgba(255, 255, 255, 0.72);
 }
 
 /* ── Dark mode ── */
@@ -190,4 +194,8 @@
   --dock-pill-bg:    var(--volt);
   --dock-pill-fg:    var(--volt-on);
   --fin-renta-bar:   #94A3B8;
+  --surf-lime:       rgba(184, 242, 0, 0.08);
+  --surf-lime-border:rgba(184, 242, 0, 0.20);
+  --surf-slate:      rgba(148, 163, 184, 0.08);
+  --card-specular:   inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }

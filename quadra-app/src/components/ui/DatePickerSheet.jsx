@@ -14,9 +14,12 @@ const buildCalendarGrid = (year, monthIndex) => {
   const firstOfMonth = new Date(year, monthIndex, 1)
   // Monday = 0 ... Sunday = 6
   const startOffset = (firstOfMonth.getDay() + 6) % 7
+  const daysInMonth = new Date(year, monthIndex + 1, 0).getDate()
+  const totalWeeks = Math.ceil((startOffset + daysInMonth) / 7)
+  const totalCells = totalWeeks * 7
   const gridStart = new Date(year, monthIndex, 1 - startOffset)
   const cells = []
-  for (let i = 0; i < 42; i++) {
+  for (let i = 0; i < totalCells; i++) {
     const d = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i)
     cells.push({
       date: d,
@@ -163,25 +166,26 @@ export default function DatePickerSheet({
 
   const portalTarget = document.querySelector('.q-phone') || document.body
 
-  const handleTouchStart = (e) => {
-    if (!e.touches?.length) return
-    dragRef.current = { startY: e.touches[0].clientY, startTime: Date.now() }
+  const handlePointerDown = (e) => {
+    if (e.button && e.button !== 0) return
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+    dragRef.current = { startY: e.clientY, startTime: Date.now(), pointerId: e.pointerId }
     if (sheetRef.current) sheetRef.current.style.transition = 'none'
   }
 
-  const handleTouchMove = (e) => {
-    if (dragRef.current.startY === null || !e.touches?.length) return
-    const dy = Math.max(0, e.touches[0].clientY - dragRef.current.startY)
+  const handlePointerMove = (e) => {
+    if (dragRef.current.startY === null || dragRef.current.pointerId !== e.pointerId) return
+    const dy = Math.max(0, e.clientY - dragRef.current.startY)
     if (sheetRef.current) sheetRef.current.style.transform = `translateY(${dy}px)`
     if (overlayRef.current) overlayRef.current.style.opacity = `${Math.max(0.2, 1 - dy / 320)}`
   }
 
-  const handleTouchEnd = (e) => {
-    if (dragRef.current.startY === null) return
-    const endY = e.changedTouches?.[0]?.clientY ?? dragRef.current.startY
-    const dy = Math.max(0, endY - dragRef.current.startY)
+  const handlePointerUp = (e) => {
+    if (dragRef.current.startY === null || dragRef.current.pointerId !== e.pointerId) return
+    e.currentTarget.releasePointerCapture?.(e.pointerId)
+    const dy = Math.max(0, e.clientY - dragRef.current.startY)
     const elapsed = Math.max(1, Date.now() - dragRef.current.startTime)
-    dragRef.current = { startY: null, startTime: null }
+    dragRef.current = { startY: null, startTime: null, pointerId: null }
     if (dy > 90 || dy / elapsed > 0.6) {
       requestClose()
       return
@@ -236,34 +240,28 @@ export default function DatePickerSheet({
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        style={{ maxHeight: '82%', overflowY: 'auto', paddingTop: 8 }}
       >
         <div
           className="filter-sheet-handle-wrap"
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          style={{ touchAction: 'none' }}
         >
-          <div className="filter-sheet-handle" />
+          <div className="filter-sheet-handle" style={{ marginBottom: 8 }} />
         </div>
 
-        <div className="q-cal-head">
+        <div className="q-cal-head" style={{ marginBottom: 8 }}>
           <div>
             <div className="filter-sheet-title" style={{ marginBottom: 2 }}>{title}</div>
             <div className="q-cal-subtitle">{subtitleLabel}</div>
           </div>
-          {mode === 'date' && (
-            <button
-              type="button"
-              className="q-cal-today-link"
-              onClick={() => selectQuickDate(todayStr)}
-            >
-              Hoy
-            </button>
-          )}
         </div>
 
         {mode === 'date' && (
-          <div className="q-cal-quick">
+          <div className="q-cal-quick" style={{ marginBottom: 10 }}>
             {[
               { label: 'Hoy', val: todayStr },
               { label: 'Ayer', val: yesterdayStr },
@@ -281,12 +279,13 @@ export default function DatePickerSheet({
           </div>
         )}
 
-        <div className="q-cal-nav">
+        <div className="q-cal-nav" style={{ marginBottom: 6 }}>
           {pickingMonth ? (
             <>
               <button
                 type="button"
                 className="q-cal-nav-btn"
+                style={{ width: 34, height: 34 }}
                 onClick={() => setViewYear((y) => y - 1)}
                 aria-label="Año anterior"
               >
@@ -303,6 +302,7 @@ export default function DatePickerSheet({
               <button
                 type="button"
                 className="q-cal-nav-btn"
+                style={{ width: 34, height: 34 }}
                 onClick={() => setViewYear((y) => y + 1)}
                 aria-label="Año siguiente"
               >
@@ -314,6 +314,7 @@ export default function DatePickerSheet({
               <button
                 type="button"
                 className="q-cal-nav-btn"
+                style={{ width: 34, height: 34 }}
                 onClick={() => stepMonth(-1)}
                 aria-label="Mes anterior"
               >
@@ -330,6 +331,7 @@ export default function DatePickerSheet({
               <button
                 type="button"
                 className="q-cal-nav-btn"
+                style={{ width: 34, height: 34 }}
                 onClick={() => stepMonth(1)}
                 aria-label="Mes siguiente"
               >
@@ -375,12 +377,13 @@ export default function DatePickerSheet({
             <div className="q-cal-grid">
               {cells.map((cell) => {
                 const isSelected = cell.value === draftValue
-                const isToday = cell.value === todayStr
+                const isToday = cell.inMonth && cell.value === todayStr
                 return (
                   <button
                     key={cell.value}
                     type="button"
-                    className={`q-cal-day${cell.inMonth ? '' : ' is-outside'}${isToday ? ' is-today' : ''}${isSelected ? ' is-selected' : ''}`}
+                    className={`q-cal-day${cell.inMonth ? '' : ' is-outside'}${isToday && !isSelected ? ' is-today' : ''}${isSelected ? ' is-selected' : ''}`}
+                    style={{ height: 34 }}
                     onClick={() => {
                       setDraftValue(cell.value)
                       if (!cell.inMonth) {
@@ -389,6 +392,7 @@ export default function DatePickerSheet({
                       }
                     }}
                     aria-pressed={isSelected}
+                    aria-current={isToday ? 'date' : undefined}
                   >
                     {cell.day}
                   </button>
@@ -398,7 +402,7 @@ export default function DatePickerSheet({
           </>
         )}
 
-        <div className="filter-sheet-footer" style={{ marginTop: 14 }}>
+        <div className="filter-sheet-footer" style={{ marginTop: 10 }}>
           <button type="button" className="btn btn-ghost" onClick={requestClose}>
             Cancelar
           </button>

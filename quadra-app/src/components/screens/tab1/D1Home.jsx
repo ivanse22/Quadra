@@ -1,25 +1,32 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useAppStore } from '../../../store/useAppStore'
 import { getPaymentDateLabel } from '../../../lib/dateUtils'
-import { formatCompact, formatExact, getInitials, getAvatarStyle } from '../../../lib/formatUtils'
+import { formatCompact, formatExact } from '../../../lib/formatUtils'
 import DistributionBar from '../../ui/DistributionBar'
 import StatusCard from '../../ui/StatusCard'
 import '../../../styles/home-concept.css'
 
 function useCountUp(target, duration = 650) {
-  const [value, setValue] = useState(0)
+  const [value, setValue] = useState(target)
+  const valueRef = useRef(target)
+
   useEffect(() => {
+    const from = valueRef.current
+    if (from === target) return
     let frame
     const start = performance.now()
     const step = (now) => {
       const t = Math.min(1, (now - start) / duration)
       const eased = 1 - Math.pow(1 - t, 3)
-      setValue(target * eased)
+      const next = from + (target - from) * eased
+      valueRef.current = next
+      setValue(next)
       if (t < 1) frame = requestAnimationFrame(step)
     }
     frame = requestAnimationFrame(step)
     return () => cancelAnimationFrame(frame)
   }, [target, duration])
+
   return value
 }
 
@@ -30,27 +37,40 @@ const haptic = (ms = 8) => {
 function TxRow({ payment, onClick, hideBalance }) {
   const isPila = payment.type === 'pila'
   const isIncome = payment.disponible > 0 && !isPila
+  const isFx = isIncome && payment.currency && payment.currency !== 'COP'
   const sign = isIncome ? '+' : '-'
   const abs = Math.abs(isIncome ? payment.gross : payment.pila)
   const disp = Math.abs(payment.disponible)
   const metaLabel = isIncome
     ? `Disponible ${formatCompact(disp)}`
     : 'Usa tu saldo disponible'
-  const avatarTone = getAvatarStyle(payment.client)
+
+  const dirStyle = isPila
+    ? { background: 'rgba(217, 119, 6, 0.12)', color: 'var(--fin-reserve)' }
+    : isFx
+      ? { background: 'rgba(14, 165, 233, 0.12)', color: '#0284C7' }
+      : { background: 'rgba(22, 163, 74, 0.12)', color: 'var(--fin-income)' }
 
   return (
     <button type="button" className="d1c-tx-row" onClick={onClick}>
-      <span
-        className={`d1c-tx-avatar ${isPila ? 'is-pila' : ''}`}
-        style={isPila ? undefined : { background: avatarTone.bg, color: avatarTone.fg }}
-      >
+      <span className="d1c-tx-avatar" style={dirStyle} aria-hidden="true">
         {isPila ? (
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-            <path d="m9 12 2 2 4-4" />
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="7" y1="17" x2="17" y2="7" />
+            <polyline points="7 7 17 7 17 17" />
+          </svg>
+        ) : isFx ? (
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="17 1 21 5 17 9" />
+            <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+            <polyline points="7 23 3 19 7 15" />
+            <path d="M21 13v2a4 4 0 0 1-4 4H3" />
           </svg>
         ) : (
-          getInitials(payment.client)
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="17" y1="7" x2="7" y2="17" />
+            <polyline points="17 17 7 17 7 7" />
+          </svg>
         )}
       </span>
 
@@ -397,62 +417,26 @@ export default function D1Home() {
         )}
       </section>
 
-      {/* 2. 4 crisp quick actions (squircle Apple/Revolut style) */}
+      {/* 2. 2 spacious pill quick actions */}
       <div className="d1c-actions">
-        <button type="button" className="d1c-action" onClick={() => navigate('I2')}>
-          <span className="d1c-action-circle is-primary">
-            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="12" y1="5" x2="12" y2="19" />
-              <line x1="5" y1="12" x2="19" y2="12" />
-            </svg>
-          </span>
-          <span className="d1c-action-label">Registrar</span>
+        <button type="button" className="d1c-action-pill is-primary" onClick={() => navigate('I2')}>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+          <span>Registrar pago</span>
         </button>
-        <button type="button" className="d1c-action" onClick={() => navigate('D3')}>
-          <span className="d1c-action-circle">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-              <path d="m9 12 2 2 4-4" />
-            </svg>
-          </span>
-          <span className="d1c-action-label">Pagar PILA</span>
-        </button>
-        <button type="button" className="d1c-action" onClick={() => navigate('D4')}>
-          <span className="d1c-action-circle">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11M8 14v3M12 14v3M16 14v3" />
-            </svg>
-          </span>
-          <span className="d1c-action-label">Renta</span>
-        </button>
-        <button type="button" className="d1c-action" onClick={() => navigate('D2')}>
-          <span className="d1c-action-circle">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M21.21 15.89A10 10 0 1 1 8 2.83" />
-              <path d="M22 12A10 10 0 0 0 12 2v10z" />
-            </svg>
-          </span>
-          <span className="d1c-action-label">Desglose</span>
+        <button type="button" className="d1c-action-pill" onClick={() => navigate('D3')}>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <path d="m9 12 2 2 4-4" />
+          </svg>
+          <span>Pagar PILA</span>
         </button>
       </div>
 
-      {/* 3. 3 equal Pockets (opens quick-detail bottom sheet) */}
-      <div className="d1c-pockets-grid" aria-label="Bolsillos de tu dinero">
-        <button type="button" className="d1c-pocket" onClick={() => openPocketSheet('disp')}>
-          <div className="d1c-pocket-head">
-            <span className="d1c-pocket-icon" style={{ background: dispTone.bg, color: dispTone.fg }}>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="2" y="5" width="20" height="14" rx="2" />
-                <line x1="2" y1="10" x2="22" y2="10" />
-              </svg>
-            </span>
-            <span className="d1c-pocket-pct">{Math.round(pct(dispVal))}%</span>
-          </div>
-          <div>
-            <div className="d1c-pocket-name">Disponible</div>
-            <div className={`d1c-pocket-val d1c-blur-val ${hideBalance ? 'is-blurred' : ''}`}>{formatCompact(dispVal)}</div>
-          </div>
-        </button>
+      {/* 3. Reserved Obligations Pockets (PILA & Renta) */}
+      <div className="d1c-pockets-grid" aria-label="Lo que tienes apartado">
 
         <button type="button" className="d1c-pocket" onClick={() => openPocketSheet('pila')}>
           <div className="d1c-pocket-head">
@@ -463,9 +447,12 @@ export default function D1Home() {
             </span>
             <span className="d1c-pocket-pct">{Math.round(pct(pilaVal))}%</span>
           </div>
-          <div>
-            <div className="d1c-pocket-name">PILA</div>
-            <div className={`d1c-pocket-val d1c-blur-val ${hideBalance ? 'is-blurred' : ''}`}>{formatCompact(pilaVal)}</div>
+          <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 6 }}>
+            <div>
+              <div className="d1c-pocket-name">PILA</div>
+              <div className={`d1c-pocket-val d1c-blur-val ${hideBalance ? 'is-blurred' : ''}`}>{formatCompact(pilaVal)}</div>
+            </div>
+            <span className="d1c-bento-arrow" aria-hidden="true">›</span>
           </div>
         </button>
 
@@ -478,9 +465,12 @@ export default function D1Home() {
             </span>
             <span className="d1c-pocket-pct">{Math.round(pct(rentaVal))}%</span>
           </div>
-          <div>
-            <div className="d1c-pocket-name">Renta</div>
-            <div className={`d1c-pocket-val d1c-blur-val ${hideBalance ? 'is-blurred' : ''}`}>{formatCompact(rentaVal)}</div>
+          <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 6 }}>
+            <div>
+              <div className="d1c-pocket-name">Renta</div>
+              <div className={`d1c-pocket-val d1c-blur-val ${hideBalance ? 'is-blurred' : ''}`}>{formatCompact(rentaVal)}</div>
+            </div>
+            <span className="d1c-bento-arrow" aria-hidden="true">›</span>
           </div>
         </button>
       </div>
@@ -499,7 +489,7 @@ export default function D1Home() {
               <svg width="26" height="26" viewBox="0 0 28 28">
                 <circle cx="14" cy="14" r="10.5" fill="none" stroke="rgba(217,119,6,0.22)" strokeWidth="2.8" />
                 <circle
-                  cx="14" cy="14" r="10.5" fill="none" stroke="#D97706" strokeWidth="2.8"
+                  cx="14" cy="14" r="10.5" fill="none" stroke="var(--fin-reserve)" strokeWidth="2.8"
                   strokeLinecap="round"
                   strokeDasharray={`${2 * Math.PI * 10.5}`}
                   strokeDashoffset={`${2 * Math.PI * 10.5 * (1 - Math.min(1, Math.max(0.12, pct(pilaVal) / 100)))}`}
@@ -571,7 +561,7 @@ export default function D1Home() {
         </button>
 
         <button type="button" className="d1c-kpi-card" onClick={() => navigate('D4')}>
-          <div className="d1c-kpi-lbl">Para tu renta</div>
+          <div className="d1c-kpi-lbl">Reserva fiscal</div>
           <div className={`d1c-kpi-val d1c-blur-val ${hideBalance ? 'is-blurred' : ''}`}>
             {formatCompact(rentaVal + pilaVal)}
           </div>

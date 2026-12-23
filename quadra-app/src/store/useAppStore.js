@@ -518,6 +518,11 @@ export const useAppStore = create(
       clearNotifications: () => set({ notifications: [] }),
       setNotifDrawerOpen: (v) => set({ notifDrawerOpen: v }),
 
+      // ── I1 Search toggle from Header ─────────────────────────────
+      i1SearchOpen: false,
+      toggleI1Search: () => set(state => ({ i1SearchOpen: !state.i1SearchOpen })),
+      setI1SearchOpen: (v) => set({ i1SearchOpen: v }),
+
       // ── Maze flags ───────────────────────────────────────────────
       mazePilaPaid: false,
       setMazePilaPaid: (v) => set({ mazePilaPaid: v }),

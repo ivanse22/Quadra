@@ -5,7 +5,7 @@ import { formatShortMonthDay } from '../../../lib/dateUtils'
 import { DIAN_DATES } from '../../../lib/notifications'
 import { useCountUp } from '../../../lib/useCountUp'
 import AnnualIncomeChart from '../../ui/AnnualIncomeChart'
-import { IconCalendar, IconChevronRight, IconShield, IconTrendingUp } from '../../ui/Icons'
+import { IconCalendar, IconTrendingUp } from '../../ui/Icons'
 
 const MONTH_LABELS_SHORT = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
 
@@ -102,7 +102,7 @@ export default function A1Anual() {
             <span className="hero-year-progress-lbl">
               Meses activos: {mesesActivosCount}/12
             </span>
-            <span className="hero-year-progress-meta">
+            <span className="hero-year-progress-meta" style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
               {MONTH_LABELS_SHORT[currentMonth]} · {yearPct}% del año
             </span>
           </div>
@@ -193,41 +193,69 @@ export default function A1Anual() {
         }}
       />
 
-      {/* Enriched Tools Group */}
+      {/* Bento 2x2 Tools Grid */}
       <div className="cta-group mb5">
         <div className="cta-group-label">Herramientas</div>
 
-        <button type="button" className="year-projection-cta year-projection-cta--compact a1-tool-row" onClick={() => navigate('A6')}>
-          <span className="a1-tool-icon a1-tool-icon--volt" aria-hidden="true">
-            <IconTrendingUp />
-          </span>
-          <span className="year-projection-cta-title">Proyectar mi ingreso</span>
-          <span className="a1-tool-meta">Simulador</span>
-          <span className="a1-tool-chev" aria-hidden="true"><IconChevronRight /></span>
-        </button>
+        <div className="a1-bento-grid">
+          <button type="button" className="a1-bento-tile is-lime" onClick={() => navigate('A6')}>
+            <div className="a1-bento-top">
+              <span className="a1-tool-icon a1-tool-icon--volt" aria-hidden="true">
+                <IconTrendingUp />
+              </span>
+              <span className="d1c-bento-arrow" aria-hidden="true">›</span>
+            </div>
+            <div>
+              <div className="a1-bento-title">Proyectar ingreso</div>
+              <div className="a1-bento-meta">Simulador</div>
+            </div>
+          </button>
 
-        <button type="button" className="year-projection-cta year-projection-cta--compact a1-tool-row" onClick={() => navigate('D4')}>
-          <span className="a1-tool-icon a1-tool-icon--amber" aria-hidden="true">
-            <IconShield />
-          </span>
-          <span className="year-projection-cta-title">Reserva para renta</span>
-          <span className="a1-tool-meta">{reservaRentaVal > 0 ? formatCompact(reservaRentaVal) : 'Activa'}</span>
-          <span className="a1-tool-chev" aria-hidden="true"><IconChevronRight /></span>
-        </button>
+          <button type="button" className="a1-bento-tile" onClick={() => navigate('D4')}>
+            <div className="a1-bento-top">
+              <span className="a1-tool-icon a1-tool-icon--amber" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11" /></svg>
+              </span>
+              <span className="d1c-bento-arrow" aria-hidden="true">›</span>
+            </div>
+            <div>
+              <div className="a1-bento-title">Reserva renta</div>
+              <div className="a1-bento-meta">{reservaRentaVal > 0 ? formatCompact(reservaRentaVal) : 'Activa'}</div>
+            </div>
+          </button>
 
-        <button type="button" className="year-projection-cta year-projection-cta--compact a1-tool-row" onClick={() => navigate('A8')}>
-          <span className="a1-tool-icon a1-tool-icon--slate" aria-hidden="true">
-            <IconCalendar />
-          </span>
-          <span className="year-projection-cta-title">Calendario tributario</span>
-          <span className="a1-tool-meta">{nextDianLabel}</span>
-          <span className="a1-tool-chev" aria-hidden="true"><IconChevronRight /></span>
-        </button>
+          <button type="button" className="a1-bento-tile" onClick={() => navigate('A8')}>
+            <div className="a1-bento-top">
+              <span className="a1-tool-icon a1-tool-icon--slate" aria-hidden="true">
+                <IconCalendar />
+              </span>
+              <span className="d1c-bento-arrow" aria-hidden="true">›</span>
+            </div>
+            <div>
+              <div className="a1-bento-title">Calendario DIAN</div>
+              <div className="a1-bento-meta">{nextDianLabel}</div>
+            </div>
+          </button>
+
+          <button type="button" className="a1-bento-tile" onClick={() => navigate('A3')}>
+            <div className="a1-bento-top">
+              <span className="a1-tool-icon a1-tool-icon--slate" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
+                  <polyline points="14 2 14 8 20 8" />
+                  <line x1="8" y1="13" x2="16" y2="13" />
+                  <line x1="8" y1="17" x2="13" y2="17" />
+                </svg>
+              </span>
+              <span className="d1c-bento-arrow" aria-hidden="true">›</span>
+            </div>
+            <div>
+              <div className="a1-bento-title">Desglose anual</div>
+              <div className="a1-bento-meta">Resumen fiscal</div>
+            </div>
+          </button>
+        </div>
       </div>
-
-      <button type="button" className="btn btn-secondary btn-full" onClick={() => navigate('A3')}>
-        Ver desglose fiscal anual
-      </button>
     </div>
   )
 }

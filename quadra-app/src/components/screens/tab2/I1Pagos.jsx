@@ -1,68 +1,21 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { motion } from 'motion/react'
 import { useAppStore } from '../../../store/useAppStore'
+
+const MotionSpan = motion.span
+const MotionDiv = motion.div
 import { getPaymentDateLabel, toSafeDate } from '../../../lib/dateUtils'
-import { formatCompact, formatExact, getAvatarStyle, getInitials } from '../../../lib/formatUtils'
+import { formatCompact, formatExact } from '../../../lib/formatUtils'
 import DistributionBar from '../../ui/DistributionBar'
 import StatusCard from '../../ui/StatusCard'
-import { IconSliders, IconSearch } from '../../ui/Icons'
+import { IconSliders } from '../../ui/Icons'
 import I1FilterSheet from './I1FilterSheet'
 
 const MONTH_LABELS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
 const SWIPE_ACTION_WIDTH = 156
 const SWIPE_THRESHOLD = 56
 const DIALOG_CLOSE_MS = 200
-
-function SkeletonList() {
-  return (
-    <div className="q-body-inner income-page">
-      <div className="hero-card">
-        <span className="skel" style={{ width: 110, height: 10, display: 'block', marginBottom: 12, opacity: 0.25 }} />
-        <span className="skel" style={{ width: '56%', height: 42, display: 'block', borderRadius: 12, marginBottom: 8, opacity: 0.25 }} />
-        <span className="skel" style={{ width: '46%', height: 10, display: 'block', marginBottom: 18, opacity: 0.25 }} />
-        <span className="skel" style={{ width: '100%', height: 6, display: 'block', borderRadius: 9999, opacity: 0.25 }} />
-      </div>
-
-      <div className="tx-list income-list">
-        {[1, 2, 3].map((i) => (
-          <div
-            key={i}
-            style={{
-              position: 'relative',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-              padding: '14px 16px',
-            }}
-          >
-            <span className="skel" style={{ width: 38, height: 38, borderRadius: 13, flexShrink: 0, display: 'block' }} />
-            <div style={{ flex: 1 }}>
-              <span className="skel" style={{ width: '60%', height: 11, display: 'block', marginBottom: 6 }} />
-              <span className="skel" style={{ width: '36%', height: 9, display: 'block' }} />
-            </div>
-            <div style={{ width: 92 }}>
-              <span className="skel" style={{ width: '100%', height: 11, display: 'block', marginBottom: 5 }} />
-              <span className="skel" style={{ width: '72%', height: 8, display: 'block', marginLeft: 'auto' }} />
-            </div>
-            {i < 3 && (
-              <span
-                aria-hidden="true"
-                style={{
-                  position: 'absolute',
-                  left: 66,
-                  right: 16,
-                  bottom: 0,
-                  height: 1,
-                  background: 'var(--c-divider, rgba(11, 15, 20, 0.06))',
-                }}
-              />
-            )}
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
 
 function SwipeRow({ payment, isOpen, onOpen, onClose, onDetail, onDelete, showDate, showSwipeHint, isLast }) {
   const startXRef = useRef(null)
@@ -76,7 +29,13 @@ function SwipeRow({ payment, isOpen, onOpen, onClose, onDetail, onDelete, showDa
   const isPositiveIncome = isIncome && (payment.disponible || 0) >= 0
   const amountTone = isPositiveIncome ? 'var(--fin-income)' : 'var(--txt)'
   const metaLabel = isIncome ? `Disponible ${formatCompact(payment.disponible || 0)}` : 'Usa tu saldo disponible'
-  const avatarTone = getAvatarStyle(payment.client || '')
+  const isPila = payment.type === 'pila'
+  const isFx = isIncome && payment.currency && payment.currency !== 'COP'
+  const dirStyle = isPila
+    ? { background: 'rgba(217, 119, 6, 0.12)', color: 'var(--fin-reserve)' }
+    : isFx
+      ? { background: 'rgba(14, 165, 233, 0.12)', color: '#0284C7' }
+      : { background: 'rgba(22, 163, 74, 0.12)', color: 'var(--fin-income)' }
   const rowTypeClass = payment.type === 'pila'
     ? 'income-row--pila'
     : payment.type === 'renta'
@@ -128,14 +87,26 @@ function SwipeRow({ payment, isOpen, onOpen, onClose, onDetail, onDelete, showDa
   return (
     <div className="income-swipe-wrap" style={{ background: 'transparent' }}>
       <div className="income-swipe-actions" aria-hidden={!isOpen} style={{ width: SWIPE_ACTION_WIDTH }}>
-        <button type="button" className="income-swipe-btn income-swipe-detail" onClick={onDetail} aria-label="Ver detalle del pago">
+        <button
+          type="button"
+          tabIndex={isOpen ? 0 : -1}
+          className="income-swipe-btn income-swipe-detail"
+          onClick={onDetail}
+          aria-label="Ver detalle del pago"
+        >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="11" cy="11" r="7.5" />
             <path d="M20 20l-3.5-3.5" />
           </svg>
           Detalle
         </button>
-        <button type="button" className="income-swipe-btn income-swipe-delete" onClick={onDelete} aria-label="Eliminar pago">
+        <button
+          type="button"
+          tabIndex={isOpen ? 0 : -1}
+          className="income-swipe-btn income-swipe-delete"
+          onClick={onDelete}
+          aria-label="Eliminar pago"
+        >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="3 6 5 6 21 6" />
             <path d="M19 6l-1 14H6L5 6" />
@@ -179,21 +150,27 @@ function SwipeRow({ payment, isOpen, onOpen, onClose, onDetail, onDelete, showDa
             alignItems: 'center',
             justifyContent: 'center',
             flexShrink: 0,
-            fontSize: 13,
-            fontWeight: 700,
-            letterSpacing: '-0.02em',
-            ...(isIncome
-              ? { background: avatarTone.bg, color: avatarTone.fg }
-              : { background: 'rgba(217, 119, 6, 0.12)', color: 'var(--fin-reserve)' }),
+            ...dirStyle,
           }}
+          aria-hidden="true"
         >
-          {payment.type === 'pila' ? (
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-              <path d="m9 12 2 2 4-4" />
+          {isPila ? (
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="7" y1="17" x2="17" y2="7" />
+              <polyline points="7 7 17 7 17 17" />
+            </svg>
+          ) : isFx ? (
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="17 1 21 5 17 9" />
+              <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+              <polyline points="7 23 3 19 7 15" />
+              <path d="M21 13v2a4 4 0 0 1-4 4H3" />
             </svg>
           ) : (
-            getInitials(payment.client || '')
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="17" y1="7" x2="7" y2="17" />
+              <polyline points="17 17 7 17 7 7" />
+            </svg>
           )}
         </div>
 
@@ -295,14 +272,14 @@ function I1Vacio() {
 export default function I1Pagos() {
   const {
     payments, navigate, switchTab, setSelectedPayment, removePayment, showToast,
-    bannerI1Dismissed, setBannerI1Dismissed,
+    bannerI1Dismissed, setBannerI1Dismissed, i1SearchOpen, setI1SearchOpen,
   } = useAppStore()
 
   const [period, setPeriod] = useState('mes')
   const [groupBy, setGroupBy] = useState('fecha')
   const [typeFilter, setTypeFilter] = useState('todos')
   const [search, setSearch] = useState('')
-  const [showSearch, setShowSearch] = useState(false)
+  const showSearch = i1SearchOpen
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [deleteId, setDeleteId] = useState(null)
   const [deleteClosing, setDeleteClosing] = useState(false)
@@ -318,7 +295,7 @@ export default function I1Pagos() {
   const currentMonth = now.getMonth()
   const currentYear = now.getFullYear()
 
-  const closeDeleteDialog = () => {
+  const closeDeleteDialog = useCallback(() => {
     if (deleteClosing) return
     setDeleteClosing(true)
     if (deleteOverlayRef.current) {
@@ -335,23 +312,24 @@ export default function I1Pagos() {
       setDeleteId(null)
       setDeleteClosing(false)
     }, DIALOG_CLOSE_MS)
-  }
+  }, [deleteClosing])
 
   useEffect(() => () => {
     if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current)
   }, [])
 
   useEffect(() => {
-    if (!deleteId) return
+    if (!deleteId && !openRowId) return
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
         e.preventDefault()
-        closeDeleteDialog()
+        if (deleteId) closeDeleteDialog()
+        else setOpenRowId(null)
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  })
+  }, [deleteId, openRowId, closeDeleteDialog])
 
   const scrollToTop = () => {
     const el = pageRef.current
@@ -400,21 +378,23 @@ export default function I1Pagos() {
   const totalPila = incomePayments.reduce((s, p) => s + (p.pila || 0), 0)
   const totalReserva = incomePayments.reduce((s, p) => s + (p.reserva || 0), 0)
   const totalDisp = incomePayments.reduce((s, p) => s + (p.disponible || 0), 0)
-  const pctDisp = filteredBruto > 0 ? (totalDisp / filteredBruto) * 100 : 0
-  const pctRet = filteredBruto > 0 ? (totalRetencion / filteredBruto) * 100 : 0
-  const pctPila = filteredBruto > 0 ? (totalPila / filteredBruto) * 100 : 0
-  const pctRes = filteredBruto > 0 ? (totalReserva / filteredBruto) * 100 : 0
+  const distTotal = Math.max(0, totalDisp) + totalRetencion + totalPila + totalReserva
+  const denom = distTotal > 0 ? distTotal : filteredBruto
+  const pctDisp = denom > 0 ? (Math.max(0, totalDisp) / denom) * 100 : 0
+  const pctRet = denom > 0 ? (totalRetencion / denom) * 100 : 0
+  const pctPila = denom > 0 ? (totalPila / denom) * 100 : 0
+  const pctRes = denom > 0 ? (totalReserva / denom) * 100 : 0
 
   const breakdownSlides = [
-    { key: 'disp', label: 'Disp.', pct: pctDisp, value: formatCompact(totalDisp), color: 'var(--volt)' },
+    { key: 'disp', label: 'Disp.', pct: pctDisp, value: `${Math.round(pctDisp)}%`, color: 'var(--volt)' },
     ...(totalRetencion > 0
-      ? [{ key: 'ret', label: 'Ret.', pct: pctRet, value: formatCompact(totalRetencion), color: '#F87171' }]
+      ? [{ key: 'ret', label: 'Ret.', pct: pctRet, value: `${Math.round(pctRet)}%`, color: '#F87171' }]
       : []),
     ...(totalPila > 0
-      ? [{ key: 'pila', label: 'PILA', pct: pctPila, value: formatCompact(totalPila), color: '#FBBF24' }]
+      ? [{ key: 'pila', label: 'PILA', pct: pctPila, value: `${Math.round(pctPila)}%`, color: '#FBBF24' }]
       : []),
     ...(totalReserva > 0
-      ? [{ key: 'res', label: 'Renta', pct: pctRes, value: formatCompact(totalReserva), color: 'rgba(255,255,255,0.55)' }]
+      ? [{ key: 'res', label: 'Renta', pct: pctRes, value: `${Math.round(pctRes)}%`, color: 'rgba(255,255,255,0.55)' }]
       : []),
   ]
 
@@ -471,8 +451,7 @@ export default function I1Pagos() {
 
   const activeFilterCount =
     (period !== 'mes' ? 1 : 0) +
-    (groupBy !== 'fecha' ? 1 : 0) +
-    (typeFilter !== 'todos' ? 1 : 0)
+    (groupBy !== 'fecha' ? 1 : 0)
   const hasActiveFilters = activeFilterCount > 0
   const periodChipLabel = period === 'anio' ? 'Este año' : period === 'todo' ? 'Todo' : null
   const phoneEl = typeof document !== 'undefined' ? document.querySelector('.q-phone') : null
@@ -603,10 +582,59 @@ export default function I1Pagos() {
         phoneEl
       )}
 
-      {/* Toolbar: Search + Filters */}
+      {/* Toolbar: Single unified row (Quick Pills + Filter + Search) */}
       <div className="income-list-header">
+        <div className="i1-toolbar-row">
+          <div className="i1-quick-seg" role="tablist" aria-label="Tipo de movimiento">
+            {[
+              { id: 'todos', label: 'Todos' },
+              { id: 'ingresos', label: 'Ingresos' },
+              { id: 'pila', label: 'PILA' },
+            ].map((opt) => {
+              const active = typeFilter === opt.id
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  className={`i1-quick-pill${active ? ' is-active' : ''}`}
+                  onClick={() => changeTypeFilter(opt.id)}
+                >
+                  {active && (
+                    <MotionSpan
+                      layoutId="i1-type-pill"
+                      className="i1-quick-pill-bg"
+                      transition={{ type: 'spring', stiffness: 480, damping: 34 }}
+                      aria-hidden="true"
+                    />
+                  )}
+                  {opt.label}
+                </button>
+              )
+            })}
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+            <button
+              type="button"
+              className={`filter-icon-btn${activeFilterCount > 0 ? ' is-active' : ''}`}
+              onClick={() => setFiltersOpen(true)}
+              aria-label={activeFilterCount > 0 ? `Filtros (${activeFilterCount} activos)` : 'Filtros'}
+              style={{ position: 'relative' }}
+            >
+              <IconSliders size={14} />
+              {activeFilterCount > 0 && (
+                <span className="filter-pill-badge" style={{ position: 'absolute', top: -4, right: -4, minWidth: 16, height: 16, fontSize: 10 }}>
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
+
         {showSearch && (
-          <div className="i1-search-wrap" style={{ marginBottom: 8 }}>
+          <div className="i1-search-wrap" style={{ marginTop: 10 }}>
             <svg className="i1-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="11" cy="11" r="7.5" />
               <path d="M20 20l-3.5-3.5" />
@@ -619,43 +647,22 @@ export default function I1Pagos() {
               onChange={(e) => setSearch(e.target.value)}
               autoFocus
             />
-            {search && (
-              <button type="button" className="i1-search-clear" onClick={() => setSearch('')} aria-label="Limpiar búsqueda">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                  <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
-            )}
+            <button
+              type="button"
+              className="i1-search-clear"
+              onClick={() => {
+                if (search) setSearch('')
+                else setI1SearchOpen(false)
+              }}
+              aria-label="Limpiar o cerrar búsqueda"
+            >
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
           </div>
         )}
-
-        <div className="income-list-header-row income-list-header-row--tools">
-          <button
-            type="button"
-            className="filter-pill-btn"
-            onClick={() => setFiltersOpen(true)}
-            aria-label="Filtros"
-          >
-            <IconSliders size={13} />
-            <span>Filtros</span>
-            {activeFilterCount > 0 && (
-              <span className="filter-pill-badge">{activeFilterCount}</span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            className={`filter-icon-btn${showSearch ? ' is-active' : ''}`}
-            onClick={() => {
-              setShowSearch((v) => !v)
-              if (showSearch) setSearch('')
-            }}
-            aria-label="Buscar"
-          >
-            <IconSearch size={13} />
-          </button>
-        </div>
 
         {hasActiveFilters && (
           <div className="filter-active-chips">
@@ -676,16 +683,6 @@ export default function I1Pagos() {
                 onClick={() => { setGroupBy('fecha'); setOpenRowId(null) }}
               >
                 Por cliente
-                <span className="chip-x" aria-hidden="true">×</span>
-              </button>
-            )}
-            {typeFilter !== 'todos' && (
-              <button
-                type="button"
-                className="filter-active-chip"
-                onClick={() => changeTypeFilter('todos')}
-              >
-                {typeFilter === 'pila' ? 'Solo PILA' : 'Solo ingresos'}
                 <span className="chip-x" aria-hidden="true">×</span>
               </button>
             )}
@@ -720,7 +717,7 @@ export default function I1Pagos() {
         </div>
 
         {incomePayments.length > 0 && filteredBruto > 0 && (
-          <div className="income-breakdown-section">
+          <div className="income-breakdown-section" style={{ width: '100%' }}>
             <div className="income-breakdown-title" style={{ marginBottom: 8 }}>Distribución del ingreso</div>
             <DistributionBar tone="dark" segments={breakdownSlides} />
             <button type="button" className="income-breakdown-link" onClick={() => navigate('I4')}>
@@ -762,9 +759,7 @@ export default function I1Pagos() {
               <div className="tx-sub">Ver cotizaciones y pagos de seguridad social</div>
             </div>
           </div>
-          <svg className="settings-link-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <polyline points="9 18 15 12 9 6" />
-          </svg>
+          <span className="d1c-bento-arrow" aria-hidden="true">↗</span>
         </div>
       </button>
 
@@ -795,9 +790,15 @@ export default function I1Pagos() {
           />
         )
       ) : (
-        <div className="tx-list income-list">
+        <MotionDiv layout className="tx-list income-list">
           {groupEntries.map(([label, rows], gIdx) => (
-            <div key={label}>
+            <MotionDiv
+              key={label}
+              layout
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            >
               <div
                 style={{
                   padding: gIdx === 0 ? '16px 16px 6px' : '14px 16px 6px',
@@ -852,7 +853,7 @@ export default function I1Pagos() {
                   </div>
                 ) : null
               })()}
-            </div>
+            </MotionDiv>
           ))}
 
           <button
@@ -915,7 +916,7 @@ export default function I1Pagos() {
               )}
             </div>
           )}
-        </div>
+        </MotionDiv>
       )}
 
       <I1FilterSheet
@@ -931,5 +932,3 @@ export default function I1Pagos() {
     </div>
   )
 }
-
-export { SkeletonList }

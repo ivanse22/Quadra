@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { AnimatePresence, MotionConfig, motion } from 'motion/react'
+const MotionDiv = motion.div
 import './styles/index.css'
 import { useAppStore } from './store/useAppStore'
 import { supabase } from './lib/supabase'
@@ -25,7 +27,7 @@ const QUICK_ACTIONS = [
   {
     id: 'pagar-pila',
     label: 'Pagar PILA',
-    desc: 'Salud y pensión',
+    desc: 'Registrar aporte de salud y pensión',
     color: '#D97706',
     bg: 'rgba(217, 119, 6, 0.12)',
     border: 'transparent',
@@ -36,35 +38,6 @@ const QUICK_ACTIONS = [
       </svg>
     ),
     action: (navigate) => navigate('D3'),
-  },
-  {
-    id: 'reserva-renta',
-    label: 'Reserva renta',
-    desc: 'Dinero para tu declaración',
-    color: '#334155',
-    bg: 'rgba(51, 65, 85, 0.10)',
-    border: 'transparent',
-    icon: (
-      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11M8 14v3M12 14v3M16 14v3"/>
-      </svg>
-    ),
-    action: (navigate) => navigate('D4'),
-  },
-  {
-    id: 'movimientos',
-    label: 'Movimientos',
-    desc: 'Ver todos los ingresos',
-    color: '#0369A1',
-    bg: 'rgba(14, 165, 233, 0.12)',
-    border: 'transparent',
-    icon: (
-      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-        <line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/>
-        <circle cx="4.5" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1" fill="currentColor" stroke="none"/>
-      </svg>
-    ),
-    action: (navigate) => navigate('I1'),
   },
 ]
 
@@ -167,6 +140,16 @@ const buildMazeScreenUrl = (task, screen) => `/maze/${task}/${screen}`
 
 export default function App() {
   const { currentScreen, theme, wireframeMode, session, setSession, navigate, navigateRoot, switchTab, payments, loadUserData, clearUserData, selectedAnnualMonth, kpis, profile, alerts, syncNotifications, notifDrawerOpen, applyMazeScenario, mazePilaPaid } = useAppStore()
+  const [direction, setDirection] = useState(0)
+
+  useEffect(() => {
+    return useAppStore.subscribe((state, prevState) => {
+      if (state.currentScreen === prevState.currentScreen) return
+      const nextLen = state.screenHistory.length
+      const prevLen = prevState.screenHistory.length
+      setDirection(nextLen > prevLen ? 1 : nextLen < prevLen ? -1 : 0)
+    })
+  }, [])
   const deferredPrompt = useRef(null)
   const mazeTaskRef = useRef(getMazeTaskFromUrl())
   const [showInstallBanner, setShowInstallBanner] = useState(false)
@@ -180,7 +163,7 @@ export default function App() {
   const sheetCloseTimerRef = useRef(null)
   const sheetDragRef = useRef({ startY: null, startTime: null })
 
-  const closeQuickMenu = (cb) => {
+  const closeQuickMenu = useCallback((cb) => {
     if (!showQuickMenu || sheetClosing) {
       if (cb) cb()
       return
@@ -192,7 +175,7 @@ export default function App() {
       setSheetClosing(false)
       if (cb) cb()
     }, 200)
-  }
+  }, [showQuickMenu, sheetClosing])
 
   const toggleQuickMenu = () => {
     if (showQuickMenu) closeQuickMenu()
@@ -209,7 +192,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  })
+  }, [showQuickMenu, closeQuickMenu])
 
   useEffect(() => () => {
     if (sheetCloseTimerRef.current) clearTimeout(sheetCloseTimerRef.current)
@@ -455,19 +438,52 @@ export default function App() {
   const NAV_HIDDEN_ON = ['O1','O1C','O2','O3','O4','O5','B1','B2','I2','I2R','C4C']
   const showFab = !NAV_HIDDEN_ON.includes(currentScreen)
 
+  const screenTransition = { duration: 0.14, ease: [0.22, 1, 0.36, 1] }
+  const screenVariants = {
+    initial: (dir) => {
+      if (dir > 0) return { opacity: 0, x: 18, scale: 1 }
+      if (dir < 0) return { opacity: 0, x: -18, scale: 1 }
+      return { opacity: 0, x: 0, scale: 0.985 }
+    },
+    animate: {
+      opacity: 1,
+      x: 0,
+      scale: 1,
+      transition: screenTransition,
+    },
+    exit: (dir) => {
+      if (dir > 0) return { opacity: 0, x: -12, scale: 1, transition: screenTransition }
+      if (dir < 0) return { opacity: 0, x: 12, scale: 1, transition: screenTransition }
+      return { opacity: 0, x: 0, scale: 0.985, transition: screenTransition }
+    },
+  }
+
   return (
-    <div className={`q-phone ${(showQuickMenu && !sheetClosing) || notifDrawerOpen ? 'is-menu-open' : ''}`} data-theme={theme}>
-      {currentScreen !== 'O1' && <StatusBar />}
-      {showHeader(currentScreen) && <Header />}
-      <div
-        className="q-body"
-        ref={bodyRef}
-        tabIndex={-1}
-        style={currentScreen === 'O1' ? { paddingTop: 0 } : {}}
-      >
-        <Screen />
-      </div>
-      <BottomNav onFabPress={toggleQuickMenu} fabOpen={showQuickMenu && !sheetClosing} />
+    <MotionConfig reducedMotion="user">
+      <div className={`q-phone ${(showQuickMenu && !sheetClosing) || notifDrawerOpen ? 'is-menu-open' : ''}`} data-theme={theme}>
+        {currentScreen !== 'O1' && <StatusBar />}
+        {showHeader(currentScreen) && <Header />}
+        <div
+          className="q-body"
+          ref={bodyRef}
+          tabIndex={-1}
+          style={currentScreen === 'O1' ? { paddingTop: 0 } : {}}
+        >
+          <AnimatePresence mode="popLayout" initial={false} custom={direction}>
+            <MotionDiv
+              key={currentScreen}
+              custom={direction}
+              variants={screenVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              style={{ minHeight: '100%' }}
+            >
+              <Screen />
+            </MotionDiv>
+          </AnimatePresence>
+        </div>
+        <BottomNav onFabPress={toggleQuickMenu} fabOpen={showQuickMenu && !sheetClosing} />
 
       {/* ── Quick-action sheet ── */}
       {showFab && showQuickMenu && (
@@ -531,6 +547,7 @@ export default function App() {
       )}
       {notifDrawerOpen && <NotificationDrawer />}
       <ToastContainer />
-    </div>
+      </div>
+    </MotionConfig>
   )
 }

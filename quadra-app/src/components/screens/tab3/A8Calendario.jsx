@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
 import { useAppStore } from '../../../store/useAppStore'
+
+const MotionDiv = motion.div
 import {
   formatCalendarEventMeta,
   formatDateLabel,
@@ -346,90 +349,100 @@ export default function A8Calendario() {
           </span>
         </div>
 
-        <div className="cal2-agenda-card">
-          {selectedDayEvents.length === 0 ? (
-            <div className="cal2-empty" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 12 }}>
-              <div>
-                <div className="cal2-empty-title">Día despejado</div>
-                <div className="cal2-empty-sub">Sin pagos ni recordatorios para esta fecha.</div>
-              </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="cal2-empty-btn"
-                  onClick={() => { haptic(8); navigate('I2') }}
-                >
-                  + Registrar pago
-                </button>
-                <button
-                  type="button"
-                  className="cal2-chip"
-                  style={{ height: 35, padding: '0 14px', background: 'var(--surf-2)', color: 'var(--txt)', boxShadow: 'none' }}
-                  onClick={() => { haptic(8); navigate('D3') }}
-                >
-                  Pagar PILA
-                </button>
-              </div>
-            </div>
-          ) : (
-            <>
-              {selectedDayEvents.map((ev) => {
-                const meta = eventMeta[ev.type] || eventMeta.income
-                return (
-                  <button
-                    key={ev.id}
-                    type="button"
-                    className="cal2-event-row"
-                    onClick={() => handleOpenEvent(ev)}
-                  >
-                    <span className="cal2-event-icon" style={{ background: meta.bg, color: meta.color }}>
-                      <EventIcon type={ev.type} />
-                    </span>
-                    <span className="cal2-event-body">
-                      <div className="cal2-event-title">{ev.title}</div>
-                      <div className="cal2-event-sub">{ev.description}</div>
-                    </span>
-                    <span className="cal2-event-right">
-                      {ev.amount != null && (
-                        <span
-                          className={`cal2-event-amt ${ev.type === 'income' ? 'is-income' : ''}`}
-                          style={ev.type === 'income' ? { color: meta.color } : undefined}
-                        >
-                          {ev.type === 'income' ? '+' : '−'}{formatExact(ev.amount)}
+        <div className="cal2-agenda-card" style={{ overflow: 'hidden' }}>
+          <AnimatePresence mode="wait" initial={false}>
+            <MotionDiv
+              key={selectedDateKey}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            >
+              {selectedDayEvents.length === 0 ? (
+                <div className="cal2-empty" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 12 }}>
+                  <div>
+                    <div className="cal2-empty-title">Día despejado</div>
+                    <div className="cal2-empty-sub">Sin pagos ni recordatorios para esta fecha.</div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="cal2-empty-btn"
+                      onClick={() => { haptic(8); navigate('I2') }}
+                    >
+                      + Registrar pago
+                    </button>
+                    <button
+                      type="button"
+                      className="cal2-chip"
+                      style={{ height: 35, padding: '0 14px', background: 'var(--surf-2)', color: 'var(--txt)', boxShadow: 'none' }}
+                      onClick={() => { haptic(8); navigate('D3') }}
+                    >
+                      Pagar PILA
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  {selectedDayEvents.map((ev) => {
+                    const meta = eventMeta[ev.type] || eventMeta.income
+                    return (
+                      <button
+                        key={ev.id}
+                        type="button"
+                        className="cal2-event-row"
+                        onClick={() => handleOpenEvent(ev)}
+                      >
+                        <span className="cal2-event-icon" style={{ background: meta.bg, color: meta.color }}>
+                          <EventIcon type={ev.type} />
                         </span>
-                      )}
-                      <span className="cal2-event-cta">{ev.cta} ›</span>
-                    </span>
-                  </button>
-                )
-              })}
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  padding: '12px 14px',
-                  borderTop: '1px solid var(--border)',
-                }}
-              >
-                <button
-                  type="button"
-                  className="cal2-empty-btn"
-                  onClick={() => { haptic(8); navigate('I2') }}
-                >
-                  + Registrar pago
-                </button>
-                <button
-                  type="button"
-                  className="cal2-chip"
-                  style={{ height: 35, padding: '0 14px', background: 'var(--surf-2)', color: 'var(--txt)', boxShadow: 'none' }}
-                  onClick={() => { haptic(8); navigate('D3') }}
-                >
-                  Pagar PILA
-                </button>
-              </div>
-            </>
-          )}
+                        <span className="cal2-event-body">
+                          <div className="cal2-event-title">{ev.title}</div>
+                          <div className="cal2-event-sub">{ev.description}</div>
+                        </span>
+                        <span className="cal2-event-right">
+                          {ev.amount != null && (
+                            <span
+                              className={`cal2-event-amt ${ev.type === 'income' ? 'is-income' : ''}`}
+                              style={ev.type === 'income' ? { color: meta.color } : undefined}
+                            >
+                              {ev.type === 'income' ? '+' : '−'}{formatExact(ev.amount)}
+                            </span>
+                          )}
+                          <span className="cal2-event-cta">{ev.cta} ›</span>
+                        </span>
+                      </button>
+                    )
+                  })}
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      padding: '12px 14px',
+                      borderTop: '1px solid var(--border)',
+                    }}
+                  >
+                    <button
+                      type="button"
+                      className="cal2-empty-btn"
+                      onClick={() => { haptic(8); navigate('I2') }}
+                    >
+                      + Registrar pago
+                    </button>
+                    <button
+                      type="button"
+                      className="cal2-chip"
+                      style={{ height: 35, padding: '0 14px', background: 'var(--surf-2)', color: 'var(--txt)', boxShadow: 'none' }}
+                      onClick={() => { haptic(8); navigate('D3') }}
+                    >
+                      Pagar PILA
+                    </button>
+                  </div>
+                </>
+              )}
+            </MotionDiv>
+          </AnimatePresence>
         </div>
       </section>
 

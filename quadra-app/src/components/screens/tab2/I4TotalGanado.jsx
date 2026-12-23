@@ -3,6 +3,7 @@ import { useAppStore } from '../../../store/useAppStore'
 import { toSafeDate } from '../../../lib/dateUtils'
 import { formatCompact, formatExact } from '../../../lib/formatUtils'
 import DistributionBar from '../../ui/DistributionBar'
+import DualBentoCard from '../../ui/DualBentoCard'
 import StatusCard from '../../ui/StatusCard'
 
 const MONTH_LABELS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
@@ -103,26 +104,28 @@ export default function I4TotalGanado() {
 
   return (
     <div className="q-body-inner">
-      {/* ── Obsidian Hero Card ── */}
-      <div className="hero-card">
-        <div className="hero-eye">Disponible real {currentYear}</div>
-        <div className="hero-amount">{formatExact(disponible)}</div>
-        <div className="hero-sub">De {formatExact(bruto)} en ingresos brutos</div>
-
+      {/* ── Dual Stacked Bento Block ── */}
+      <DualBentoCard
+        topEyebrow={`Ingreso Bruto · ${currentYear}`}
+        topValue={formatExact(bruto)}
+        topSub={`${yearPayments.length} ${yearPayments.length === 1 ? 'pago registrado' : 'pagos registrados'} este año`}
+        bottomEyebrow="Disponible Real"
+        bottomValue={formatExact(disponible)}
+        bottomSub={`De ${formatExact(bruto)} en ingresos brutos · ${pctDisp}% neto`}
+        onBridgeClick={() => navigate('D2')}
+      >
         {bruto > 0 && (
-          <div style={{ marginTop: 14 }}>
-            <DistributionBar
-              tone="dark"
-              segments={[
-                { key: 'disp', label: 'Disp.', pct: pctDisp, value: `${pctDisp}%`, color: '#B8F200' },
-                ...(totalRet > 0 ? [{ key: 'ret', label: 'Ret.', pct: pctRet, value: `${pctRet}%`, color: '#F87171' }] : []),
-                ...(totalPila > 0 ? [{ key: 'pila', label: 'PILA', pct: pctPila, value: `${pctPila}%`, color: '#FBBF24' }] : []),
-                ...(totalReserva > 0 ? [{ key: 'res', label: 'Renta', pct: pctRes, value: `${pctRes}%`, color: 'rgba(255,255,255,0.55)' }] : []),
-              ]}
-            />
-          </div>
+          <DistributionBar
+            tone="dark"
+            segments={[
+              { key: 'disp', label: 'Disp.', pct: pctDisp, value: `${pctDisp}%`, color: 'var(--volt)' },
+              ...(totalRet > 0 ? [{ key: 'ret', label: 'Ret.', pct: pctRet, value: `${pctRet}%`, color: '#F87171' }] : []),
+              ...(totalPila > 0 ? [{ key: 'pila', label: 'PILA', pct: pctPila, value: `${pctPila}%`, color: '#FBBF24' }] : []),
+              ...(totalReserva > 0 ? [{ key: 'res', label: 'Renta', pct: pctRes, value: `${pctRes}%`, color: 'rgba(255,255,255,0.55)' }] : []),
+            ]}
+          />
         )}
-      </div>
+      </DualBentoCard>
 
       {/* ── Grid 2×2 de KPIs ── */}
       <div className="kpi-grid" style={{ gap: 8 }}>
@@ -156,9 +159,9 @@ export default function I4TotalGanado() {
         <KpiTile
           label="PILA reservada"
           amount={totalPila}
-          valueColor={totalPila > 0 ? '#D97706' : 'var(--txt-m)'}
+          valueColor={totalPila > 0 ? 'var(--fin-reserve)' : 'var(--txt-m)'}
           iconBg="rgba(217, 119, 6, 0.12)"
-          iconColor="#D97706"
+          iconColor="var(--fin-reserve)"
           icon={(
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
               <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />

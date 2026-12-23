@@ -173,7 +173,7 @@ export default function D3PagarPILA() {
           >
             <div
               className="dialog-icon-wrap dialog-icon"
-              style={{ background: 'rgba(217, 119, 6, 0.12)', color: '#D97706' }}
+              style={{ background: 'rgba(217, 119, 6, 0.12)', color: 'var(--fin-reserve)' }}
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
@@ -212,7 +212,7 @@ export default function D3PagarPILA() {
           <div className="tx-drow-v">{formatExact(salud)}</div>
         </div>
         <div className="tx-drow">
-          <div className="tx-drow-l"><span className="drow-dot" style={{ background: '#D97706' }} />Pensión (16% IBC)</div>
+          <div className="tx-drow-l"><span className="drow-dot" style={{ background: 'var(--fin-reserve)' }} />Pensión (16% IBC)</div>
           <div className="tx-drow-v">{formatExact(pension)}</div>
         </div>
         <div className="tx-drow">
@@ -226,8 +226,9 @@ export default function D3PagarPILA() {
       </div>
 
       <div className="field">
-        <label className="field-label">Plataforma de pago</label>
+        <label className="field-label" htmlFor="pila-platform-group">Plataforma de pago</label>
         <div
+          id="pila-platform-group"
           className="seg"
           style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 4, marginTop: 4 }}
           role="radiogroup"
@@ -261,8 +262,9 @@ export default function D3PagarPILA() {
       </div>
 
       <div className="field">
-        <label className="field-label">Período de cotización</label>
+        <label className="field-label" htmlFor="pila-period-btn">Período de cotización</label>
         <div
+          id="pila-period-btn"
           className={`date-btn${showMonthPicker ? ' open' : ''}`}
           onClick={openMonthPicker}
           onKeyDown={(e) => {
@@ -289,7 +291,7 @@ export default function D3PagarPILA() {
       </div>
 
       <div className="banner banner-warn">
-        <div className="banner-icon" style={{ background: 'rgba(217, 119, 6, 0.12)', color: '#D97706' }}>
+        <div className="banner-icon" style={{ background: 'rgba(217, 119, 6, 0.12)', color: 'var(--fin-reserve)' }}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
             <line x1="12" y1="9" x2="12" y2="13" />

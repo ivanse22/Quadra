@@ -1,32 +1,52 @@
+import { useState } from 'react'
 import { useAppStore } from '../../../store/useAppStore'
 import { calcularPago } from '../../../lib/calculadoraFinanciera'
 import { formatExact } from '../../../lib/formatUtils'
 import DistributionBar from '../../ui/DistributionBar'
 
-const EJEMPLO_BRUTO = 2000000
-
 export default function D2Entender() {
-  const { navigate, switchTab, profile, theme } = useAppStore()
+  const { navigate, profile, theme } = useAppStore()
+  const [montoBruto, setMontoBruto] = useState(2000000)
   const isDark = theme === 'dark'
   const rentaColor = isDark ? '#94A3B8' : '#334155'
   const rentaBg = isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(51, 65, 85, 0.10)'
 
-  const ej = calcularPago(EJEMPLO_BRUTO, 'COP', 1, profile, {
+  const ej = calcularPago(montoBruto, 'COP', 1, profile, {
     ytd: 0,
     retencionesYTD: 0,
     ingresosMesActual: 0,
     pilaReservadaMes: 0,
   })
-  const pct = (v) => (EJEMPLO_BRUTO > 0 ? Math.round((v / EJEMPLO_BRUTO) * 100) : 0)
-  const retLabel = ej.retencionDetalle
-    ? `Retención en la fuente (${ej.retencionDetalle.tasaSobreBrutoPct}%)`
-    : 'Retención en la fuente (0%)'
+  const pct = (v) => (montoBruto > 0 ? Math.round((v / montoBruto) * 100) : 0)
 
   const barSegments = [
     { key: 'disp', label: 'Disp.', pct: pct(ej.disponible), value: `${pct(ej.disponible)}%`, color: '#B8F200' },
     ...(ej.retencion > 0 ? [{ key: 'ret', label: 'Ret.', pct: pct(ej.retencion), value: `${pct(ej.retencion)}%`, color: '#F87171' }] : []),
     ...(ej.pila > 0 ? [{ key: 'pila', label: 'PILA', pct: pct(ej.pila), value: `${pct(ej.pila)}%`, color: '#FBBF24' }] : []),
     ...(ej.reserva > 0 ? [{ key: 'res', label: 'Renta', pct: pct(ej.reserva), value: `${pct(ej.reserva)}%`, color: 'rgba(255,255,255,0.55)' }] : []),
+  ]
+
+  const retPct = ej.retencionDetalle?.tasaSobreBrutoPct
+
+  const breakdownPills = [
+    {
+      key: 'ret',
+      label: retPct != null ? `Retención ${retPct}%` : 'Retención',
+      value: ej.retencion > 0 ? `−${formatExact(ej.retencion)}` : formatExact(0),
+      color: ej.retencion > 0 ? '#FCA5A5' : 'rgba(255, 255, 255, 0.62)',
+    },
+    {
+      key: 'pila',
+      label: 'PILA',
+      value: ej.pila > 0 ? `−${formatExact(ej.pila)}` : formatExact(0),
+      color: ej.pila > 0 ? '#FCD34D' : 'rgba(255, 255, 255, 0.62)',
+    },
+    {
+      key: 'renta',
+      label: 'Renta',
+      value: ej.reserva > 0 ? `−${formatExact(ej.reserva)}` : formatExact(0),
+      color: ej.reserva > 0 ? '#E2E8F0' : 'rgba(255, 255, 255, 0.62)',
+    },
   ]
 
   const explainers = [
@@ -73,46 +93,106 @@ export default function D2Entender() {
 
   return (
     <div className="q-body-inner">
-      {/* Obsidian Hero Example Card */}
+      {/* Compact Interactive Simulador rápido */}
       <div className="hero-card">
-        <div className="hero-eye">Ejemplo: pago de {formatExact(EJEMPLO_BRUTO)}</div>
-        <div className="hero-amount">{formatExact(ej.disponible)}</div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          <div className="hero-eye">Simulador rápido</div>
+          <span
+            style={{
+              fontSize: 'var(--type-meta)',
+              fontWeight: 700,
+              color: '#B8F200',
+              background: 'rgba(184, 242, 0, 0.14)',
+              border: '1px solid rgba(184, 242, 0, 0.28)',
+              borderRadius: 9999,
+              padding: '3px 10px',
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            Bruto: {formatExact(montoBruto)}
+          </span>
+        </div>
+
+        <div className="hero-amount" style={{ marginTop: 10 }}>{formatExact(ej.disponible)}</div>
         <div className="hero-sub">Lo que es tuyo hoy después de descuentos</div>
+
+        <div style={{ marginTop: 14, marginBottom: 14 }}>
+          <input
+            type="range"
+            className="d2-sim-slider"
+            min={1000000}
+            max={15000000}
+            step={500000}
+            value={montoBruto}
+            onChange={(e) => setMontoBruto(Number(e.target.value))}
+            aria-label="Simular monto bruto del pago"
+          />
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              fontSize: 11,
+              color: 'rgba(255, 255, 255, 0.62)',
+              marginTop: 4,
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            <span>$1.000.000</span>
+            <span>$15.000.000</span>
+          </div>
+        </div>
+
         <DistributionBar tone="dark" segments={barSegments} />
+
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+            gap: 8,
+            marginTop: 14,
+          }}
+        >
+          {breakdownPills.map((pill) => (
+            <div
+              key={pill.key}
+              style={{
+                background: 'rgba(255, 255, 255, 0.07)',
+                border: '1px solid rgba(255, 255, 255, 0.10)',
+                borderRadius: 12,
+                padding: '8px 8px',
+                minWidth: 0,
+              }}
+            >
+              <div
+                style={{
+                  fontSize: 10,
+                  color: 'rgba(255, 255, 255, 0.66)',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {pill.label}
+              </div>
+              <div
+                style={{
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  color: pill.color,
+                  marginTop: 2,
+                  fontVariantNumeric: 'tabular-nums',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {pill.value}
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
 
-      {/* Grouped breakdown rows */}
-      <div className="desglose">
-        <div className="drow">
-          <div className="drow-l">Pago bruto recibido</div>
-          <div className="drow-v" style={{ color: 'var(--fin-income)' }}>{formatExact(EJEMPLO_BRUTO)}</div>
-        </div>
-        <div className="drow">
-          <div className="drow-l">{retLabel}</div>
-          <div className="drow-v" style={{ color: ej.retencion > 0 ? 'var(--fin-deduct)' : 'var(--txt-m)' }}>
-            {ej.retencion > 0 ? `−${formatExact(ej.retencion)}` : formatExact(0)}
-          </div>
-        </div>
-        <div className="drow">
-          <div className="drow-l">PILA (salud, pensión y ARL)</div>
-          <div className="drow-v" style={{ color: ej.pila > 0 ? '#D97706' : 'var(--txt-m)' }}>
-            {ej.pila > 0 ? `−${formatExact(ej.pila)}` : formatExact(0)}
-          </div>
-        </div>
-        <div className="drow">
-          <div className="drow-l">Reserva declaración</div>
-          <div className="drow-v" style={{ color: ej.reserva > 0 ? rentaColor : 'var(--txt-m)' }}>
-            {ej.reserva > 0 ? `−${formatExact(ej.reserva)}` : formatExact(0)}
-          </div>
-        </div>
-        <div className="dtotal">
-          <div className="dtotal-l">Lo que es tuyo hoy</div>
-          <div className="tx-drow-v">{formatExact(ej.disponible)}</div>
-        </div>
-      </div>
-
-      {/* Single grouped explainers card */}
-      <div className="card" style={{ padding: '4px 0' }}>
+      {/* Concise grouped explainers card */}
+      <div className="card" style={{ padding: '4px 0', border: '1px solid var(--border)' }}>
         {explainers.map((item) => (
           <div key={item.key} className="q-notif-item">
             <span className="q-notif-icon" style={{ background: item.bg, color: item.fg }}>
@@ -130,9 +210,6 @@ export default function D2Entender() {
       <div className="q-status-actions">
         <button type="button" className="btn btn-primary btn-full" onClick={() => navigate('I2')}>
           + Registrar un pago
-        </button>
-        <button type="button" className="btn btn-ghost btn-full" onClick={() => switchTab(0)}>
-          Volver al inicio
         </button>
       </div>
     </div>

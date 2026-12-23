@@ -45,7 +45,6 @@ export default function O4PILA() {
       </div>
 
       <div className="ob-screen-main" style={{ gap: 12 }}>
-        <h1 className="ob-question" style={{ margin: 0 }}>¿Cómo manejas salud y pensión?</h1>
         <p style={{ fontSize: 14, color: 'var(--txt-2)', lineHeight: 1.45, margin: 0 }}>
           Quadra puede apartar lo necesario de cada pago para que llegues sin sorpresas a fin de mes.
         </p>

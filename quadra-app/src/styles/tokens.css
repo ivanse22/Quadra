@@ -26,7 +26,7 @@
   --fin-income-dark:   #4ADE80;
   --fin-deduct-dark:   #F87171;
   --fin-reserve-dark:  #FBBF24;
-  --fin-available-dark:#BDF300;
+  --fin-available-dark:#B8F200;
 
   /* ── Light mode surfaces ── */
   --bg:         #FFFFFF;
@@ -183,6 +183,14 @@
   --fin-income:    #4ADE80;
   --fin-deduct:    #F87171;
   --fin-reserve:   #FBBF24;
+  --volt-dim:          rgba(184,242,0,0.14);
+  --volt-border:       rgba(184,242,0,0.28);
+  --fin-income-dim:    rgba(74,222,128,0.12);
+  --fin-income-border: rgba(74,222,128,0.24);
+  --fin-deduct-dim:    rgba(248,113,113,0.12);
+  --fin-deduct-border: rgba(248,113,113,0.24);
+  --fin-reserve-dim:   rgba(251,191,36,0.12);
+  --fin-reserve-border:rgba(251,191,36,0.24);
   --shadow-xs: 0 1px 2px rgba(0,0,0,0.4);
   --shadow-sm: 0 1px 4px rgba(0,0,0,0.5), 0 0 0 1px rgba(189,243,0,0.04);
   --shadow-md: 0 4px 16px rgba(0,0,0,0.6), 0 0 0 1px rgba(189,243,0,0.05);

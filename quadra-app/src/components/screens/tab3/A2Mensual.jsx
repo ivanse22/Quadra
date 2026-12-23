@@ -161,7 +161,7 @@ export default function A2Mensual() {
                   transform: 'translateX(-50%)',
                   zIndex: 12,
                   pointerEvents: 'none',
-                  background: 'var(--obsidian, #0B0F14)',
+                  background: 'var(--hero-bg-bottom, #0B0F14)',
                   color: '#FFFFFF',
                   border: '1px solid rgba(184, 242, 0, 0.5)',
                   borderRadius: 9999,

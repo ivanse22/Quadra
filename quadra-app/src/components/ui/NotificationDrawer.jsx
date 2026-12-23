@@ -109,6 +109,7 @@ export default function NotificationDrawer() {
       <MotionDiv
         className={`q-notif-panel ${closing ? 'is-closing' : ''}`}
         role="dialog"
+        aria-modal="true"
         aria-label="Notificaciones"
         drag="y"
         dragConstraints={{ top: 0 }}

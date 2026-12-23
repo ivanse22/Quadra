@@ -159,7 +159,7 @@ export default function SlideToConfirm({
           width: KNOB_SIZE,
           height: KNOB_SIZE,
           borderRadius: 9999,
-          background: disabled ? 'var(--surf-0, #FFFFFF)' : knobBg,
+          background: disabled ? 'var(--bg)' : knobBg,
           color: disabled ? 'var(--txt-2, #64748B)' : knobColor,
           display: 'flex',
           alignItems: 'center',

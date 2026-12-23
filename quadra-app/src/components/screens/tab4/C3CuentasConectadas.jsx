@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useAppStore } from '../../../store/useAppStore'
+import { IconBuildingBank } from '../../ui/Icons'
 import StatusCard from '../../ui/StatusCard'
 
 function AccountIcon({ id }) {
@@ -19,17 +20,7 @@ function AccountIcon({ id }) {
       </svg>
     )
   }
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3" y="10" width="2" height="8" />
-      <rect x="7" y="10" width="2" height="8" />
-      <rect x="11" y="10" width="2" height="8" />
-      <rect x="15" y="10" width="2" height="8" />
-      <rect x="19" y="10" width="2" height="8" />
-      <polygon points="12 2 2 9 22 9" />
-      <rect x="2" y="18" width="20" height="3" />
-    </svg>
-  )
+  return <IconBuildingBank size={20} />
 }
 
 const ACCOUNT_STYLES = {

@@ -115,7 +115,16 @@ export function IconHome({ size = 16, style }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={style}><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
 }
 export function IconBuildingBank({ size = 16, style }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={style}><rect x="3" y="10" width="2" height="8"/><rect x="7" y="10" width="2" height="8"/><rect x="11" y="10" width="2" height="8"/><rect x="15" y="10" width="2" height="8"/><rect x="19" y="10" width="2" height="8"/><polygon points="12 2 2 9 22 9"/><rect x="2" y="18" width="20" height="3"/></svg>
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={style}>
+      <line x1="3" y1="21" x2="21" y2="21" />
+      <line x1="6" y1="17" x2="6" y2="11" />
+      <line x1="10" y1="17" x2="10" y2="11" />
+      <line x1="14" y1="17" x2="14" y2="11" />
+      <line x1="18" y1="17" x2="18" y2="11" />
+      <polygon points="12 3 20 8 4 8" />
+    </svg>
+  )
 }
 export function IconCreditCard({ size = 16, style }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={style}><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>

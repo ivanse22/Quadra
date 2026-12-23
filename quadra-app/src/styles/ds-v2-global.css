@@ -564,6 +564,22 @@
   color: #F5F7FA !important;
 }
 [data-theme="dark"] .q-input:focus { border-color: #B8F200 !important; }
+.q-input.err,
+.q-input[aria-invalid="true"] {
+  border-color: var(--fin-deduct) !important;
+}
+.q-input.err:focus,
+.q-input[aria-invalid="true"]:focus {
+  border-color: var(--fin-deduct) !important;
+  box-shadow: 0 0 0 3px var(--fin-deduct-dim) !important;
+}
+.q-input.ok {
+  border-color: var(--fin-income) !important;
+}
+.q-input.ok:focus {
+  border-color: var(--fin-income) !important;
+  box-shadow: 0 0 0 3px var(--fin-income-dim) !important;
+}
 
 /* ── Spacing helper cleanup inside flex-gap pages ── */
 .q-body-inner .mb4,

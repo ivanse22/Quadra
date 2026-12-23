@@ -92,7 +92,7 @@ export default function DraggableSheet({
               overflowY: 'auto',
               borderTopLeftRadius: '26px',
               borderTopRightRadius: '26px',
-              background: 'var(--bg-surface, #FFFFFF)',
+              background: 'var(--bg)',
               color: 'var(--txt, #0B0F14)',
               boxShadow: '0 -12px 40px rgba(11, 15, 20, 0.22)',
               y,
@@ -124,7 +124,7 @@ export default function DraggableSheet({
                     width: '38px',
                     height: '4px',
                     borderRadius: '9999px',
-                    background: 'var(--border, rgba(15, 23, 42, 0.16))',
+                    background: 'var(--border-s, rgba(15, 23, 42, 0.16))',
                   }}
                 />
               </div>

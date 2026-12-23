@@ -287,7 +287,7 @@ export default function A1Anual() {
         <div className="a1v2-hero-stats">
           <div className="a1v2-stat">
             <div className="a1v2-stat-lbl">Promedio real</div>
-            <div className="a1v2-stat-val">
+            <div className={`a1v2-stat-val d1c-blur-val ${hideBalances ? 'is-blurred' : ''}`}>
               {promedio > 0 ? (
                 <AnimatedNumber value={promedio} format={formatCompact} />
               ) : (

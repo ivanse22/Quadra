@@ -291,7 +291,7 @@
   padding: 0 14px;
   border-radius: 9999px;
   border: 1px solid rgba(11, 15, 20, 0.08);
-  background: var(--c-card, #FFFFFF);
+  background: var(--bg);
   color: var(--c-ink-2, #525B67);
   font-family: var(--q-font);
   font-size: 13.5px;
@@ -317,7 +317,7 @@
   color: #9AA3B2;
 }
 [data-theme="dark"] .i2-method-pill.active {
-  background: #A3E635;
-  border-color: #A3E635;
+  background: var(--volt);
+  border-color: var(--volt);
   color: #0B0F14;
 }

@@ -345,7 +345,7 @@ export default function I2Registro() {
                           padding: '3px 8px',
                           borderRadius: 8,
                           border: '1px solid var(--txt)',
-                          background: 'var(--surf-0, #fff)',
+                          background: 'var(--bg)',
                           color: 'var(--txt)',
                           fontSize: 13,
                           fontWeight: 700,
@@ -617,7 +617,7 @@ export default function I2Registro() {
               </div>
               <div
                 style={{
-                  fontSize: 'var(--type-hero, 32px)',
+                  fontSize: 'var(--type-display, 32px)',
                   fontWeight: 700,
                   color: 'var(--hero-fg)',
                   letterSpacing: '-0.04em',

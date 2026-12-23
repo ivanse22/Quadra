@@ -121,6 +121,7 @@ textarea:focus-visible,
 .q-hdr-btn svg{width:20px;height:20px;}
 .q-hdr-title-center{
   position:absolute;left:50%;transform:translateX(-50%);
+  max-width:calc(100% - 112px);overflow:hidden;text-overflow:ellipsis;
   font-size:var(--t-md);font-weight:700;color:var(--txt);
   letter-spacing:-0.02em;white-space:nowrap;
   font-family:var(--font-display);
@@ -141,6 +142,7 @@ textarea:focus-visible,
   min-height:0;
   display:flex;
   flex-direction:column;
+  overflow-x:hidden;
   overflow-y:auto;
   -webkit-overflow-scrolling:touch;
 }
@@ -3171,13 +3173,13 @@ textarea:focus-visible,
   flex-shrink:0;
 }
 .calendar-sheet-backdrop{
-  position:fixed;inset:0;background:rgba(15,23,42,0.18);border:none;z-index:40;
+  position:fixed;inset:0;background:rgba(15,23,42,0.18);border:none;z-index:58;
 }
 .calendar-day-sheet{
   position:fixed;left:50%;bottom:0;transform:translateX(-50%);
   width:min(390px,100vw);padding:14px var(--s5) calc(var(--s6) + env(safe-area-inset-bottom, 0px));
   background:var(--bg);border-radius:28px 28px 0 0;border:1px solid var(--border);
-  box-shadow:0 -16px 48px rgba(15,23,42,0.18);z-index:41;
+  box-shadow:0 -16px 48px rgba(15,23,42,0.18);z-index:59;
 }
 [data-theme="dark"] .calendar-day-sheet{
   background:var(--surf-1);

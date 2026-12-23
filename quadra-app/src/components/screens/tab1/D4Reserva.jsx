@@ -258,7 +258,7 @@ export default function D4Reserva() {
         <div className="hero-breakdown">
           <div>
             <div className="hero-bk-lbl">Ingresos YTD</div>
-            <div className="hero-bk-val">
+            <div className={`hero-bk-val d1c-blur-val ${hideBalances ? 'is-blurred' : ''}`}>
               <AnimatedNumber value={ytd} format={formatCompact} />
             </div>
           </div>
@@ -287,13 +287,13 @@ export default function D4Reserva() {
                 {isEditingGoal ? 'Cerrar' : 'Editar'}
               </button>
             </div>
-            <div className="hero-bk-val">
+            <div className={`hero-bk-val d1c-blur-val ${hideBalances ? 'is-blurred' : ''}`}>
               <AnimatedNumber value={meta} format={formatExact} />
             </div>
           </div>
           <div>
             <div className="hero-bk-lbl">{remaining > 0 ? 'Pendiente' : 'A tu favor'}</div>
-            <div className="hero-bk-val" style={{ color: remaining === 0 && surplus > 0 ? '#B8F200' : '#FFFFFF' }}>
+            <div className={`hero-bk-val d1c-blur-val ${hideBalances ? 'is-blurred' : ''}`} style={{ color: remaining === 0 && surplus > 0 ? '#B8F200' : '#FFFFFF' }}>
               <AnimatedNumber value={remaining > 0 ? remaining : surplus} format={formatExact} />
             </div>
           </div>

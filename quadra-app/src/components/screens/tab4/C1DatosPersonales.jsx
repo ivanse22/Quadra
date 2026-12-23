@@ -3,7 +3,7 @@ import { useAppStore } from '../../../store/useAppStore'
 import { supabase } from '../../../lib/supabase'
 import { calcularPago } from '../../../lib/calculadoraFinanciera'
 import { formatExact, getInitials } from '../../../lib/formatUtils'
-import { IconInfo, IconMoon, IconSun } from '../../ui/Icons'
+import { IconBuildingBank, IconInfo, IconMoon, IconSun } from '../../ui/Icons'
 import Switch from '../../ui/Switch'
 import TapToLearn from '../../ui/TapToLearn'
 
@@ -443,15 +443,7 @@ export default function C1DatosPersonales() {
                   flexShrink: 0,
                 }}
               >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="3" y="10" width="2" height="8" />
-                  <rect x="7" y="10" width="2" height="8" />
-                  <rect x="11" y="10" width="2" height="8" />
-                  <rect x="15" y="10" width="2" height="8" />
-                  <rect x="19" y="10" width="2" height="8" />
-                  <polygon points="12 2 2 9 22 9" />
-                  <rect x="2" y="18" width="20" height="3" />
-                </svg>
+                <IconBuildingBank size={20} />
               </div>
               <div className="tx-info compact-row-info">
                 <div className="tx-name compact-row-name">Cuentas conectadas</div>

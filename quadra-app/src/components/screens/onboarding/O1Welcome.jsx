@@ -1,38 +1,27 @@
 import { useAppStore } from '../../../store/useAppStore'
 import { QuadraLogo } from '../../ui/Icons'
+import heroImg from '../../../assets/hero-ob.jpg'
 
 export default function O1Welcome() {
   const { navigate } = useAppStore()
 
   return (
-    <div
-      className="ob-screen ob-welcome-volt"
-      style={{
-        minHeight: '100%',
-        background: 'var(--volt)',
-        color: 'var(--volt-on)',
-        padding: '32px 22px 26px',
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'space-between',
-        gap: 24,
-      }}
-    >
-      {/* Top brand mark + minimal preview badge */}
+    <div className="ob-screen" style={{ gap: 16 }}>
+      {/* Top brand bar */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <QuadraLogo size={32} color="#0B0F14" />
-          <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: '-0.03em', color: '#0B0F14' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+          <QuadraLogo size={28} color="var(--txt)" />
+          <span style={{ fontSize: 17, fontWeight: 700, letterSpacing: '-0.03em', color: 'var(--txt)' }}>
             quadra
           </span>
         </div>
         <span
           style={{
             fontSize: 11.5,
-            fontWeight: 700,
-            color: '#B8F200',
-            background: '#0B0F14',
-            padding: '5px 11px',
+            fontWeight: 600,
+            color: 'var(--txt-2)',
+            background: 'var(--surf-2)',
+            padding: '4px 10px',
             borderRadius: 9999,
           }}
         >
@@ -40,117 +29,77 @@ export default function O1Welcome() {
         </span>
       </div>
 
-      {/* Editorial headline */}
-      <div style={{ marginTop: 'auto', marginBottom: 8 }}>
+      {/* Borderless rounded hero image */}
+      <div
+        style={{
+          borderRadius: 24,
+          overflow: 'hidden',
+          boxShadow: 'var(--shadow-sm)',
+          flexShrink: 0,
+        }}
+      >
+        <img
+          src={heroImg}
+          alt="Bienvenido a Quadra"
+          style={{
+            width: '100%',
+            aspectRatio: '16/10',
+            maxHeight: 200,
+            objectFit: 'cover',
+            objectPosition: 'center',
+          }}
+        />
+      </div>
+
+      {/* Obsidian Hero Card */}
+      <div className="hero-card" style={{ flexShrink: 0 }}>
         <h1
           style={{
-            fontSize: 'clamp(2.35rem, 10vw, 3rem)',
+            fontSize: 'clamp(1.95rem, 8.2vw, 2.45rem)',
             fontWeight: 700,
-            letterSpacing: '-0.045em',
-            lineHeight: 1.0,
-            color: '#0B0F14',
-            margin: '0 0 14px',
+            letterSpacing: '-0.035em',
+            lineHeight: 1.06,
+            color: '#FFFFFF',
+            margin: '0 0 10px',
           }}
         >
           Tu plata
           <br />
-          por fin cuadra.
+          <span style={{ color: '#B8F200' }}>por fin cuadra.</span>
         </h1>
 
         <p
           style={{
-            fontSize: 15,
-            fontWeight: 500,
-            color: 'rgba(11, 15, 20, 0.76)',
-            lineHeight: 1.45,
-            margin: '0 0 22px',
-            maxWidth: 310,
+            fontSize: 14,
+            color: 'rgba(255, 255, 255, 0.72)',
+            lineHeight: 1.48,
+            margin: 0,
           }}
         >
           Registra lo que te pagaron. Quadra separa PILA, retención y renta al instante para mostrarte lo que realmente es tuyo.
         </p>
-
-        {/* Compact Obsidian proof pill */}
-        <div
-          style={{
-            background: '#0B0F14',
-            color: '#FFFFFF',
-            borderRadius: 20,
-            padding: '14px 16px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-            boxShadow: '0 14px 30px rgba(11, 15, 20, 0.18)',
-          }}
-        >
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
-              <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.6)' }}>
-                Disponible real
-              </span>
-              <span
-                style={{
-                  fontSize: 10,
-                  fontWeight: 600,
-                  color: 'rgba(255, 255, 255, 0.78)',
-                  background: 'rgba(255, 255, 255, 0.12)',
-                  padding: '2px 7px',
-                  borderRadius: 9999,
-                }}
-              >
-                Ejemplo
-              </span>
-            </div>
-            <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums' }}>
-              $2.592.000
-            </div>
-          </div>
-          <span
-            style={{
-              fontSize: 11.5,
-              fontWeight: 700,
-              color: '#0B0F14',
-              background: '#B8F200',
-              padding: '5px 10px',
-              borderRadius: 9999,
-            }}
-          >
-            79% libre
-          </span>
-        </div>
       </div>
 
       {/* CTAs */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div
+        style={{
+          marginTop: 'auto',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 10,
+          flexShrink: 0,
+        }}
+      >
         <button
           type="button"
-          className="btn btn-full"
-          style={{
-            background: '#0B0F14',
-            color: '#FFFFFF',
-            height: 52,
-            borderRadius: 9999,
-            fontWeight: 700,
-            fontSize: 15,
-            border: 'none',
-          }}
+          className="btn btn-primary btn-full"
           onClick={() => navigate('O1C')}
         >
           Empezar →
         </button>
         <button
           type="button"
-          className="btn btn-full"
-          style={{
-            background: 'rgba(11, 15, 20, 0.08)',
-            color: '#0B0F14',
-            height: 48,
-            borderRadius: 9999,
-            fontWeight: 600,
-            fontSize: 14,
-            border: 'none',
-          }}
+          className="btn btn-secondary btn-full"
           onClick={() => navigate('B1')}
         >
           Ya tengo cuenta

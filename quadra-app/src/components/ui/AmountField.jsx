@@ -1,9 +1,10 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
-import { motion } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import haptic from '../../lib/haptics'
 import { IconDelete } from './Icons'
 
 const MotionButton = motion.button
+const MotionDiv = motion.div
 
 const CURRENCIES = ['COP', 'USD', 'EUR']
 
@@ -55,10 +56,14 @@ export default function AmountField({
     haptic.tap()
     if (key === 'del') {
       setRaw((r) => r.slice(0, -1))
-    } else if (raw.length < 9) {
-      setRaw((r) => r + key)
+    } else if (key === '000') {
+      setRaw((r) => (!r || r === '0' ? r : (r + '000').slice(0, 9)))
+    } else if (key === '0') {
+      setRaw((r) => (!r || r === '0' ? r : (r + '0').slice(0, 9)))
+    } else {
+      setRaw((r) => (r === '0' ? key : (r + key).slice(0, 9)))
     }
-  }, [raw])
+  }, [])
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -81,96 +86,126 @@ export default function AmountField({
     setCurrencyOpen(false)
   }
 
+  const handleTextChange = (e) => {
+    const digits = e.target.value.replace(/\D/g, '').slice(0, 9).replace(/^0+/, '')
+    setRaw(digits)
+  }
+
   return (
     <div>
-      <div className="amount-currency-wrap" ref={currencyWrapRef}>
-        {canPickCurrency ? (
-          <button
-            type="button"
-            className={`amount-currency-pill${currencyOpen ? ' is-open' : ''}`}
-            onClick={() => setCurrencyOpen((o) => !o)}
-            aria-expanded={currencyOpen}
-            aria-haspopup="listbox"
-            aria-label={`Moneda: ${currency}. Cambiar moneda`}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="10" />
-              <line x1="2" y1="12" x2="22" y2="12" />
-              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-            </svg>
-            {currency}
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
-              <polyline points="6,9 12,15 18,9" />
-            </svg>
-          </button>
-        ) : (
-          <div className="amount-currency-pill" aria-label="Moneda base COP">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="10" />
-              <line x1="2" y1="12" x2="22" y2="12" />
-              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-            </svg>
-            COP
-          </div>
-        )}
-
-        {canPickCurrency && currencyOpen && (
-          <div className="amount-currency-menu" role="listbox" aria-label="Seleccionar moneda">
-            {CURRENCIES.map((c) => (
-              <button
-                key={c}
-                type="button"
-                role="option"
-                aria-selected={currency === c}
-                className={`amount-currency-option${currency === c ? ' active' : ''}`}
-                onClick={() => selectCurrency(c)}
-              >
-                {c}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <button
-        ref={inputWrapRef}
-        type="button"
-        className="amount-input-wrap"
-        onClick={() => setShowNumpad(true)}
-        aria-label={raw ? `Monto actual: ${prefix}${formatted} ${currency}. Toca para editar` : `Ingresar monto en ${currency}. Monto actual: ${prefix}0`}
-        style={{ cursor: 'pointer', width: '100%', justifyContent: 'flex-start' }}
-      >
-        <span className="amount-prefix">{prefix}</span>
-        <div
-          className={`amount-number${hasVal ? ' has-val' : ''}`}
-          style={{ width: 'auto', display: 'inline-flex', alignItems: 'baseline', textAlign: 'left' }}
-        >
-          {raw ? (
-            <span className="twotone">
-              <span
-                className="twotone-main"
-                style={{
-                  fontSize: getFontSize(formatted.length),
-                  color: hasVal ? 'var(--volt-text)' : 'var(--txt)',
-                  transition: 'font-size var(--motion-fast) var(--ease-spring)',
-                }}
-              >
-                {formatted}
-              </span>
-            </span>
-          ) : (
-            <span
-              style={{
-                fontSize: getFontSize(1),
-                color: 'var(--txt-f)',
-                transition: 'font-size var(--motion-fast) var(--ease-spring)',
-              }}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 'var(--s3)' }}>
+        <div className="amount-currency-wrap" ref={currencyWrapRef} style={{ marginBottom: 0 }}>
+          {canPickCurrency ? (
+            <button
+              type="button"
+              className={`amount-currency-pill${currencyOpen ? ' is-open' : ''}`}
+              onClick={() => setCurrencyOpen((o) => !o)}
+              aria-expanded={currencyOpen}
+              aria-haspopup="listbox"
+              aria-label={`Moneda: ${currency}. Cambiar moneda`}
             >
-              0
-            </span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <line x1="2" y1="12" x2="22" y2="12" />
+                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+              </svg>
+              {currency}
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+                <polyline points="6,9 12,15 18,9" />
+              </svg>
+            </button>
+          ) : (
+            <div className="amount-currency-pill" aria-label="Moneda base COP">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <line x1="2" y1="12" x2="22" y2="12" />
+                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+              </svg>
+              COP
+            </div>
+          )}
+
+          {canPickCurrency && currencyOpen && (
+            <div className="amount-currency-menu" role="listbox" aria-label="Seleccionar moneda">
+              {CURRENCIES.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  role="option"
+                  aria-selected={currency === c}
+                  className={`amount-currency-option${currency === c ? ' active' : ''}`}
+                  onClick={() => selectCurrency(c)}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
           )}
         </div>
-      </button>
+
+        <MotionButton
+          type="button"
+          whileTap={{ scale: 0.94 }}
+          transition={{ type: 'spring', stiffness: 500, damping: 28 }}
+          onClick={() => {
+            haptic.selection()
+            setShowNumpad((v) => !v)
+          }}
+          aria-expanded={showNumpad}
+          aria-label={showNumpad ? 'Ocultar teclado rápido' : 'Mostrar teclado rápido'}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            height: 32,
+            padding: '0 12px',
+            borderRadius: 9999,
+            border: showNumpad ? '1px solid var(--volt-text)' : '1px solid var(--border-s)',
+            background: showNumpad ? 'var(--volt-dim)' : 'var(--surf-1)',
+            color: showNumpad ? 'var(--volt-text)' : 'var(--txt-2)',
+            fontFamily: 'var(--font-body)',
+            fontSize: 12,
+            fontWeight: 600,
+            cursor: 'pointer',
+          }}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <rect x="3" y="3" width="4" height="4" rx="1" />
+            <rect x="10" y="3" width="4" height="4" rx="1" />
+            <rect x="17" y="3" width="4" height="4" rx="1" />
+            <rect x="3" y="10" width="4" height="4" rx="1" />
+            <rect x="10" y="10" width="4" height="4" rx="1" />
+            <rect x="17" y="10" width="4" height="4" rx="1" />
+            <rect x="3" y="17" width="4" height="4" rx="1" />
+            <rect x="10" y="17" width="4" height="4" rx="1" />
+            <rect x="17" y="17" width="4" height="4" rx="1" />
+          </svg>
+          Teclado rápido
+        </MotionButton>
+      </div>
+
+      <div
+        ref={inputWrapRef}
+        className="amount-input-wrap"
+        style={{ width: '100%', justifyContent: 'flex-start' }}
+      >
+        <span className="amount-prefix">{prefix}</span>
+        <input
+          type="text"
+          inputMode="numeric"
+          value={formatted}
+          placeholder="0"
+          onChange={handleTextChange}
+          aria-label={raw ? `Monto actual: ${prefix}${formatted} ${currency}` : `Ingresar monto en ${currency}`}
+          className={`amount-number${hasVal ? ' has-val' : ''}`}
+          style={{
+            textAlign: 'left',
+            fontSize: getFontSize(formatted.length || 1),
+            color: raw ? (hasVal ? 'var(--volt-text)' : 'var(--txt)') : 'var(--txt-f)',
+            transition: 'font-size var(--motion-fast) var(--ease-spring)',
+          }}
+        />
+      </div>
 
       <div className={`amount-divider${raw ? ' focused' : ''}`} />
 
@@ -244,29 +279,47 @@ export default function AmountField({
         </p>
       )}
 
-      {showNumpad && (
-        <div style={{ marginTop: 'var(--s4)', animation: 'slideInUp var(--motion-fast) var(--ease-out)' }}>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 'var(--s3)' }}>
-            <button
-              type="button"
-              className="amount-done-btn"
-              onClick={() => setShowNumpad(false)}
-            >
-              Listo
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12" /></svg>
-            </button>
-          </div>
-          <div className="numpad">
-            {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((k) => (
-              <button key={k} type="button" className="numpad-key" onClick={() => handleKey(k)}>{k}</button>
-            ))}
-            <button type="button" className="numpad-key zero" onClick={() => handleKey('0')}>0</button>
-            <button type="button" className="numpad-key del" onClick={() => handleKey('del')}>
-              <IconDelete />
-            </button>
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {showNumpad && (
+          <MotionDiv
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 6 }}
+            transition={{ duration: 0.16 }}
+            style={{ marginTop: 'var(--s3)' }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 'var(--s2)' }}>
+              <button
+                type="button"
+                className="amount-done-btn"
+                onClick={() => {
+                  haptic.selection()
+                  setShowNumpad(false)
+                }}
+              >
+                Listo
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12" /></svg>
+              </button>
+            </div>
+            <div className="numpad" style={{ borderRadius: 'var(--r-xl)', border: '1px solid var(--border)' }}>
+              {['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0', 'del'].map((k) => (
+                <MotionButton
+                  key={k}
+                  type="button"
+                  className={`numpad-key${k === 'del' ? ' del' : ''}`}
+                  whileTap={{ scale: 0.92 }}
+                  transition={{ type: 'spring', stiffness: 500, damping: 28 }}
+                  onClick={() => handleKey(k)}
+                  aria-label={k === 'del' ? 'Borrar dígito' : `Ingresar ${k}`}
+                  style={{ height: 48, fontSize: k === '000' ? 'var(--t-base)' : 'var(--t-lg)' }}
+                >
+                  {k === 'del' ? <IconDelete /> : k}
+                </MotionButton>
+              ))}
+            </div>
+          </MotionDiv>
+        )}
+      </AnimatePresence>
     </div>
   )
 }

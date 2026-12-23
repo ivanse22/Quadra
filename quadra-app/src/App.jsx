@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 const MotionDiv = motion.div
 import './styles/index.css'
@@ -47,47 +47,58 @@ import Header from './components/layout/Header'
 import BottomNav from './components/layout/BottomNav'
 import ToastContainer from './components/ui/Toast'
 import NotificationDrawer from './components/ui/NotificationDrawer'
+import DraggableSheet from './components/ui/DraggableSheet'
 
-// Onboarding
+// Entry & primary screens (eagerly loaded)
 import O1Welcome from './components/screens/onboarding/O1Welcome'
-import O1CreaCuenta from './components/screens/onboarding/O1CreaCuenta'
-import O2Regimen from './components/screens/onboarding/O2Regimen'
-import O3Retencion from './components/screens/onboarding/O3Retencion'
-import O4PILA from './components/screens/onboarding/O4PILA'
-import O5Resultado from './components/screens/onboarding/O5Resultado'
 import B1Login from './components/screens/onboarding/B1Login'
-import B2RecuperarPassword from './components/screens/onboarding/B2RecuperarPassword'
-
-// Tab 1 — Mi Dinero
 import D1Home from './components/screens/tab1/D1Home'
-import D2Entender from './components/screens/tab1/D2Entender'
-import D3PagarPILA from './components/screens/tab1/D3PagarPILA'
-import D4Reserva from './components/screens/tab1/D4Reserva'
+
+// Onboarding & auth secondary screens (lazy-loaded)
+const O1CreaCuenta = lazy(() => import('./components/screens/onboarding/O1CreaCuenta'))
+const O2Regimen = lazy(() => import('./components/screens/onboarding/O2Regimen'))
+const O3Retencion = lazy(() => import('./components/screens/onboarding/O3Retencion'))
+const O4PILA = lazy(() => import('./components/screens/onboarding/O4PILA'))
+const O5Resultado = lazy(() => import('./components/screens/onboarding/O5Resultado'))
+const B2RecuperarPassword = lazy(() => import('./components/screens/onboarding/B2RecuperarPassword'))
+
+// Tab 1 — Mi Dinero (secondary)
+const D2Entender = lazy(() => import('./components/screens/tab1/D2Entender'))
+const D3PagarPILA = lazy(() => import('./components/screens/tab1/D3PagarPILA'))
+const D4Reserva = lazy(() => import('./components/screens/tab1/D4Reserva'))
 
 // Tab 2 — Mis Ingresos
-import I1Pagos from './components/screens/tab2/I1Pagos'
-import I2Registro from './components/screens/tab2/I2Registro'
-import I2Resultado from './components/screens/tab2/I2Resultado'
-import I3Detalle from './components/screens/tab2/I3Detalle'
-import I4TotalGanado from './components/screens/tab2/I4TotalGanado'
-import I5HistorialPILA from './components/screens/tab2/I5HistorialPILA'
+const I1Pagos = lazy(() => import('./components/screens/tab2/I1Pagos'))
+const I2Registro = lazy(() => import('./components/screens/tab2/I2Registro'))
+const I2Resultado = lazy(() => import('./components/screens/tab2/I2Resultado'))
+const I3Detalle = lazy(() => import('./components/screens/tab2/I3Detalle'))
+const I4TotalGanado = lazy(() => import('./components/screens/tab2/I4TotalGanado'))
+const I5HistorialPILA = lazy(() => import('./components/screens/tab2/I5HistorialPILA'))
 
 // Tab 3 — Mi Año
-import A1Anual from './components/screens/tab3/A1Anual'
-import A2Mensual from './components/screens/tab3/A2Mensual'
-import A3TotalAnio from './components/screens/tab3/A3TotalAnio'
-import A4ReservaSaldo from './components/screens/tab3/A4ReservaSaldo'
-import A5ReservaProyeccion from './components/screens/tab3/A5ReservaProyeccion'
-import A6Proyectar from './components/screens/tab3/A6Proyectar'
-import A7Exportar from './components/screens/tab3/A7Exportar'
-import A8Calendario from './components/screens/tab3/A8Calendario'
+const A1Anual = lazy(() => import('./components/screens/tab3/A1Anual'))
+const A2Mensual = lazy(() => import('./components/screens/tab3/A2Mensual'))
+const A3TotalAnio = lazy(() => import('./components/screens/tab3/A3TotalAnio'))
+const A4ReservaSaldo = lazy(() => import('./components/screens/tab3/A4ReservaSaldo'))
+const A5ReservaProyeccion = lazy(() => import('./components/screens/tab3/A5ReservaProyeccion'))
+const A6Proyectar = lazy(() => import('./components/screens/tab3/A6Proyectar'))
+const A7Exportar = lazy(() => import('./components/screens/tab3/A7Exportar'))
+const A8Calendario = lazy(() => import('./components/screens/tab3/A8Calendario'))
 
 // Tab 4 — Mi Cuenta
-import C1DatosPersonales from './components/screens/tab4/C1DatosPersonales'
-import C2Alertas from './components/screens/tab4/C2Alertas'
-import C3CuentasConectadas from './components/screens/tab4/C3CuentasConectadas'
-import C4AgregarCuenta from './components/screens/tab4/C4AgregarCuenta'
-import C4Conectando from './components/screens/tab4/C4Conectando'
+const C1DatosPersonales = lazy(() => import('./components/screens/tab4/C1DatosPersonales'))
+const C2Alertas = lazy(() => import('./components/screens/tab4/C2Alertas'))
+const C3CuentasConectadas = lazy(() => import('./components/screens/tab4/C3CuentasConectadas'))
+const C4AgregarCuenta = lazy(() => import('./components/screens/tab4/C4AgregarCuenta'))
+const C4Conectando = lazy(() => import('./components/screens/tab4/C4Conectando'))
+
+function ScreenFallback() {
+  return (
+    <div style={{ padding: 24, display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 220 }}>
+      <span className="q-status-spinner" aria-label="Cargando pantalla" />
+    </div>
+  )
+}
 
 // Status bar padding (safe-area spacing only)
 function StatusBar() {
@@ -157,49 +168,18 @@ export default function App() {
   }, [])
   const mazeTaskRef = useRef(getMazeTaskFromUrl())
   const [showQuickMenu, setShowQuickMenu] = useState(false)
-  const [sheetClosing, setSheetClosing] = useState(false)
   /** Evita tratar `session: null` inicial como cierre de sesión antes de getSession() */
   const [authReady, setAuthReady] = useState(false)
   const bodyRef = useRef(null)
-  const sheetRef = useRef(null)
-  const overlayRef = useRef(null)
-  const sheetCloseTimerRef = useRef(null)
-  const sheetDragRef = useRef({ startY: null, startTime: null })
 
   const closeQuickMenu = useCallback((cb) => {
-    if (!showQuickMenu || sheetClosing) {
-      if (cb) cb()
-      return
-    }
-    setSheetClosing(true)
-    if (sheetCloseTimerRef.current) clearTimeout(sheetCloseTimerRef.current)
-    sheetCloseTimerRef.current = setTimeout(() => {
-      setShowQuickMenu(false)
-      setSheetClosing(false)
-      if (cb) cb()
-    }, 200)
-  }, [showQuickMenu, sheetClosing])
+    setShowQuickMenu(false)
+    if (cb) cb()
+  }, [])
 
   const toggleQuickMenu = () => {
-    if (showQuickMenu) closeQuickMenu()
-    else {
-      setSheetClosing(false)
-      setShowQuickMenu(true)
-    }
+    setShowQuickMenu((prev) => !prev)
   }
-
-  useEffect(() => {
-    if (!showQuickMenu) return
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') closeQuickMenu()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [showQuickMenu, closeQuickMenu])
-
-  useEffect(() => () => {
-    if (sheetCloseTimerRef.current) clearTimeout(sheetCloseTimerRef.current)
-  }, [])
 
   useEffect(() => {
     const mazeTask = mazeTaskRef.current
@@ -240,48 +220,6 @@ export default function App() {
       window.location.replace(`/maze-ok-${mazeTask}.html`)
     }
   }, [currentScreen, mazePilaPaid])
-
-  const onSheetPointerDown = (e) => {
-    sheetDragRef.current = { startY: e.clientY, startTime: Date.now() }
-    e.currentTarget.setPointerCapture(e.pointerId)
-  }
-  const onSheetPointerMove = (e) => {
-    const { startY } = sheetDragRef.current
-    if (startY === null || !sheetRef.current) return
-    const rawDy = e.clientY - startY
-    const dy = rawDy >= 0 ? rawDy : -Math.pow(Math.abs(rawDy), 0.72) * 1.4
-    sheetRef.current.style.transition = 'none'
-    sheetRef.current.style.transform = `translateY(${dy}px)`
-    if (overlayRef.current) {
-      const fade = Math.max(0.15, 1 - Math.max(0, rawDy) / 220)
-      overlayRef.current.style.transition = 'none'
-      overlayRef.current.style.opacity = String(fade)
-    }
-  }
-  const onSheetPointerUp = (e) => {
-    const { startY, startTime } = sheetDragRef.current
-    if (startY === null || !sheetRef.current) return
-    sheetDragRef.current = { startY: null, startTime: null }
-    const dy = Math.max(0, e.clientY - startY)
-    const dt = Date.now() - startTime
-    const velocity = dt > 0 ? dy / dt : 0
-    if (dy > 64 || velocity > 0.45) {
-      if (overlayRef.current) {
-        overlayRef.current.style.transition = ''
-        overlayRef.current.style.opacity = ''
-      }
-      sheetRef.current.style.transition = ''
-      sheetRef.current.style.transform = ''
-      closeQuickMenu()
-    } else {
-      sheetRef.current.style.transition = 'transform 340ms cubic-bezier(0.34, 1.4, 0.64, 1)'
-      sheetRef.current.style.transform = 'translateY(0)'
-      if (overlayRef.current) {
-        overlayRef.current.style.transition = 'opacity 220ms ease'
-        overlayRef.current.style.opacity = '1'
-      }
-    }
-  }
 
   // M3.3 — Sync in-app notifications whenever payments or kpis change
   useEffect(() => {
@@ -456,7 +394,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className={`q-phone ${(showQuickMenu && !sheetClosing) || notifDrawerOpen ? 'is-menu-open' : ''}`} data-theme={theme}>
+      <div className={`q-phone ${showQuickMenu || notifDrawerOpen ? 'is-menu-open' : ''}`} data-theme={theme}>
         {currentScreen !== 'O1' && <StatusBar />}
         {showHeader(currentScreen) && <Header />}
         <div
@@ -478,69 +416,55 @@ export default function App() {
               exit="exit"
               style={{ minHeight: '100%' }}
             >
-              <Screen />
+              <Suspense fallback={<ScreenFallback />}>
+                <Screen />
+              </Suspense>
             </MotionDiv>
           </AnimatePresence>
         </div>
-        <BottomNav onFabPress={toggleQuickMenu} fabOpen={showQuickMenu && !sheetClosing} />
+        <BottomNav onFabPress={toggleQuickMenu} fabOpen={showQuickMenu} />
 
       {/* ── Quick-action sheet ── */}
-      {showFab && showQuickMenu && (
-        <>
-          <div
-            ref={overlayRef}
-            className={`fab-sheet-overlay ${sheetClosing ? 'is-closing' : ''}`}
-            onClick={() => closeQuickMenu()}
-            aria-hidden="true"
-          />
-          <div
-            ref={sheetRef}
-            className={`fab-sheet ${sheetClosing ? 'is-closing' : ''}`}
-            role="dialog"
-            aria-label="Acciones rápidas"
-          >
-            <div
-              className="fab-sheet-drag-zone"
-              onPointerDown={onSheetPointerDown}
-              onPointerMove={onSheetPointerMove}
-              onPointerUp={onSheetPointerUp}
-            >
-              <div className="fab-sheet-handle" />
-              <p className="fab-sheet-title">Acciones rápidas</p>
-              <p className="fab-sheet-subtitle">Selecciona lo que quieres hacer</p>
-            </div>
-            <div className="fab-sheet-list">
-              {QUICK_ACTIONS.map((item, idx) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="fab-sheet-option"
-                  style={{
-                    '--item-color': item.color,
-                    '--item-bg': item.bg,
-                    '--item-border': item.border,
-                    animationDelay: `${idx * 35}ms`,
-                  }}
-                  onClick={() => {
-                    if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(8)
-                    if (item.id === 'nuevo-pago') setFabOriginI2(true)
-                    closeQuickMenu(() => item.action(navigate, switchTab))
-                  }}
-                >
-                  <span className="fab-sheet-icon">{item.icon}</span>
-                  <span className="fab-sheet-text">
-                    <span className="fab-sheet-label">{item.label}</span>
-                    <span className="fab-sheet-desc">{item.desc}</span>
-                  </span>
-                  <svg className="fab-sheet-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M9 18l6-6-6-6"/>
-                  </svg>
-                </button>
-              ))}
-            </div>
+      <DraggableSheet
+        open={showFab && showQuickMenu}
+        onClose={() => closeQuickMenu()}
+        ariaLabel="Acciones rápidas"
+        zIndex={60}
+      >
+        <div style={{ padding: '4px 16px 22px' }}>
+          <p className="fab-sheet-title">Acciones rápidas</p>
+          <p className="fab-sheet-subtitle">Selecciona lo que quieres hacer</p>
+          <div className="fab-sheet-list">
+            {QUICK_ACTIONS.map((item, idx) => (
+              <button
+                key={item.id}
+                type="button"
+                className="fab-sheet-option"
+                style={{
+                  '--item-color': item.color,
+                  '--item-bg': item.bg,
+                  '--item-border': item.border,
+                  animationDelay: `${idx * 35}ms`,
+                }}
+                onClick={() => {
+                  if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(8)
+                  if (item.id === 'nuevo-pago') setFabOriginI2(true)
+                  closeQuickMenu(() => item.action(navigate, switchTab))
+                }}
+              >
+                <span className="fab-sheet-icon">{item.icon}</span>
+                <span className="fab-sheet-text">
+                  <span className="fab-sheet-label">{item.label}</span>
+                  <span className="fab-sheet-desc">{item.desc}</span>
+                </span>
+                <svg className="fab-sheet-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M9 18l6-6-6-6"/>
+                </svg>
+              </button>
+            ))}
           </div>
-        </>
-      )}
+        </div>
+      </DraggableSheet>
 
       {notifDrawerOpen && <NotificationDrawer />}
       <ToastContainer />

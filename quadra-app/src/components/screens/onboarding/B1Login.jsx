@@ -54,7 +54,16 @@ export default function B1Login() {
   }[error]
 
   return (
-    <div className="ob-screen" style={{ gap: 14 }}>
+    <div
+      className="ob-screen"
+      style={{
+        gap: 14,
+        background: 'var(--bg, #FFFFFF)',
+        minHeight: '100%',
+        position: 'relative',
+        zIndex: 2,
+      }}
+    >
       <div>
         <h1 className="ob-question" style={{ margin: '0 0 6px' }}>
           Bienvenido de nuevo.

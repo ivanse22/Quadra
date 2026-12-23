@@ -3,6 +3,8 @@ import { useMemo } from 'react'
 import { useAppStore } from '../../../store/useAppStore'
 import { toSafeDate } from '../../../lib/dateUtils'
 import { formatExact } from '../../../lib/formatUtils'
+import haptic from '../../../lib/haptics'
+import AnimatedNumber from '../../ui/AnimatedNumber'
 import StatusCard from '../../ui/StatusCard'
 
 const MONTH_LABELS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
@@ -35,12 +37,15 @@ export default function I5HistorialPILA() {
   const averagePaid = monthsPaidThisYear > 0
     ? Math.round(paidThisYear / monthsPaidThisYear) : 0
 
-  const paidMonthsSet = useMemo(() => {
-    const s = new Set()
+  const paidMonthPaymentMap = useMemo(() => {
+    const map = new Map()
     pilaPayments
       .filter(({ date }) => date.getFullYear() === currentYear)
-      .forEach(({ date }) => s.add(date.getMonth()))
-    return s
+      .forEach(({ payment, date }) => {
+        const mo = date.getMonth()
+        if (!map.has(mo)) map.set(mo, payment.id)
+      })
+    return map
   }, [pilaPayments, currentYear])
 
   const pilaHistory = useMemo(() => [
@@ -68,7 +73,7 @@ export default function I5HistorialPILA() {
 
   const monthStatus = (mo) => {
     if (mo > currentMonth) return 'future'
-    if (paidMonthsSet.has(mo)) return 'paid'
+    if (paidMonthPaymentMap.has(mo)) return 'paid'
     if (mo === currentMonth && currentPending > 0) return 'pending'
     return 'future'
   }
@@ -78,7 +83,9 @@ export default function I5HistorialPILA() {
       {/* ── Obsidian Hero Card ── */}
       <div className="hero-card">
         <div className="hero-eye">Seguridad social {currentYear}</div>
-        <div className="hero-amount">{formatExact(paidThisYear + currentPending)}</div>
+        <div className="hero-amount">
+          <AnimatedNumber value={paidThisYear + currentPending} format={formatExact} />
+        </div>
         <div style={{ display: 'flex', gap: 16, marginTop: 8, flexWrap: 'wrap' }}>
           <div style={{ fontSize: 12, color: 'rgba(255, 255, 255, 0.68)' }}>
             <span style={{ fontWeight: 700, color: '#FFFFFF' }}>{monthsPaidThisYear}</span>
@@ -106,8 +113,8 @@ export default function I5HistorialPILA() {
               : st === 'pending'
                 ? { background: 'rgba(251, 191, 36, 0.18)', border: 'none', borderRadius: 12, color: '#FBBF24' }
                 : { border: 'none', borderRadius: 12 }
-            return (
-              <div key={mo} className="pila-month-cell">
+            const cellInner = (
+              <>
                 <div className={`pila-month-dot pila-month-dot--${st}`} style={dotStyle}>
                   {st === 'paid' && (
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
@@ -125,6 +132,47 @@ export default function I5HistorialPILA() {
                 <div className={`pila-month-label${st !== 'future' ? ` pila-month-label--${st}` : ''}`}>
                   {label}
                 </div>
+              </>
+            )
+
+            if (st === 'paid' || st === 'pending') {
+              return (
+                <button
+                  key={mo}
+                  type="button"
+                  className="pila-month-cell"
+                  onClick={() => {
+                    haptic.tap()
+                    if (st === 'paid') {
+                      const paymentId = paidMonthPaymentMap.get(mo)
+                      if (paymentId != null) {
+                        setSelectedPayment(paymentId)
+                        navigate('I3')
+                      }
+                    } else {
+                      navigate('D3')
+                    }
+                  }}
+                  aria-label={
+                    st === 'paid'
+                      ? `Ver pago PILA de ${MONTH_LABELS_FULL[mo]} ${currentYear}`
+                      : `Pagar PILA pendiente de ${MONTH_LABELS_FULL[mo]} ${currentYear}`
+                  }
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    padding: 0,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {cellInner}
+                </button>
+              )
+            }
+
+            return (
+              <div key={mo} className="pila-month-cell">
+                {cellInner}
               </div>
             )
           })}
@@ -169,7 +217,7 @@ export default function I5HistorialPILA() {
                     justifyContent: 'center',
                     flexShrink: 0,
                     background: isPending ? 'rgba(217, 119, 6, 0.12)' : 'rgba(22, 163, 74, 0.12)',
-                    color: isPending ? 'var(--fin-reserve)' : '#16A34A',
+                    color: isPending ? 'var(--fin-reserve)' : 'var(--fin-income)',
                   }}
                 >
                   <svg
@@ -244,7 +292,7 @@ export default function I5HistorialPILA() {
                       right: 16,
                       bottom: 0,
                       height: 1,
-                      background: 'var(--c-divider, rgba(11, 15, 20, 0.06))',
+                      background: 'var(--c-divider, var(--border))',
                       pointerEvents: 'none',
                     }}
                   />

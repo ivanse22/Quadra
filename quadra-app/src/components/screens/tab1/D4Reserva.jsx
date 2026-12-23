@@ -1,21 +1,28 @@
 import { useState } from 'react'
 import { motion } from 'motion/react'
 const MotionCircle = motion.circle
+const MotionDiv = motion.div
 import { useAppStore } from '../../../store/useAppStore'
 import { calcularMetaRenta } from '../../../lib/calculadoraFinanciera'
 import { formatCompact, formatExact } from '../../../lib/formatUtils'
+import haptic from '../../../lib/haptics'
 import AnimatedNumber from '../../ui/AnimatedNumber'
 import ContextualHelp from '../../ui/ContextualHelp'
+import TapToLearn from '../../ui/TapToLearn'
 
 export default function D4Reserva() {
-  const { navigate, switchTab, kpis, profile, theme } = useAppStore()
+  const { navigate, switchTab, kpis, profile, theme, hideBalances, toggleHideBalances } = useAppStore()
   const [expandedKey, setExpandedKey] = useState(null)
+  const [customGoal, setCustomGoal] = useState(null)
+  const [isEditingGoal, setIsEditingGoal] = useState(false)
+  const [goalInput, setGoalInput] = useState('')
   const isDark = theme === 'dark'
 
   const ytd = kpis?.ytd || 0
   const reservaActual = Math.max(0, kpis?.reservadoRenta || 0)
   const { metaRenta: rawMeta } = calcularMetaRenta(ytd, profile, kpis?.retencionesYTD || 0)
-  const meta = Math.max(0, Math.round(rawMeta))
+  const calculatedMeta = Math.max(0, Math.round(rawMeta))
+  const meta = customGoal !== null ? customGoal : calculatedMeta
   const progressPercent = meta > 0
     ? Math.min(Math.round((reservaActual / meta) * 100), 100)
     : 0
@@ -92,11 +99,30 @@ export default function D4Reserva() {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
           <div style={{ minWidth: 0, flex: 1 }}>
             <div className="hero-eye">Reservado hasta hoy para tu renta</div>
-            <div className="hero-amount">
+            <div
+              className={`hero-amount d1c-blur-val ${hideBalances ? 'is-blurred' : ''}`}
+              onDoubleClick={() => {
+                haptic.tap()
+                toggleHideBalances()
+              }}
+              style={{
+                cursor: 'pointer',
+                userSelect: 'none',
+                ...(hideBalances ? { filter: 'blur(9px)', opacity: 0.7 } : {}),
+                transition: 'filter 240ms ease, opacity 220ms ease',
+              }}
+              title="Doble toque para ocultar o mostrar saldo"
+            >
               <AnimatedNumber value={reservaActual} format={formatExact} />
             </div>
             <div className="hero-sub">
-              Guardado automáticamente de {formatCompact(ytd)} ingresados.
+              Guardado automáticamente de {formatCompact(ytd)} ingresados ·{' '}
+              <TapToLearn
+                term="1.400 UVT"
+                title="Umbral de declaración (1.400 UVT)"
+                explanation="En Colombia, si tus ingresos brutos anuales superan 1.400 UVT debes presentar declaración de renta. Quadra aparta tu Reserva mes a mes para que llegues cubierto."
+                example={`Tus ingresos YTD: ${formatCompact(ytd)} · Reserva acumulada: ${formatExact(reservaActual)}`}
+              />
             </div>
           </div>
 
@@ -142,6 +168,93 @@ export default function D4Reserva() {
           </p>
         </div>
 
+        {/* Revolut Vaults Milestones Progress Bar (25%, 50%, 100%) */}
+        <div style={{ marginBottom: 18 }}>
+          <div
+            style={{
+              position: 'relative',
+              height: 8,
+              borderRadius: 9999,
+              background: 'rgba(255, 255, 255, 0.12)',
+              overflow: 'visible',
+            }}
+            role="progressbar"
+            aria-valuenow={progressPercent}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label="Progreso hacia tu meta de renta"
+          >
+            <MotionDiv
+              initial={{ width: 0 }}
+              animate={{ width: `${progressPercent}%` }}
+              transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+              style={{
+                height: '100%',
+                borderRadius: 9999,
+                background: '#B8F200',
+              }}
+            />
+            {[25, 50, 100].map((m) => {
+              const reached = meta > 0 && progressPercent >= m
+              return (
+                <div
+                  key={m}
+                  style={{
+                    position: 'absolute',
+                    left: `${m}%`,
+                    top: '50%',
+                    transform: 'translate(-50%, -50%)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    pointerEvents: 'none',
+                  }}
+                >
+                  <span
+                    style={{
+                      width: 10,
+                      height: 10,
+                      borderRadius: 9999,
+                      background: reached ? '#B8F200' : 'rgba(255, 255, 255, 0.28)',
+                      border: '2px solid #0B0F14',
+                      boxShadow: reached ? '0 0 8px rgba(184, 242, 0, 0.65)' : 'none',
+                      transition: 'background 220ms ease, box-shadow 220ms ease',
+                    }}
+                  />
+                </div>
+              )
+            })}
+          </div>
+          <div
+            style={{
+              position: 'relative',
+              height: 16,
+              marginTop: 5,
+              fontSize: 10.5,
+              fontWeight: 600,
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            {[25, 50, 100].map((m) => {
+              const reached = meta > 0 && progressPercent >= m
+              return (
+                <span
+                  key={m}
+                  style={{
+                    position: 'absolute',
+                    left: `${m}%`,
+                    transform: m === 100 ? 'translateX(-100%)' : 'translateX(-50%)',
+                    color: reached ? '#B8F200' : 'rgba(255, 255, 255, 0.45)',
+                    transition: 'color 220ms ease',
+                  }}
+                >
+                  {m}%
+                </span>
+              )
+            })}
+          </div>
+        </div>
+
         <div className="hero-breakdown">
           <div>
             <div className="hero-bk-lbl">Ingresos YTD</div>
@@ -150,7 +263,30 @@ export default function D4Reserva() {
             </div>
           </div>
           <div>
-            <div className="hero-bk-lbl">Meta est.</div>
+            <div className="hero-bk-lbl" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+              <span>{customGoal !== null ? 'Meta pers.' : 'Meta est.'}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  haptic.tap()
+                  setGoalInput(String(meta))
+                  setIsEditingGoal((v) => !v)
+                }}
+                aria-label="Editar meta de renta"
+                style={{
+                  background: 'rgba(255,255,255,0.12)',
+                  border: 'none',
+                  borderRadius: 6,
+                  color: '#B8F200',
+                  fontSize: 10,
+                  fontWeight: 700,
+                  padding: '2px 6px',
+                  cursor: 'pointer',
+                }}
+              >
+                {isEditingGoal ? 'Cerrar' : 'Editar'}
+              </button>
+            </div>
             <div className="hero-bk-val">
               <AnimatedNumber value={meta} format={formatExact} />
             </div>
@@ -162,6 +298,88 @@ export default function D4Reserva() {
             </div>
           </div>
         </div>
+
+        {isEditingGoal && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              const parsed = Number(String(goalInput).replace(/[^\d]/g, ''))
+              if (!Number.isFinite(parsed) || parsed < 0) return
+              setCustomGoal(Math.round(parsed))
+              setIsEditingGoal(false)
+              haptic.success()
+            }}
+            style={{
+              marginTop: 12,
+              paddingTop: 12,
+              borderTop: '1px solid rgba(255, 255, 255, 0.12)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              flexWrap: 'wrap',
+            }}
+          >
+            <input
+              type="text"
+              inputMode="numeric"
+              value={goalInput}
+              onChange={(e) => setGoalInput(e.target.value)}
+              placeholder="Meta en COP"
+              aria-label="Nueva meta de renta en COP"
+              style={{
+                flex: '1 1 130px',
+                minWidth: 0,
+                height: 36,
+                padding: '0 10px',
+                borderRadius: 10,
+                border: '1px solid rgba(255, 255, 255, 0.2)',
+                background: 'rgba(255, 255, 255, 0.08)',
+                color: '#FFFFFF',
+                fontSize: 13,
+                fontWeight: 600,
+              }}
+            />
+            <button
+              type="submit"
+              style={{
+                height: 36,
+                padding: '0 12px',
+                borderRadius: 10,
+                border: 'none',
+                background: '#B8F200',
+                color: '#0B0F14',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              Guardar
+            </button>
+            {customGoal !== null && (
+              <button
+                type="button"
+                onClick={() => {
+                  haptic.tap()
+                  setCustomGoal(null)
+                  setIsEditingGoal(false)
+                }}
+                style={{
+                  height: 36,
+                  padding: '0 10px',
+                  borderRadius: 10,
+                  border: '1px solid rgba(255, 255, 255, 0.18)',
+                  background: 'transparent',
+                  color: 'rgba(255, 255, 255, 0.78)',
+                  fontSize: 11.5,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Auto
+              </button>
+            )}
+          </form>
+        )}
       </div>
 
       {meta > 0 && progressPercent < 50 && ytd > 0 && (

@@ -1,12 +1,14 @@
-import { useState, useRef } from 'react'
+import { useMemo, useState, useRef } from 'react'
 import { useAppStore } from '../../../store/useAppStore'
 import { supabase } from '../../../lib/supabase'
-import { getInitials } from '../../../lib/formatUtils'
+import { calcularPago } from '../../../lib/calculadoraFinanciera'
+import { formatExact, getInitials } from '../../../lib/formatUtils'
 import { IconInfo, IconMoon, IconSun } from '../../ui/Icons'
 import Switch from '../../ui/Switch'
+import TapToLearn from '../../ui/TapToLearn'
 
 export default function C1DatosPersonales() {
-  const { navigate, profile, session, setSession, navigateRoot, showToast, theme, toggleTheme, wireframeMode, toggleWireframeMode, setProfile, alerts } = useAppStore()
+  const { navigate, profile, kpis, session, setSession, navigateRoot, showToast, theme, toggleTheme, wireframeMode, toggleWireframeMode, setProfile, alerts } = useAppStore()
   const activeAlerts = Object.values(alerts || {}).filter(Boolean).length
   const totalAlerts = Object.keys(alerts || {}).length || 5
   const isDark = theme === 'dark'
@@ -76,7 +78,17 @@ export default function C1DatosPersonales() {
 
   const regimenLabel = { simple: 'Régimen Simple', ordinario: 'Régimen Ordinario', unclear: 'Sin definir' }[profile.regimen] || 'Régimen Ordinario'
   const pilaLabel = { auto: 'Automático (IBC)', manual: 'Manual', no: 'No aplica' }[profile.pila] || 'Automático (IBC)'
+  const tipoIngresoLabel = {
+    independiente: 'Independiente',
+    freelance: 'Freelance',
+    contratista: 'Prestación de servicios',
+  }[profile.tipoIngreso] || 'Servicios / Honorarios'
   const retencionPct = profile.retencion ?? 11
+
+  const exampleSplit = useMemo(
+    () => calcularPago(1000000, 'COP', 1, profile, kpis),
+    [profile, kpis]
+  )
 
   const fiscalDetails = [
     { label: 'NIT / Cédula', value: profile.document || 'Pendiente' },
@@ -305,6 +317,65 @@ export default function C1DatosPersonales() {
         </div>
       ) : (
         <>
+          {/* Active Fiscal Profile summary card + live $1.000.000 split preview */}
+          <div className="card" style={{ padding: '16px 18px', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+              <div className="card-title" style={{ color: 'var(--txt)' }}>Perfil fiscal activo</div>
+              <span
+                style={{
+                  fontSize: 11,
+                  fontWeight: 600,
+                  padding: '3px 9px',
+                  borderRadius: 9999,
+                  background: 'var(--surf-2)',
+                  color: 'var(--txt-m)',
+                }}
+              >
+                Ejemplo $1.000.000
+              </span>
+            </div>
+
+            <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--txt-2)', lineHeight: 1.4 }}>
+              {regimenLabel} · {tipoIngresoLabel} · PILA {pilaLabel}
+            </div>
+
+            <div style={{ borderTop: '1px solid var(--border)', paddingTop: 10 }}>
+              <div className="tx-drow">
+                <span className="tx-drow-l">Disponible estimado</span>
+                <span className="tx-drow-v" style={{ color: 'var(--fin-income)' }}>
+                  {formatExact(exampleSplit.disponible)}
+                </span>
+              </div>
+              <div className="tx-drow">
+                <span className="tx-drow-l" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  PILA (
+                  <TapToLearn
+                    term="IBC 40%"
+                    title="Ingreso Base de Cotización (IBC)"
+                    explanation="Por ley en Colombia, los independientes cotizan salud y pensión sobre el 40% de sus ingresos brutos mensuales, con piso mínimo de 1 SMMLV."
+                    example="Para un pago de $1.000.000, el 40% equivale a $400.000 (ajustado al mínimo legal si aplica)."
+                  />
+                  )
+                </span>
+                <span className="tx-drow-v" style={{ color: 'var(--fin-reserve)' }}>
+                  −{formatExact(exampleSplit.pila)}
+                </span>
+              </div>
+              <div className="tx-drow">
+                <span className="tx-drow-l">Retención ({retencionPct}%)</span>
+                <span className="tx-drow-v" style={{ color: 'var(--fin-deduct)' }}>
+                  −{formatExact(exampleSplit.retencion)}
+                </span>
+              </div>
+              <div className="tx-drow" style={{ borderBottom: 'none', paddingBottom: 0 }}>
+                <span className="tx-drow-l">Reserva renta</span>
+                <span className="tx-drow-v">
+                  −{formatExact(exampleSplit.reserva)}
+                </span>
+              </div>
+            </div>
+          </div>
+
           {/* iOS-style grouped action cards: Alertas & Cuentas conectadas */}
           <div className="tx-list" style={{ overflow: 'hidden', border: '1px solid var(--border)' }}>
             <button

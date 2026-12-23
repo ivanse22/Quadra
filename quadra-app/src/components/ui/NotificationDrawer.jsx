@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, useRef } from 'react'
-import { motion } from 'motion/react'
+import { motion, AnimatePresence } from 'motion/react'
 import { useAppStore } from '../../store/useAppStore'
 import haptic from '../../lib/haptics'
 
@@ -7,8 +7,8 @@ const MotionDiv = motion.div
 
 const NOTIF_META = {
   pila: {
-    bg: 'rgba(217, 119, 6, 0.12)',
-    fg: '#D97706',
+    bg: 'var(--fin-reserve-dim, rgba(217, 119, 6, 0.12))',
+    fg: 'var(--fin-reserve)',
     icon: (
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
@@ -17,8 +17,8 @@ const NOTIF_META = {
     ),
   },
   renta: {
-    bg: 'rgba(51, 65, 85, 0.10)',
-    fg: '#334155',
+    bg: 'var(--surf-2, rgba(148, 163, 184, 0.14))',
+    fg: 'var(--txt-2)',
     icon: (
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
         <path d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11M8 14v3M12 14v3M16 14v3"/>
@@ -26,8 +26,8 @@ const NOTIF_META = {
     ),
   },
   resumen: {
-    bg: 'rgba(14, 165, 233, 0.12)',
-    fg: '#0369A1',
+    bg: 'var(--surf-2, rgba(148, 163, 184, 0.14))',
+    fg: 'var(--txt-2)',
     icon: (
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
         <rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>
@@ -35,8 +35,8 @@ const NOTIF_META = {
     ),
   },
   venc: {
-    bg: 'rgba(239, 68, 68, 0.10)',
-    fg: '#DC2626',
+    bg: 'var(--fin-deduct-dim, rgba(239, 68, 68, 0.10))',
+    fg: 'var(--fin-deduct)',
     icon: (
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
@@ -49,9 +49,14 @@ const NOTIF_META = {
 export default function NotificationDrawer() {
   const { notifications, markAllRead, navigate, setNotifDrawerOpen } = useAppStore()
   const [closing, setClosing] = useState(false)
+  const [archivedIds, setArchivedIds] = useState([])
   const closeTimerRef = useRef(null)
 
-  const unreadCount = notifications.filter((n) => !n.read).length
+  const visibleNotifications = notifications.filter((n) => !archivedIds.includes(n.id))
+  const unreadCount = visibleNotifications.filter((n) => !n.read).length
+  const isActionable = (n) => n.type === 'pila' || n.type === 'renta' || Boolean(n.urgent)
+  const actionRequired = visibleNotifications.filter(isActionable)
+  const informational = visibleNotifications.filter((n) => !isActionable(n))
 
   const closeWithAnim = useCallback((cb) => {
     if (closing) return
@@ -118,14 +123,14 @@ export default function NotificationDrawer() {
               <span className="q-notif-count">{unreadCount}</span>
             )}
           </div>
-          {notifications.length > 0 && (
+          {visibleNotifications.length > 0 && (
             <button type="button" className="q-notif-read-btn" onClick={handleMarkAll}>
               Leer todo
             </button>
           )}
         </div>
 
-        {notifications.length === 0 ? (
+        {visibleNotifications.length === 0 ? (
           <div className="q-notif-empty">
             <span className="q-notif-empty-icon">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -136,34 +141,70 @@ export default function NotificationDrawer() {
           </div>
         ) : (
           <div className="q-notif-list">
-            {notifications.map((n, idx) => {
-              const meta = NOTIF_META[n.type] || NOTIF_META.resumen
-              return (
-                <div
-                  key={n.id}
-                  className="q-notif-item"
-                  style={{ animationDelay: `${idx * 35}ms` }}
-                >
-                  <span className="q-notif-icon" style={{ background: meta.bg, color: meta.fg }}>
-                    {meta.icon}
-                  </span>
-                  <div className="q-notif-body">
-                    <div className="q-notif-item-head">
-                      <span className="q-notif-item-title">{n.title}</span>
-                      {!n.read && <span className="q-notif-unread-dot" />}
-                    </div>
-                    <p className="q-notif-item-msg">{n.msg}</p>
-                    <button
-                      type="button"
-                      className="q-notif-cta"
-                      onClick={() => handleAction(n.action)}
-                    >
-                      {n.actionLabel}
-                    </button>
+            {[
+              { key: 'action', label: 'Requiere acción', items: actionRequired },
+              { key: 'info', label: 'Informativas', items: informational },
+            ]
+              .filter((group) => group.items.length > 0)
+              .map((group) => (
+                <div key={group.key}>
+                  <div
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 700,
+                      letterSpacing: '0.06em',
+                      textTransform: 'uppercase',
+                      color: 'var(--txt-2)',
+                      padding: '10px 16px 4px',
+                    }}
+                  >
+                    {group.label}
                   </div>
+                  <AnimatePresence initial={false}>
+                    {group.items.map((n, idx) => {
+                      const meta = NOTIF_META[n.type] || NOTIF_META.resumen
+                      return (
+                        <MotionDiv
+                          layout
+                          key={n.id}
+                          className="q-notif-item"
+                          drag="x"
+                          dragConstraints={{ left: -140, right: 0 }}
+                          dragElastic={{ left: 0.25, right: 0.05 }}
+                          dragSnapToOrigin
+                          onDragEnd={(_e, info) => {
+                            if (info.offset.x < -75 || info.velocity.x < -380) {
+                              haptic.tap()
+                              setArchivedIds((prev) => (prev.includes(n.id) ? prev : [...prev, n.id]))
+                            }
+                          }}
+                          exit={{ opacity: 0, x: -160, height: 0, overflow: 'hidden' }}
+                          transition={{ duration: 0.2 }}
+                          style={{ animationDelay: `${idx * 35}ms`, touchAction: 'pan-y' }}
+                        >
+                          <span className="q-notif-icon" style={{ background: meta.bg, color: meta.fg }}>
+                            {meta.icon}
+                          </span>
+                          <div className="q-notif-body">
+                            <div className="q-notif-item-head">
+                              <span className="q-notif-item-title">{n.title}</span>
+                              {!n.read && <span className="q-notif-unread-dot" />}
+                            </div>
+                            <p className="q-notif-item-msg">{n.msg}</p>
+                            <button
+                              type="button"
+                              className="q-notif-cta"
+                              onClick={() => handleAction(n.action)}
+                            >
+                              {n.actionLabel}
+                            </button>
+                          </div>
+                        </MotionDiv>
+                      )
+                    })}
+                  </AnimatePresence>
                 </div>
-              )
-            })}
+              ))}
           </div>
         )}
 

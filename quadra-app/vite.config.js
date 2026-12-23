@@ -14,6 +14,20 @@ export default defineConfig({
     // Permite abrir el dev server desde el móvil en la misma red (http://<tu-ip-lan>:5173)
     host: true
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/motion') || id.includes('node_modules/framer-motion')) {
+            return 'motion';
+          }
+          if (id.includes('node_modules/@supabase')) {
+            return 'supabase';
+          }
+        }
+      }
+    }
+  },
   plugins: [react(), VitePWA({
     registerType: 'autoUpdate',
     // En dev, el SW suele romper HMR / caché en localhost; el PWA se prueba con `npm run build && npm run preview`

@@ -45,24 +45,51 @@ export default function D2Entender() {
     setMontoBruto(next)
   }
 
-  const breakdownPills = [
+  const wiseNodes = [
+    {
+      key: 'bruto',
+      label: 'Bruto',
+      amount: montoBruto,
+      sign: '',
+      dotColor: 'rgba(255, 255, 255, 0.72)',
+      valueColor: '#FFFFFF',
+      isTotal: false,
+    },
     {
       key: 'ret',
       label: retPct != null ? `Retención ${retPct}%` : 'Retención',
       amount: ej.retencion,
-      color: ej.retencion > 0 ? '#FCA5A5' : 'rgba(255, 255, 255, 0.62)',
+      sign: ej.retencion > 0 ? '−' : '',
+      dotColor: ej.retencion > 0 ? '#FCA5A5' : 'rgba(255, 255, 255, 0.32)',
+      valueColor: ej.retencion > 0 ? '#FCA5A5' : 'rgba(255, 255, 255, 0.55)',
+      isTotal: false,
     },
     {
       key: 'pila',
       label: 'PILA',
       amount: ej.pila,
-      color: ej.pila > 0 ? '#FCD34D' : 'rgba(255, 255, 255, 0.62)',
+      sign: ej.pila > 0 ? '−' : '',
+      dotColor: ej.pila > 0 ? '#FCD34D' : 'rgba(255, 255, 255, 0.32)',
+      valueColor: ej.pila > 0 ? '#FCD34D' : 'rgba(255, 255, 255, 0.55)',
+      isTotal: false,
     },
     {
       key: 'renta',
       label: 'Renta',
       amount: ej.reserva,
-      color: ej.reserva > 0 ? '#E2E8F0' : 'rgba(255, 255, 255, 0.62)',
+      sign: ej.reserva > 0 ? '−' : '',
+      dotColor: ej.reserva > 0 ? '#CBD5E1' : 'rgba(255, 255, 255, 0.32)',
+      valueColor: ej.reserva > 0 ? '#E2E8F0' : 'rgba(255, 255, 255, 0.55)',
+      isTotal: false,
+    },
+    {
+      key: 'tuyo',
+      label: '= Tuyo',
+      amount: ej.disponible,
+      sign: '',
+      dotColor: '#B8F200',
+      valueColor: '#B8F200',
+      isTotal: true,
     },
   ]
 
@@ -164,53 +191,74 @@ export default function D2Entender() {
         <DistributionBar tone="dark" segments={barSegments} />
 
         <div
+          className="wise-nodes"
           style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-            gap: 8,
-            marginTop: 14,
+            position: 'relative',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 9,
+            marginTop: 16,
+            paddingTop: 14,
+            borderTop: '1px solid rgba(255, 255, 255, 0.12)',
           }}
         >
-          {breakdownPills.map((pill) => (
+          <span
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: 5,
+              top: 24,
+              bottom: 10,
+              width: 2,
+              background: 'rgba(255, 255, 255, 0.18)',
+              borderRadius: 2,
+            }}
+          />
+          {wiseNodes.map((node) => (
             <div
-              key={pill.key}
+              key={node.key}
+              className="wise-node"
               style={{
-                background: 'rgba(255, 255, 255, 0.07)',
-                border: '1px solid rgba(255, 255, 255, 0.10)',
-                borderRadius: 12,
-                padding: '8px 8px',
-                minWidth: 0,
+                position: 'relative',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+                paddingLeft: 20,
               }}
             >
-              <div
+              <span
+                aria-hidden="true"
                 style={{
-                  fontSize: 10,
-                  color: 'rgba(255, 255, 255, 0.66)',
-                  whiteSpace: 'nowrap',
+                  position: 'absolute',
+                  left: 0,
+                  width: 12,
+                  height: 12,
+                  borderRadius: 9999,
+                  background: node.dotColor,
+                  border: '2px solid rgba(15, 20, 16, 0.85)',
+                }}
+              />
+              <span
+                style={{
+                  fontSize: node.isTotal ? 13 : 12,
+                  fontWeight: node.isTotal ? 700 : 500,
+                  color: node.isTotal ? '#FFFFFF' : 'rgba(255, 255, 255, 0.74)',
                 }}
               >
-                {pill.label}
-              </div>
-              <div
+                {node.label}
+              </span>
+              <span
                 style={{
-                  fontSize: 12.5,
-                  fontWeight: 700,
-                  color: pill.color,
-                  marginTop: 2,
+                  fontSize: node.isTotal ? 14 : 12.5,
+                  fontWeight: node.isTotal ? 800 : 600,
+                  color: node.valueColor,
                   fontVariantNumeric: 'tabular-nums',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
                 }}
               >
-                {pill.amount > 0 ? (
-                  <>
-                    −<AnimatedNumber value={pill.amount} format={formatExact} />
-                  </>
-                ) : (
-                  formatExact(0)
-                )}
-              </div>
+                {node.sign}
+                <AnimatedNumber value={node.amount} format={formatExact} />
+              </span>
             </div>
           ))}
         </div>

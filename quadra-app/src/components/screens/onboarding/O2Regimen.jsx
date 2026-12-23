@@ -1,5 +1,8 @@
 import { useState } from 'react'
+import { motion } from 'motion/react'
 import { useAppStore } from '../../../store/useAppStore'
+
+const MotionDiv = motion.div
 
 const OPTIONS = [
   { id: 'ordinario', title: 'Régimen Ordinario', desc: 'Me retienen un porcentaje de cada pago antes de recibirlo' },
@@ -51,47 +54,54 @@ export default function O2Regimen() {
         </p>
 
         <div className="ob-options" role="radiogroup" aria-label="¿Cómo tributas?">
-          {OPTIONS.map((opt) => {
+          {OPTIONS.map((opt, idx) => {
             const isSelected = selected === opt.id
             return (
-              <button
+              <MotionDiv
                 key={opt.id}
-                type="button"
-                className={`ob-option q-opt-card ${isSelected ? 'selected is-selected' : ''}`}
-                onClick={() => { setSelected(opt.id); setShowError(false) }}
-                aria-pressed={isSelected}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.22, delay: idx * 0.05, ease: [0.22, 1, 0.36, 1] }}
               >
-                <span
-                  aria-hidden="true"
-                  style={{
-                    width: 22,
-                    height: 22,
-                    borderRadius: '50%',
-                    flexShrink: 0,
-                    marginTop: 1,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    background: isSelected ? '#B8F200' : 'var(--surf-2)',
-                    color: '#0B0F14',
-                    transition: 'background 150ms ease, transform 150ms ease',
-                  }}
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  className={`ob-option q-opt-card ${isSelected ? 'selected is-selected' : ''}`}
+                  onClick={() => { setSelected(opt.id); setShowError(false) }}
                 >
-                  {isSelected && (
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                      <polyline points="20 6 9 17 4 12" />
-                    </svg>
-                  )}
-                </span>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--txt)', lineHeight: 1.3 }}>
-                    {opt.title}
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: 22,
+                      height: 22,
+                      borderRadius: '50%',
+                      flexShrink: 0,
+                      marginTop: 1,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      background: isSelected ? '#B8F200' : 'var(--surf-2)',
+                      color: '#0B0F14',
+                      transition: 'background 150ms ease, transform 150ms ease',
+                    }}
+                  >
+                    {isSelected && (
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    )}
+                  </span>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--txt)', lineHeight: 1.3 }}>
+                      {opt.title}
+                    </div>
+                    <div style={{ fontSize: 13, color: 'var(--txt-2)', lineHeight: 1.45, marginTop: 3 }}>
+                      {opt.desc}
+                    </div>
                   </div>
-                  <div style={{ fontSize: 13, color: 'var(--txt-2)', lineHeight: 1.45, marginTop: 3 }}>
-                    {opt.desc}
-                  </div>
-                </div>
-              </button>
+                </button>
+              </MotionDiv>
             )
           })}
         </div>

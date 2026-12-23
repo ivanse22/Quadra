@@ -1,21 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { motion } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import { useAppStore } from '../../../store/useAppStore'
 import haptic from '../../../lib/haptics'
 import { calcularPago } from '../../../lib/calculadoraFinanciera'
 
 const MotionDiv = motion.div
+const MotionSpan = motion.span
 import { formatDateButtonLabel, formatDateLabel, toDateInputValue } from '../../../lib/dateUtils'
 import { formatExact, getAvatarStyle, getInitials } from '../../../lib/formatUtils'
 import AmountField from '../../ui/AmountField'
+import AnimatedNumber from '../../ui/AnimatedNumber'
 import ContextualHelp from '../../ui/ContextualHelp'
 import DistributionBar from '../../ui/DistributionBar'
 import DatePickerSheet from '../../ui/DatePickerSheet'
+import TapToLearn from '../../ui/TapToLearn'
+import SlideToConfirm from '../../ui/SlideToConfirm'
 import { IconAlertTriangle, IconCalendar, IconChevronDown } from '../../ui/Icons'
 
 const METHODS = ['Transferencia', 'PSE', 'Wise', 'Efectivo']
-const TASAS_CAMBIO = { COP: 1, USD: 4000, EUR: 4560 }
+const DEFAULT_TASAS_CAMBIO = { COP: 1, USD: 4000, EUR: 4560 }
 const DIALOG_CLOSE_MS = 200
 
 export default function I2Registro() {
@@ -24,6 +28,10 @@ export default function I2Registro() {
   const [client, setClient] = useState('')
   const [showSuggestions, setShowSuggestions] = useState(false)
   const [currency, setCurrency] = useState('COP')
+  const [rates, setRates] = useState(DEFAULT_TASAS_CAMBIO)
+  const [editingRate, setEditingRate] = useState(false)
+  const [rateDraft, setRateDraft] = useState('')
+  const [swapFlipped, setSwapFlipped] = useState(false)
   const [method, setMethod] = useState('Transferencia')
   const [paymentDate, setPaymentDate] = useState(() => toDateInputValue(new Date()))
   const [showDialog, setShowDialog] = useState(false)
@@ -35,6 +43,28 @@ export default function I2Registro() {
   const overlayRef = useRef(null)
   const dialogRef = useRef(null)
   const closeTimerRef = useRef(null)
+
+  const recentClients = useMemo(() => {
+    const excluded = new Set(['pago pila', 'cliente demo', 'sin cliente'])
+    const seen = new Set()
+    const list = []
+    const sorted = [...payments].sort((a, b) => (b.id || 0) - (a.id || 0))
+    for (const p of sorted) {
+      if (p.type === 'pila') continue
+      const name = (p.client || '').trim()
+      if (!name) continue
+      const key = name.toLowerCase()
+      if (excluded.has(key) || seen.has(key)) continue
+      seen.add(key)
+      list.push({
+        name,
+        currency: p.currency,
+        method: p.method,
+      })
+      if (list.length >= 4) break
+    }
+    return list
+  }, [payments])
 
   const uniqueClients = useMemo(() => {
     const freq = {}
@@ -52,10 +82,42 @@ export default function I2Registro() {
     return uniqueClients.filter((c) => c.toLowerCase().includes(client.toLowerCase()) && c !== client)
   }, [client, uniqueClients])
 
+  const activeRate = rates[currency] || 1
+
   const calc = useMemo(() =>
-    calcularPago(amount, currency, TASAS_CAMBIO[currency], profile, kpis),
-    [amount, currency, profile, kpis]
+    calcularPago(amount, currency, activeRate, profile, kpis),
+    [amount, currency, activeRate, profile, kpis]
   )
+
+  const handleCurrencyChange = (nextCurrency) => {
+    setCurrency(nextCurrency)
+    setEditingRate(false)
+    setSwapFlipped(false)
+  }
+
+  const startEditingRate = () => {
+    if (currency === 'COP') return
+    haptic.selection()
+    setRateDraft(String(rates[currency] || ''))
+    setEditingRate(true)
+  }
+
+  const commitRateEdit = () => {
+    const parsed = Number(String(rateDraft).replace(/[^\d.]/g, ''))
+    if (parsed > 0 && Number.isFinite(parsed)) {
+      setRates((prev) => ({ ...prev, [currency]: Math.round(parsed) }))
+      haptic.selection()
+    }
+    setEditingRate(false)
+  }
+
+  const handleRateDraftChange = (val) => {
+    setRateDraft(val)
+    const parsed = Number(String(val).replace(/[^\d.]/g, ''))
+    if (parsed >= 100 && Number.isFinite(parsed)) {
+      setRates((prev) => ({ ...prev, [currency]: Math.round(parsed) }))
+    }
+  }
 
   const gross = calc.pago_cop || 0
   const pctDisp = gross > 0 ? Math.round((calc.disponible / gross) * 100) : 0
@@ -198,10 +260,148 @@ export default function I2Registro() {
           <AmountField
             onChange={setAmount}
             currency={currency}
-            onCurrencyChange={setCurrency}
-            exchangeRates={TASAS_CAMBIO}
+            onCurrencyChange={handleCurrencyChange}
+            exchangeRates={rates}
             showCalculatingHint={btnState === 'loading'}
           />
+
+          <AnimatePresence>
+            {(currency === 'USD' || currency === 'EUR') && (
+              <MotionDiv
+                key={`trm-pill-${currency}`}
+                initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -4, scale: 0.97 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+                style={{
+                  marginTop: 10,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  padding: '8px 12px',
+                  borderRadius: 9999,
+                  background: 'var(--surf-1)',
+                  border: '1px solid var(--border)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptic.tap()
+                      setSwapFlipped((v) => !v)
+                    }}
+                    aria-label="Alternar vista de tasa de cambio"
+                    style={{
+                      width: 26,
+                      height: 26,
+                      borderRadius: 9999,
+                      border: 'none',
+                      background: 'var(--volt)',
+                      color: 'var(--volt-on)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                      fontSize: 13,
+                      fontWeight: 700,
+                    }}
+                  >
+                    <MotionSpan
+                      animate={{ rotate: swapFlipped ? 180 : 0 }}
+                      transition={{ type: 'spring', stiffness: 360, damping: 22 }}
+                      style={{ display: 'inline-block', lineHeight: 1 }}
+                    >
+                      ⇄
+                    </MotionSpan>
+                  </button>
+
+                  {editingRate ? (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 0 }}>
+                      <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--txt-2)', whiteSpace: 'nowrap' }}>
+                        1 {currency} =
+                      </span>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min="1"
+                        value={rateDraft}
+                        onChange={(e) => handleRateDraftChange(e.target.value)}
+                        onBlur={commitRateEdit}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault()
+                            commitRateEdit()
+                          } else if (e.key === 'Escape') {
+                            setEditingRate(false)
+                          }
+                        }}
+                        autoFocus
+                        aria-label={`Tasa de cambio ${currency} a COP`}
+                        style={{
+                          width: 82,
+                          padding: '3px 8px',
+                          borderRadius: 8,
+                          border: '1px solid var(--txt)',
+                          background: 'var(--surf-0, #fff)',
+                          color: 'var(--txt)',
+                          fontSize: 13,
+                          fontWeight: 700,
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      />
+                      <span style={{ fontSize: 12, color: 'var(--txt-m)', fontWeight: 600 }}>COP</span>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={startEditingRate}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        background: 'none',
+                        border: 'none',
+                        padding: 0,
+                        cursor: 'pointer',
+                        color: 'var(--txt)',
+                        fontSize: 12.5,
+                        fontWeight: 600,
+                        fontVariantNumeric: 'tabular-nums',
+                        textAlign: 'left',
+                      }}
+                      title="Toca para editar la TRM"
+                    >
+                      <span>
+                        {swapFlipped
+                          ? `1.000 COP ≈ ${(1000 / activeRate).toFixed(2)} ${currency}`
+                          : `1 ${currency} = ${activeRate.toLocaleString('es-CO')} COP`}
+                      </span>
+                      <span style={{ fontSize: 11, color: 'var(--txt-m)', textDecoration: 'underline' }}>
+                        Editar TRM
+                      </span>
+                    </button>
+                  )}
+                </div>
+
+                {amount > 0 && (
+                  <span
+                    style={{
+                      fontSize: 11.5,
+                      fontWeight: 700,
+                      color: 'var(--fin-income)',
+                      fontVariantNumeric: 'tabular-nums',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    ≈ {formatExact(calc.pago_cop)}
+                  </span>
+                )}
+              </MotionDiv>
+            )}
+          </AnimatePresence>
           <p style={{ fontSize: 12, color: 'var(--txt-m)', marginTop: 6, lineHeight: 1.45 }}>
             Ingresa el valor bruto de tu factura o pago recibido.
             {currency !== 'COP' && ' El cálculo se hace en COP con la tasa de referencia del día.'}
@@ -234,6 +434,66 @@ export default function I2Registro() {
         <div className="field" style={{ position: 'relative' }}>
           <label className="field-label" htmlFor="i2-client-input">Cliente</label>
           <span className="field-sub">Como aparece en tu factura</span>
+          {recentClients.length > 0 && (
+            <div
+              role="group"
+              aria-label="Clientes recientes"
+              style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8, marginBottom: 4 }}
+            >
+              {recentClients.map((item) => {
+                const isSelected = client === item.name
+                const tone = getAvatarStyle(item.name)
+                return (
+                  <motion.button
+                    key={item.name}
+                    type="button"
+                    whileTap={{ scale: 0.95 }}
+                    transition={{ type: 'spring', stiffness: 500, damping: 28 }}
+                    onClick={() => {
+                      haptic.selection()
+                      setClient(item.name)
+                      setShowSuggestions(false)
+                      if (item.method && METHODS.includes(item.method)) {
+                        setMethod(item.method)
+                      }
+                    }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '5px 10px 5px 6px',
+                      borderRadius: 9999,
+                      border: isSelected ? '1px solid var(--volt-text)' : '1px solid var(--border-s)',
+                      background: isSelected ? 'var(--volt-dim)' : 'var(--surf-1)',
+                      color: isSelected ? 'var(--volt-text)' : 'var(--txt)',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: 18,
+                        height: 18,
+                        borderRadius: 9999,
+                        background: tone.bg,
+                        color: tone.fg,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: 9.5,
+                        fontWeight: 700,
+                        flexShrink: 0,
+                      }}
+                    >
+                      {getInitials(item.name)}
+                    </span>
+                    <span>{item.name}</span>
+                  </motion.button>
+                )
+              })}
+            </div>
+          )}
           <input
             id="i2-client-input"
             className="q-input"
@@ -389,19 +649,139 @@ export default function I2Registro() {
               />
             </div>
 
-            {(calc.retencion > 0 || calc.pila > 0 || calc.reserva > 0 || hasPilaWarning || otherWarnings.length > 0) && (
-              <MotionDiv
-                key={`preview-${calc.disponible}`}
-                className="card i2-preview-card"
-                style={{ padding: '16px 18px' }}
-                initial={{ scale: 0.988, boxShadow: '0 0 0 2px rgba(184, 242, 0, 0.45)' }}
-                animate={{ scale: 1, boxShadow: '0 0 0 0px rgba(184, 242, 0, 0)' }}
-                transition={{ type: 'spring', stiffness: 400, damping: 26 }}
+            <MotionDiv
+              key={`preview-${calc.disponible}`}
+              className="card i2-preview-card"
+              style={{ padding: '16px 18px' }}
+              initial={{ scale: 0.988, boxShadow: '0 0 0 2px rgba(184, 242, 0, 0.45)' }}
+              animate={{ scale: 1, boxShadow: '0 0 0 0px rgba(184, 242, 0, 0)' }}
+              transition={{ type: 'spring', stiffness: 400, damping: 26 }}
+            >
+              <div className="i2-preview-header" style={{ marginBottom: 10 }}>
+                Desglose transparente
+              </div>
+
+              <div
+                className="wise-nodes"
+                style={{
+                  position: 'relative',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 10,
+                  marginBottom: (calc.retencion > 0 || calc.pila > 0 || calc.reserva > 0 || hasPilaWarning || otherWarnings.length > 0) ? 12 : 0,
+                }}
               >
-                <div className="i2-preview-header" style={{ marginBottom: 8 }}>
-                  Descuentos estimados
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                <span
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    left: 5,
+                    top: 10,
+                    bottom: 10,
+                    width: 2,
+                    background: 'var(--border-s)',
+                    borderRadius: 2,
+                  }}
+                />
+                {[
+                  {
+                    key: 'bruto',
+                    label: 'Bruto',
+                    value: calc.pago_cop,
+                    sign: '',
+                    dot: 'var(--txt)',
+                    color: 'var(--txt)',
+                    bold: false,
+                  },
+                  {
+                    key: 'ret',
+                    label: 'Retención',
+                    value: calc.retencion,
+                    sign: calc.retencion > 0 ? '−' : '',
+                    dot: calc.retencion > 0 ? 'var(--fin-deduct)' : 'var(--txt-f)',
+                    color: calc.retencion > 0 ? 'var(--fin-deduct)' : 'var(--txt-m)',
+                    bold: false,
+                  },
+                  {
+                    key: 'pila',
+                    label: 'PILA',
+                    value: calc.pila,
+                    sign: calc.pila > 0 ? '−' : '',
+                    dot: calc.pila > 0 ? 'var(--fin-reserve)' : 'var(--txt-f)',
+                    color: calc.pila > 0 ? 'var(--fin-reserve)' : 'var(--txt-m)',
+                    bold: false,
+                  },
+                  {
+                    key: 'renta',
+                    label: 'Renta',
+                    value: calc.reserva,
+                    sign: calc.reserva > 0 ? '−' : '',
+                    dot: calc.reserva > 0 ? 'var(--txt-2)' : 'var(--txt-f)',
+                    color: calc.reserva > 0 ? 'var(--txt)' : 'var(--txt-m)',
+                    bold: false,
+                  },
+                  {
+                    key: 'tuyo',
+                    label: '= Tuyo',
+                    value: calc.disponible,
+                    sign: '',
+                    dot: 'var(--fin-income)',
+                    color: 'var(--fin-income)',
+                    bold: true,
+                  },
+                ].map((node) => (
+                  <div
+                    key={node.key}
+                    className="wise-node"
+                    style={{
+                      position: 'relative',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                      paddingLeft: 20,
+                    }}
+                  >
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        position: 'absolute',
+                        left: 0,
+                        width: 12,
+                        height: 12,
+                        borderRadius: 9999,
+                        background: node.dot,
+                        border: '2px solid var(--bg)',
+                        boxShadow: '0 0 0 1px var(--border)',
+                      }}
+                    />
+                    <span
+                      style={{
+                        fontSize: node.bold ? 13.5 : 12.5,
+                        fontWeight: node.bold ? 700 : 500,
+                        color: node.bold ? 'var(--txt)' : 'var(--txt-2)',
+                      }}
+                    >
+                      {node.label}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: node.bold ? 15 : 13.5,
+                        fontWeight: node.bold ? 800 : 600,
+                        color: node.color,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {node.sign}
+                      <AnimatedNumber value={node.value} format={formatExact} />
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {(calc.retencion > 0 || calc.pila > 0 || calc.reserva > 0 || hasPilaWarning || otherWarnings.length > 0) && (
+                <>
+                <div style={{ display: 'flex', flexDirection: 'column', borderTop: '1px solid var(--c-divider, rgba(11, 15, 20, 0.06))', paddingTop: 4 }}>
                   {calc.retencion > 0 && (
                     <div
                       style={{
@@ -413,7 +793,15 @@ export default function I2Registro() {
                       }}
                     >
                       <div className="tx-drow" style={{ border: 'none', padding: 0, alignItems: 'center' }}>
-                        <div className="tx-drow-l" style={{ color: 'var(--txt-2)' }}>Retención en la fuente</div>
+                        <div className="tx-drow-l" style={{ color: 'var(--txt-2)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                          <TapToLearn
+                            term="Retención"
+                            title="¿Por qué y cuándo aplica retención?"
+                            explanation="Aplica cuando tu cliente es una empresa o agente retenedor en Colombia y el pago supera los topes legales (ej. honorarios o servicios, normalmente 10% u 11%). No aplica en pagos desde el exterior ni entre personas naturales no retenedoras."
+                            example={`En este pago se descuentan ${formatExact(calc.retencion)} como anticipo de tu renta.`}
+                          />
+                          <span>en la fuente</span>
+                        </div>
                         <div className="tx-drow-v" style={{ color: 'var(--fin-deduct)' }}>
                           −{formatExact(calc.retencion)}
                         </div>
@@ -568,36 +956,25 @@ export default function I2Registro() {
                     ))}
                   </div>
                 )}
-              </MotionDiv>
-            )}
+                </>
+              )}
+            </MotionDiv>
           </div>
         )}
       </div>
 
       {/* ── Botón sticky ── */}
-      <div className="q-sticky-footer" style={{ position: 'sticky', bottom: 0, zIndex: 10 }}>
-        <button
-          type="button"
-          className={`btn-confirm${btnState === 'loading' ? ' loading' : ''}${btnState === 'success' ? ' success' : ''}`}
-          onClick={handleConfirm}
+      <div className="q-sticky-footer" style={{ position: 'sticky', bottom: 0, zIndex: 10, height: 'auto', padding: '12px var(--screen-px)' }}>
+        <SlideToConfirm
+          label={amount ? 'Desliza para confirmar pago' : 'Ingresa un monto para continuar'}
+          loading={btnState === 'loading'}
+          loadingLabel="Calculando tu disponible..."
+          completed={btnState === 'success'}
+          completedLabel="Guardado"
           disabled={!amount || btnState !== 'default'}
-          style={!amount && btnState === 'default' ? {
-            background: 'var(--surf-2)',
-            color: 'var(--txt-2)',
-            opacity: 1,
-            boxShadow: 'none',
-          } : undefined}
-        >
-          {btnState === 'loading' && <span className="spin" />}
-          {btnState === 'success' && (
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="20 6 9 17 4 12" />
-            </svg>
-          )}
-          {btnState === 'default' && 'Confirmar pago'}
-          {btnState === 'loading' && 'Calculando tu disponible...'}
-          {btnState === 'success' && 'Guardado'}
-        </button>
+          onConfirm={handleConfirm}
+          variant="volt"
+        />
       </div>
     </div>
   )

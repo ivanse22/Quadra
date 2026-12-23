@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { motion } from 'motion/react'
 import { useAppStore } from '../../../store/useAppStore'
+import haptic from '../../../lib/haptics'
 
 const MotionSpan = motion.span
-import { getPaymentDateLabel } from '../../../lib/dateUtils'
+const MotionDiv = motion.div
+import { formatDateLabel, getPaymentDateLabel, toDateInputValue } from '../../../lib/dateUtils'
 import { formatExact } from '../../../lib/formatUtils'
 import ContextualHelp from '../../ui/ContextualHelp'
 import StatusCard from '../../ui/StatusCard'
 
-const DIALOG_CLOSE_MS = 200
+const HOLD_DELETE_MS = 850
+const HOLD_RING_RADIUS = 7.5
+const HOLD_RING_CIRC = 2 * Math.PI * HOLD_RING_RADIUS
 const fmt = (n) => formatExact(Math.abs(n || 0))
 const fmtSigned = (n) => (Number(n) < 0 ? '−' : '') + fmt(n)
 
@@ -48,13 +51,12 @@ function TlIcon({ type, isLast }) {
 }
 
 export default function I3Detalle() {
-  const { payments, selectedPaymentId, navigate, switchTab, removePayment, showToast } = useAppStore()
+  const { payments, selectedPaymentId, setSelectedPayment, addPayment, navigate, switchTab, removePayment, showToast } = useAppStore()
   const [tab, setTab] = useState('timeline')
-  const [showDelDialog, setShowDelDialog] = useState(false)
-  const [dialogClosing, setDialogClosing] = useState(false)
-  const overlayRef = useRef(null)
-  const dialogRef = useRef(null)
-  const closeTimerRef = useRef(null)
+  const [holdProgress, setHoldProgress] = useState(0)
+  const holdRafRef = useRef(null)
+  const holdStartRef = useRef(0)
+  const holdCompletedRef = useRef(false)
 
   const p = payments.find((x) => x.id === selectedPaymentId) || payments[0]
   const isPilaPayment = p?.type === 'pila'
@@ -124,48 +126,88 @@ export default function I3Detalle() {
     ]
   }, [p, isPilaPayment, paymentDateLabel, paymentMethodLabel])
 
-  const closeDelDialog = useCallback(() => {
-    if (dialogClosing) return
-    setDialogClosing(true)
-    if (overlayRef.current) {
-      overlayRef.current.style.transition = `opacity ${DIALOG_CLOSE_MS}ms ease`
-      overlayRef.current.style.opacity = '0'
-    }
-    if (dialogRef.current) {
-      dialogRef.current.style.transition = `transform ${DIALOG_CLOSE_MS}ms cubic-bezier(0.4, 0, 1, 1), opacity ${DIALOG_CLOSE_MS}ms ease`
-      dialogRef.current.style.transform = 'translateY(8px) scale(0.95)'
-      dialogRef.current.style.opacity = '0'
-    }
-    if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
-    closeTimerRef.current = setTimeout(() => {
-      setShowDelDialog(false)
-      setDialogClosing(false)
-    }, DIALOG_CLOSE_MS)
-  }, [dialogClosing])
-
-  useEffect(() => () => {
-    if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
-  }, [])
-
-  useEffect(() => {
-    if (!showDelDialog) return
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        closeDelDialog()
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [showDelDialog, closeDelDialog])
-
-  const handleDelete = () => {
-    setShowDelDialog(false)
-    setDialogClosing(false)
+  const handleDelete = useCallback(() => {
     if (p?.id) removePayment(p.id)
     showToast({ type: 'success', message: 'Pago eliminado' })
     switchTab(1)
+  }, [p, removePayment, showToast, switchTab])
+
+  const cancelHoldDelete = useCallback(() => {
+    if (holdRafRef.current) {
+      cancelAnimationFrame(holdRafRef.current)
+      holdRafRef.current = null
+    }
+    holdStartRef.current = 0
+    if (!holdCompletedRef.current) {
+      setHoldProgress(0)
+    }
+  }, [])
+
+  const startHoldDelete = useCallback(() => {
+    if (holdRafRef.current || holdCompletedRef.current) return
+    haptic.selection()
+    holdStartRef.current = performance.now()
+    const step = (now) => {
+      const elapsed = now - holdStartRef.current
+      const progress = Math.min(1, elapsed / HOLD_DELETE_MS)
+      setHoldProgress(progress)
+      if (progress >= 1) {
+        holdRafRef.current = null
+        holdCompletedRef.current = true
+        haptic.heavy()
+        handleDelete()
+        return
+      }
+      holdRafRef.current = requestAnimationFrame(step)
+    }
+    holdRafRef.current = requestAnimationFrame(step)
+  }, [handleDelete])
+
+  useEffect(() => () => {
+    if (holdRafRef.current) cancelAnimationFrame(holdRafRef.current)
+  }, [])
+
+  const handleDuplicate = () => {
+    if (!p) return
+    const today = toDateInputValue(new Date())
+    const newId = Date.now()
+    addPayment({
+      id: newId,
+      client: p.client,
+      method: p.method,
+      currency: p.currency || 'COP',
+      originalAmount: p.originalAmount ?? null,
+      gross: p.gross || 0,
+      retencion: p.retencion || 0,
+      pila: p.pila || 0,
+      reserva: p.reserva || 0,
+      disponible: p.disponible || 0,
+      date: today,
+      dateLabel: formatDateLabel(today),
+      type: p.type || 'income',
+      periodLabel: p.periodLabel,
+      pilaDetalle: p.pilaDetalle,
+      retencionDetalle: p.retencionDetalle,
+    })
+    haptic.success()
+    setSelectedPayment(newId)
+    showToast({ type: 'success', message: 'Pago duplicado para hoy' })
   }
+
+  const cascadeSegments = useMemo(() => {
+    if (!p || isPilaPayment || !(p.gross > 0)) return []
+    const total = p.gross
+    const items = [
+      { key: 'tuyo', label: 'Tuyo', amount: Math.max(0, p.disponible || 0), color: 'var(--volt)' },
+      { key: 'ret', label: 'Retención', amount: p.retencion || 0, color: '#EF4444' },
+      { key: 'pila', label: 'PILA', amount: p.pila || 0, color: '#F59E0B' },
+      { key: 'renta', label: 'Renta', amount: p.reserva || 0, color: 'rgba(255, 255, 255, 0.45)' },
+    ].filter((s) => s.amount > 0)
+    return items.map((s) => ({
+      ...s,
+      pct: Math.max(3, Math.round((s.amount / total) * 100)),
+    }))
+  }, [p, isPilaPayment])
 
   if (!p) {
     return (
@@ -184,53 +226,8 @@ export default function I3Detalle() {
     )
   }
 
-  const phoneEl = typeof document !== 'undefined' ? document.querySelector('.q-phone') : null
-
   return (
     <div className="q-body-inner">
-      {/* ── Dialog eliminar — portado a .q-phone ── */}
-      {showDelDialog && phoneEl && createPortal(
-        <div ref={overlayRef} className="dialog-overlay" onClick={closeDelDialog}>
-          <div
-            ref={dialogRef}
-            className="dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-label="¿Eliminar este pago?"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="dialog-body">
-              <div
-                className="dialog-icon"
-                style={{
-                  background: 'rgba(239, 68, 68, 0.12)',
-                  color: 'var(--fin-deduct)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  margin: '0 auto 14px',
-                }}
-              >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="3 6 5 6 21 6" />
-                  <path d="M19 6l-1 14H6L5 6" />
-                </svg>
-              </div>
-              <div className="dialog-title">¿Eliminar este pago?</div>
-              <div className="dialog-desc">Esta acción no se puede deshacer. El cálculo será revertido.</div>
-            </div>
-            <div className="dialog-btns">
-              <button type="button" className="dbtn dbtn-danger" onClick={handleDelete}>
-                Sí, eliminar
-              </button>
-              <button type="button" className="dbtn dbtn-ghost" onClick={closeDelDialog}>
-                Cancelar
-              </button>
-            </div>
-          </div>
-        </div>,
-        phoneEl
-      )}
 
       {/* ── Obsidian Hero Card ── */}
       <div className="hero-card">
@@ -335,6 +332,78 @@ export default function I3Detalle() {
             {paymentMethodLabel}
           </span>
         </div>
+
+        {/* ── Smart Receipt Cascade ── */}
+        {cascadeSegments.length > 0 && (
+          <div
+            style={{
+              marginTop: 16,
+              paddingTop: 14,
+              borderTop: '1px solid rgba(255, 255, 255, 0.10)',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                fontSize: 11,
+                fontWeight: 600,
+                color: 'rgba(255, 255, 255, 0.62)',
+                marginBottom: 8,
+              }}
+            >
+              <span>Bruto → Retención → PILA → Renta → Tuyo</span>
+              <span style={{ fontVariantNumeric: 'tabular-nums', color: 'rgba(255, 255, 255, 0.85)' }}>
+                {fmt(p.gross)}
+              </span>
+            </div>
+            <div
+              style={{
+                display: 'flex',
+                height: 8,
+                borderRadius: 9999,
+                overflow: 'hidden',
+                background: 'rgba(255, 255, 255, 0.10)',
+                gap: 2,
+              }}
+              aria-label="Desglose proporcional del recibo"
+            >
+              {cascadeSegments.map((seg, idx) => (
+                <MotionDiv
+                  key={seg.key}
+                  initial={{ width: 0 }}
+                  animate={{ width: `${seg.pct}%` }}
+                  transition={{ duration: 0.5, delay: idx * 0.06, ease: [0.22, 1, 0.36, 1] }}
+                  style={{
+                    height: '100%',
+                    background: seg.color,
+                    borderRadius: 9999,
+                  }}
+                />
+              ))}
+            </div>
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: '6px 12px',
+                marginTop: 9,
+                fontSize: 11,
+                color: 'rgba(255, 255, 255, 0.78)',
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              {cascadeSegments.map((seg) => (
+                <span key={seg.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  <span style={{ width: 7, height: 7, borderRadius: 9999, background: seg.color, flexShrink: 0 }} />
+                  <span>{seg.label}</span>
+                  <strong style={{ color: '#fff', fontWeight: 600 }}>{seg.pct}%</strong>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* ── Segmented Switcher (.seg) ── */}
@@ -650,27 +719,75 @@ export default function I3Detalle() {
       )}
 
       {/* ── Footer acciones DS v2 ── */}
-      <div className="i3-footer-actions" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-        <button
-          type="button"
-          className="btn btn-secondary"
-          style={{ flex: 1, height: 44 }}
-          onClick={() => navigate('D2')}
-        >
-          ¿Cómo se calculó esto?
-        </button>
+      <div className="i3-footer-actions" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            style={{ flex: 1, height: 44 }}
+            onClick={() => navigate('D2')}
+          >
+            ¿Cómo se calculó esto?
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            style={{ flex: 1, height: 44, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+            onClick={handleDuplicate}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+            </svg>
+            Duplicar pago
+          </button>
+        </div>
+
         <button
           type="button"
           className="btn i3-delete-pill"
-          style={{ height: 44, paddingLeft: 18, paddingRight: 18, display: 'inline-flex', alignItems: 'center', gap: 6 }}
-          onClick={() => { setDialogClosing(false); setShowDelDialog(true) }}
+          style={{
+            width: '100%',
+            height: 44,
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+            position: 'relative',
+            overflow: 'hidden',
+            userSelect: 'none',
+            touchAction: 'none',
+          }}
+          onPointerDown={startHoldDelete}
+          onPointerUp={cancelHoldDelete}
+          onPointerLeave={cancelHoldDelete}
+          onPointerCancel={cancelHoldDelete}
+          aria-label="Mantén presionado para eliminar este pago"
         >
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <polyline points="3 6 5 6 21 6" />
-            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-            <path d="M10 11v6M14 11v6" />
+          <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" style={{ flexShrink: 0 }}>
+            <circle
+              cx="10"
+              cy="10"
+              r={HOLD_RING_RADIUS}
+              fill="none"
+              stroke="currentColor"
+              strokeOpacity="0.22"
+              strokeWidth="2.2"
+            />
+            <circle
+              cx="10"
+              cy="10"
+              r={HOLD_RING_RADIUS}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeDasharray={HOLD_RING_CIRC}
+              strokeDashoffset={HOLD_RING_CIRC * (1 - holdProgress)}
+              transform="rotate(-90 10 10)"
+            />
           </svg>
-          Eliminar
+          <span>{holdProgress > 0 ? 'Eliminando...' : 'Mantén presionado para eliminar'}</span>
         </button>
       </div>
     </div>

@@ -1,7 +1,9 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useAppStore } from '../../../store/useAppStore'
 import { toSafeDate } from '../../../lib/dateUtils'
 import { formatCompact, formatExact } from '../../../lib/formatUtils'
+import haptic from '../../../lib/haptics'
+import AnimatedNumber from '../../ui/AnimatedNumber'
 import DistributionBar from '../../ui/DistributionBar'
 import DualBentoCard from '../../ui/DualBentoCard'
 import StatusCard from '../../ui/StatusCard'
@@ -20,7 +22,7 @@ function KpiTile({ label, amount, valueColor, iconBg, iconColor, icon }) {
       </div>
       <div className="kpi-mini-label">{label}</div>
       <div className="kpi-mini-value" style={{ color: valueColor }}>
-        {formatCompact(amount)}
+        <AnimatedNumber value={amount} format={formatCompact} />
       </div>
       <div
         style={{
@@ -30,7 +32,7 @@ function KpiTile({ label, amount, valueColor, iconBg, iconColor, icon }) {
           fontVariantNumeric: 'tabular-nums',
         }}
       >
-        {formatExact(amount)}
+        <AnimatedNumber value={amount} format={formatExact} />
       </div>
     </div>
   )
@@ -78,6 +80,8 @@ export default function I4TotalGanado() {
   }, [payments, currentYear, currentMonth])
 
   const maxDisp = Math.max(...last6.map((m) => m.disponible), 1)
+  const [selectedBarIdx, setSelectedBarIdx] = useState(5)
+  const selectedBar = selectedBarIdx !== null ? last6[selectedBarIdx] : null
   const hasData = yearPayments.length > 0
 
   if (!hasData) {
@@ -107,10 +111,10 @@ export default function I4TotalGanado() {
       {/* ── Dual Stacked Bento Block ── */}
       <DualBentoCard
         topEyebrow={`Ingreso Bruto · ${currentYear}`}
-        topValue={formatExact(bruto)}
+        topValue={<AnimatedNumber value={bruto} format={formatExact} />}
         topSub={`${yearPayments.length} ${yearPayments.length === 1 ? 'pago registrado' : 'pagos registrados'} este año`}
         bottomEyebrow="Disponible Real"
-        bottomValue={formatExact(disponible)}
+        bottomValue={<AnimatedNumber value={disponible} format={formatExact} />}
         bottomSub={`De ${formatExact(bruto)} en ingresos brutos · ${pctDisp}% neto`}
         onBridgeClick={() => navigate('D2')}
       >
@@ -134,7 +138,7 @@ export default function I4TotalGanado() {
           amount={bruto}
           valueColor="var(--txt)"
           iconBg="rgba(22, 163, 74, 0.10)"
-          iconColor="#16A34A"
+          iconColor="var(--fin-income)"
           icon={(
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
               <path d="M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" />
@@ -145,9 +149,9 @@ export default function I4TotalGanado() {
         <KpiTile
           label="Retenciones"
           amount={totalRet}
-          valueColor={totalRet > 0 ? '#DC2626' : 'var(--txt-m)'}
+          valueColor={totalRet > 0 ? 'var(--fin-deduct)' : 'var(--txt-m)'}
           iconBg="rgba(220, 38, 38, 0.10)"
-          iconColor="#DC2626"
+          iconColor="var(--fin-deduct)"
           icon={(
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="12" cy="12" r="9" />
@@ -202,25 +206,64 @@ export default function I4TotalGanado() {
         </div>
 
         <div className="i4-bar-chart" style={{ gridTemplateColumns: 'repeat(6, 1fr)' }}>
-          {last6.map((m, i) => (
-            <div
-              key={i}
-              className={`i4-bar-col${m.isCurrent ? ' i4-bar-col--current' : ''}`}
-              title={m.disponible > 0 ? `${m.label}: ${formatExact(m.disponible)}` : undefined}
-            >
-              <div className="i4-bar-value">
-                {m.disponible > 0 ? formatCompact(m.disponible).replace('$', '') : ''}
-              </div>
-              <div className="i4-bar-track" style={{ height: 72 }}>
-                <div
-                  className="i4-bar-fill"
-                  style={{ height: `${Math.max(m.disponible > 0 ? 4 : 0, (m.disponible / maxDisp) * 100)}%` }}
-                />
-              </div>
-              <div className="i4-bar-lbl">{m.label}</div>
-            </div>
-          ))}
+          {last6.map((m, i) => {
+            const isSelected = selectedBarIdx === i
+            return (
+              <button
+                key={i}
+                type="button"
+                className={`i4-bar-col${m.isCurrent ? ' i4-bar-col--current' : ''}`}
+                aria-pressed={isSelected}
+                aria-label={`${m.label}: ${formatExact(m.disponible)}`}
+                onClick={() => {
+                  haptic.selection()
+                  setSelectedBarIdx(isSelected ? null : i)
+                }}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  padding: 0,
+                  cursor: 'pointer',
+                  opacity: selectedBarIdx !== null && !isSelected ? 0.55 : 1,
+                  transition: 'opacity 160ms ease',
+                }}
+              >
+                <div className="i4-bar-value">
+                  {m.disponible > 0 ? formatCompact(m.disponible).replace('$', '') : ''}
+                </div>
+                <div className="i4-bar-track" style={{ height: 72 }}>
+                  <div
+                    className="i4-bar-fill"
+                    style={{ height: `${Math.max(m.disponible > 0 ? 4 : 0, (m.disponible / maxDisp) * 100)}%` }}
+                  />
+                </div>
+                <div className="i4-bar-lbl">{m.label}</div>
+              </button>
+            )
+          })}
         </div>
+
+        {selectedBar && (
+          <div
+            style={{
+              marginTop: 12,
+              padding: '8px 12px',
+              borderRadius: 12,
+              background: 'var(--surf-1)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              fontSize: 12.5,
+            }}
+          >
+            <span style={{ color: 'var(--txt-m)', fontWeight: 600 }}>
+              Disponible · {selectedBar.label}
+            </span>
+            <span style={{ color: 'var(--txt)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+              {formatExact(selectedBar.disponible)}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* ── Movimientos del año ── */}

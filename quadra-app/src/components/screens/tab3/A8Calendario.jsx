@@ -229,8 +229,60 @@ export default function A8Calendario() {
 
   const monthKey = `${visibleMonth.getFullYear()}-${visibleMonth.getMonth()}`
 
+  const todayKey = getDayKey(today)
+  const todayYear = today.getFullYear()
+  const todayMonth = today.getMonth()
+  const todayDate = today.getDate()
+
+  const nextDianCountdown = (() => {
+    const todayStart = new Date(todayYear, todayMonth, todayDate)
+    const sorted = [...DIAN_DATES].sort((a, b) => a.date.localeCompare(b.date))
+    const next = sorted.find((d) => d.date >= todayKey)
+    if (!next) {
+      return {
+        title: 'Sin vencimientos próximos',
+        badge: 'Al día',
+        formattedDate: `Calendario ${todayYear} completado`,
+      }
+    }
+    const targetDate = toSafeDate(next.date)
+    if (!targetDate) return null
+    const diffDays = Math.max(0, Math.round((targetDate - todayStart) / 86400000))
+    const badge = diffDays === 0 ? 'Hoy' : diffDays === 1 ? 'Mañana' : `En ${diffDays} días`
+    return {
+      ...next,
+      diffDays,
+      badge,
+      formattedDate: formatDateLabel(next.date),
+    }
+  })()
+
   return (
     <div className="cal2-page">
+      {/* Hero Countdown Card: Próximo vencimiento DIAN */}
+      {nextDianCountdown && (
+        <section className="a8-hero-card" aria-label="Próximo vencimiento DIAN">
+          <div className="a8-hero-top">
+            <span className="a8-hero-eyebrow">Próximo vencimiento DIAN</span>
+            <span className="a8-hero-pill">{nextDianCountdown.badge}</span>
+          </div>
+          <div className="a8-hero-title">{nextDianCountdown.title}</div>
+          <div className="a8-hero-bottom">
+            <span className="a8-hero-date">{nextDianCountdown.formattedDate}</span>
+            <button
+              type="button"
+              className="a8-hero-cta"
+              onClick={() => {
+                haptic(8)
+                navigate('D4')
+              }}
+            >
+              Ver reserva →
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* Main Clean Calendar Card */}
       <div className="cal2-card" style={{ borderRadius: 22 }}>
         <div className="cal2-head">

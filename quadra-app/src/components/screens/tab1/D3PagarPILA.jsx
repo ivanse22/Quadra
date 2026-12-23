@@ -6,8 +6,11 @@ import haptic from '../../../lib/haptics'
 import { IconCalendar } from '../../ui/Icons'
 import DistributionBar from '../../ui/DistributionBar'
 import DatePickerSheet from '../../ui/DatePickerSheet'
+import SlideToConfirm from '../../ui/SlideToConfirm'
 import StatusCard from '../../ui/StatusCard'
+import TapToLearn from '../../ui/TapToLearn'
 
+const MotionDiv = motion.div
 const MotionPath = motion.path
 
 const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
@@ -37,10 +40,12 @@ export default function D3PagarPILA() {
   const [showConfirmDialog, setShowConfirmDialog] = useState(false)
   const [dialogClosing, setDialogClosing] = useState(false)
   const [showMonthPicker, setShowMonthPicker] = useState(false)
+  const [copiedKey, setCopiedKey] = useState(null)
   const prefersReduced = useReducedMotion()
 
   const dialogRef = useRef(null)
   const dialogCloseTimerRef = useRef(null)
+  const copyTimerRef = useRef(null)
   const isAllClear = (kpis?.reservadoPila || 0) <= 0
 
   const selectedPlatformData = PLATFORM_OPTIONS.find((platform) => platform.label === selectedPlatform) || PLATFORM_OPTIONS[0]
@@ -95,6 +100,7 @@ export default function D3PagarPILA() {
 
   useEffect(() => () => {
     if (dialogCloseTimerRef.current) clearTimeout(dialogCloseTimerRef.current)
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
   }, [])
 
   useEffect(() => {
@@ -104,7 +110,7 @@ export default function D3PagarPILA() {
     }
   }, [paid, isAllClear])
 
-  const registerManualPayment = () => {
+  const handleMarkPaid = useCallback(() => {
     const periodLabel = formatContributionPeriod(periodValue)
     closeConfirmDialog(() => {
       if ((kpis?.reservadoPila || 0) > 0) {
@@ -116,7 +122,17 @@ export default function D3PagarPILA() {
       const isMaze = window.location.pathname.includes('/maze/') || window.location.search.includes('mazeTask=')
       if (isMaze) setMazePilaPaid(true)
     })
-  }
+  }, [periodValue, closeConfirmDialog, kpis, payPila, showToast, setMazePilaPaid])
+
+  const handleCopy = useCallback((key, value) => {
+    haptic.tap()
+    navigator.clipboard?.writeText(String(value)).catch(() => {})
+    setCopiedKey(key)
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
+    copyTimerRef.current = setTimeout(() => {
+      setCopiedKey((prev) => (prev === key ? null : prev))
+    }, 1800)
+  }, [])
 
   const openMonthPicker = () => {
     setShowMonthPicker(true)
@@ -161,6 +177,7 @@ export default function D3PagarPILA() {
   // Desglose PILA: salud 12.5% + pensión 16% + ARL N1 0.522% = 29.022% del IBC
   const TOTAL_PILA_RATE = 12.5 + 16 + 0.522
   const deuda = kpis.reservadoPila
+  const ibc = deuda > 0 ? Math.round(deuda / (TOTAL_PILA_RATE / 100)) : 0
   const salud = Math.round(deuda * (12.5 / TOTAL_PILA_RATE))
   const pension = Math.round(deuda * (16 / TOTAL_PILA_RATE))
   const arl = deuda - salud - pension
@@ -203,7 +220,7 @@ export default function D3PagarPILA() {
               Quadra solo guardará el registro manual de {formatExact(deuda)} para {formatContributionPeriod(periodValue)}. No hará transferencias ni procesará el pago por ti.
             </div>
             <div className="dialog-btns">
-              <button type="button" className="dbtn dbtn-primary" onClick={registerManualPayment}>
+              <button type="button" className="dbtn dbtn-primary" onClick={handleMarkPaid}>
                 Sí, registrar en Quadra
               </button>
               <button type="button" className="dbtn dbtn-ghost" onClick={() => closeConfirmDialog()}>
@@ -220,10 +237,65 @@ export default function D3PagarPILA() {
         <div className="hero-sub">
           Quadra ya reservó este valor por ti · {formatContributionPeriod(periodValue)}
         </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12, marginBottom: 14 }}>
+          <button
+            type="button"
+            onClick={() => handleCopy('ibc', ibc)}
+            aria-label={`Copiar IBC ${formatExact(ibc)}`}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '6px 11px',
+              borderRadius: 9999,
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: 'pointer',
+              border: copiedKey === 'ibc' ? '1px solid rgba(184,242,0,0.7)' : '1px solid rgba(255,255,255,0.16)',
+              background: copiedKey === 'ibc' ? 'rgba(184,242,0,0.18)' : 'rgba(255,255,255,0.08)',
+              color: copiedKey === 'ibc' ? '#B8F200' : 'rgba(255,255,255,0.9)',
+              transition: 'all 180ms ease',
+            }}
+          >
+            {copiedKey === 'ibc' ? '✓ Copiado' : `Copiar IBC · ${formatExact(ibc)}`}
+          </button>
+          <button
+            type="button"
+            onClick={() => handleCopy('total', deuda)}
+            aria-label={`Copiar total a pagar ${formatExact(deuda)}`}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '6px 11px',
+              borderRadius: 9999,
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: 'pointer',
+              border: copiedKey === 'total' ? '1px solid rgba(184,242,0,0.7)' : '1px solid rgba(255,255,255,0.16)',
+              background: copiedKey === 'total' ? 'rgba(184,242,0,0.18)' : 'rgba(255,255,255,0.08)',
+              color: copiedKey === 'total' ? '#B8F200' : 'rgba(255,255,255,0.9)',
+              transition: 'all 180ms ease',
+            }}
+          >
+            {copiedKey === 'total' ? '✓ Copiado' : `Copiar total · ${formatExact(deuda)}`}
+          </button>
+        </div>
         <DistributionBar tone="dark" segments={pilaSegments} />
       </div>
 
       <div className="desglose">
+        <div className="tx-drow">
+          <div className="tx-drow-l">
+            <TapToLearn
+              term="IBC 40%"
+              title="Ingreso Base de Cotización"
+              explanation="En Colombia los independientes cotizan seguridad social sobre el 40% de sus ingresos brutos del mes (mínimo 1 SMMLV). Sobre este IBC se aplican Salud, Pensión y ARL."
+              example={`Tu IBC estimado para este pago: ${formatExact(ibc)}`}
+            />
+          </div>
+          <div className="tx-drow-v">{formatExact(ibc)}</div>
+        </div>
         <div className="tx-drow">
           <div className="tx-drow-l"><span className="drow-dot" style={{ background: 'var(--fin-income)' }} />Salud (12.5% IBC)</div>
           <div className="tx-drow-v">{formatExact(salud)}</div>
@@ -325,6 +397,15 @@ export default function D3PagarPILA() {
         <button type="button" className="btn btn-primary btn-full" onClick={openPaymentPlatform}>
           Ir a {selectedPlatform}
         </button>
+
+        <SlideToConfirm
+          label="Desliza para confirmar pago"
+          completedLabel="PILA registrada"
+          completed={paid}
+          onConfirm={handleMarkPaid}
+          variant="obsidian"
+        />
+
         <button
           type="button"
           className="btn btn-secondary btn-full"

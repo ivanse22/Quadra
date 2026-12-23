@@ -1,9 +1,17 @@
-import { motion } from 'motion/react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
 import { useAppStore } from '../../store/useAppStore'
 import haptic from '../../lib/haptics'
 
+const MotionDiv = motion.div
 const MotionSpan = motion.span
 const MotionButton = motion.button
+
+const RADIAL_ACTIONS = [
+  { id: 'A6', label: 'Proyectar', x: -132, y: -54 },
+  { id: 'D3', label: 'Pagar PILA', x: -84, y: -102 },
+  { id: 'I2', label: 'Registrar pago', x: -12, y: -140 },
+]
 
 const TABS = [
   {
@@ -51,16 +59,139 @@ const TABS = [
 const HIDDEN_ON = ['O1','O1C','O2','O3','O4','O5','B1','B2','I2','I2R','C4C']
 
 export default function BottomNav({ onFabPress, fabOpen }) {
-  const { currentScreen, activeTab, switchTab, payments } = useAppStore()
+  const { currentScreen, activeTab, switchTab, navigate, payments } = useAppStore()
+  const [radialOpen, setRadialOpen] = useState(false)
+  const [activeRadialIdx, setActiveRadialIdx] = useState(null)
+  const [hiddenOnScreen, setHiddenOnScreen] = useState(null)
+  const dockHidden = hiddenOnScreen === currentScreen
+
+  const holdTimerRef = useRef(null)
+  const radialOpenRef = useRef(false)
+  const activeRadialRef = useRef(null)
+  const suppressClickRef = useRef(false)
+  const pillRefs = useRef([])
+  const lastScrollTopRef = useRef(0)
 
   const today = new Date().toISOString().slice(0, 10)
   const newPaymentsToday = payments.filter((p) => p.type !== 'pila' && p.date === today).length
 
+  useEffect(() => {
+    lastScrollTopRef.current = 0
+    const scroller = document.querySelector('.q-body')
+    if (!scroller) return undefined
+
+    const onScroll = () => {
+      const st = scroller.scrollTop
+      const delta = st - lastScrollTopRef.current
+      lastScrollTopRef.current = st
+
+      if (st < 40) {
+        setHiddenOnScreen(null)
+      } else if (st > 64 && delta > 8) {
+        setHiddenOnScreen(currentScreen)
+      } else if (delta < -8) {
+        setHiddenOnScreen(null)
+      }
+    }
+
+    scroller.addEventListener('scroll', onScroll, { passive: true })
+    return () => scroller.removeEventListener('scroll', onScroll)
+  }, [currentScreen])
+
+  const closeRadial = useCallback(() => {
+    if (holdTimerRef.current) {
+      clearTimeout(holdTimerRef.current)
+      holdTimerRef.current = null
+    }
+    radialOpenRef.current = false
+    activeRadialRef.current = null
+    setRadialOpen(false)
+    setActiveRadialIdx(null)
+  }, [])
+
+  useEffect(() => {
+    if (!radialOpen) return undefined
+
+    const handlePointerMove = (e) => {
+      let bestIdx = null
+      let bestDist = 96
+      pillRefs.current.forEach((el, idx) => {
+        if (!el) return
+        const rect = el.getBoundingClientRect()
+        const cx = rect.left + rect.width / 2
+        const cy = rect.top + rect.height / 2
+        const dist = Math.hypot(e.clientX - cx, e.clientY - cy)
+        if (dist < bestDist) {
+          bestDist = dist
+          bestIdx = idx
+        }
+      })
+
+      if (bestIdx !== activeRadialRef.current) {
+        activeRadialRef.current = bestIdx
+        setActiveRadialIdx(bestIdx)
+        if (bestIdx !== null) haptic.selection()
+      }
+    }
+
+    const handlePointerUp = () => {
+      const chosenIdx = activeRadialRef.current
+      closeRadial()
+      if (chosenIdx !== null && RADIAL_ACTIONS[chosenIdx]) {
+        haptic.tap()
+        navigate(RADIAL_ACTIONS[chosenIdx].id)
+      }
+    }
+
+    window.addEventListener('pointermove', handlePointerMove)
+    window.addEventListener('pointerup', handlePointerUp)
+    window.addEventListener('pointercancel', handlePointerUp)
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove)
+      window.removeEventListener('pointerup', handlePointerUp)
+      window.removeEventListener('pointercancel', handlePointerUp)
+    }
+  }, [radialOpen, closeRadial, navigate])
+
+  useEffect(() => () => {
+    if (holdTimerRef.current) clearTimeout(holdTimerRef.current)
+  }, [])
+
+  const handleFabPointerDown = (e) => {
+    if (e.button && e.button !== 0) return
+    suppressClickRef.current = false
+    if (holdTimerRef.current) clearTimeout(holdTimerRef.current)
+    holdTimerRef.current = setTimeout(() => {
+      radialOpenRef.current = true
+      suppressClickRef.current = true
+      setRadialOpen(true)
+      setHiddenOnScreen(null)
+      haptic.heavy()
+    }, 260)
+  }
+
+  const handleFabPointerUpOrCancel = () => {
+    if (holdTimerRef.current && !radialOpenRef.current) {
+      clearTimeout(holdTimerRef.current)
+      holdTimerRef.current = null
+    }
+  }
+
   if (HIDDEN_ON.includes(currentScreen)) return null
 
+  const isHidden = dockHidden && !radialOpen && !fabOpen
+
   return (
-    <div className="q-dock-wrap" role="navigation" aria-label="Navegación principal">
-      <div className="q-dock">
+    <MotionDiv
+      className="q-dock-wrap"
+      role="navigation"
+      aria-label="Navegación principal"
+      initial={false}
+      animate={{ y: isHidden ? 100 : 0, opacity: isHidden ? 0 : 1 }}
+      transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+      aria-hidden={isHidden}
+    >
+      <div className="q-dock" style={isHidden ? { pointerEvents: 'none' } : undefined}>
         {TABS.map((tab, i) => {
           const isActive = activeTab === i
           return (
@@ -95,22 +226,88 @@ export default function BottomNav({ onFabPress, fabOpen }) {
         })}
       </div>
 
-      <MotionButton
-        type="button"
-        whileTap={{ scale: 0.9 }}
-        transition={{ type: 'spring', stiffness: 520, damping: 28 }}
-        className={`q-dock-fab ${fabOpen ? 'is-open' : ''}`}
-        onClick={() => {
-          haptic.tap()
-          onFabPress?.()
-        }}
-        aria-label={fabOpen ? 'Cerrar menú' : 'Acciones rápidas'}
-      >
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
-          <line x1="12" y1="5" x2="12" y2="19" />
-          <line x1="5" y1="12" x2="19" y2="12" />
-        </svg>
-      </MotionButton>
-    </div>
+      <div style={{ position: 'relative', flexShrink: 0, pointerEvents: isHidden ? 'none' : 'auto' }}>
+        <AnimatePresence>
+          {radialOpen && (
+            <div
+              style={{
+                position: 'absolute',
+                right: 0,
+                bottom: 0,
+                width: 60,
+                height: 60,
+                pointerEvents: 'none',
+                zIndex: 60,
+              }}
+              aria-label="Acciones rápidas radiales"
+            >
+              {RADIAL_ACTIONS.map((action, idx) => {
+                const isHovered = activeRadialIdx === idx
+                return (
+                  <MotionDiv
+                    key={action.id}
+                    ref={(el) => { pillRefs.current[idx] = el }}
+                    initial={{ opacity: 0, x: 0, y: 0, scale: 0.6 }}
+                    animate={{
+                      opacity: 1,
+                      x: action.x,
+                      y: action.y,
+                      scale: isHovered ? 1.08 : 1,
+                    }}
+                    exit={{ opacity: 0, x: 0, y: 0, scale: 0.6 }}
+                    transition={{ type: 'spring', stiffness: 480, damping: 30, delay: idx * 0.025 }}
+                    style={{
+                      position: 'absolute',
+                      right: 0,
+                      bottom: 8,
+                      whiteSpace: 'nowrap',
+                      padding: '8px 13px',
+                      borderRadius: 9999,
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      background: isHovered ? '#B8F200' : '#0B0F14',
+                      color: isHovered ? '#0B0F14' : '#FFFFFF',
+                      border: isHovered ? '1px solid rgba(184,242,0,0.9)' : '1px solid rgba(255,255,255,0.16)',
+                      boxShadow: isHovered
+                        ? '0 10px 26px rgba(184, 242, 0, 0.42)'
+                        : '0 8px 22px rgba(11, 15, 20, 0.28)',
+                      pointerEvents: 'auto',
+                      userSelect: 'none',
+                    }}
+                  >
+                    {action.label}
+                  </MotionDiv>
+                )
+              })}
+            </div>
+          )}
+        </AnimatePresence>
+
+        <MotionButton
+          type="button"
+          whileTap={{ scale: 0.9 }}
+          transition={{ type: 'spring', stiffness: 520, damping: 28 }}
+          className={`q-dock-fab ${fabOpen || radialOpen ? 'is-open' : ''}`}
+          onPointerDown={handleFabPointerDown}
+          onPointerUp={handleFabPointerUpOrCancel}
+          onPointerCancel={handleFabPointerUpOrCancel}
+          onContextMenu={(e) => e.preventDefault()}
+          onClick={() => {
+            if (suppressClickRef.current) {
+              suppressClickRef.current = false
+              return
+            }
+            haptic.tap()
+            onFabPress?.()
+          }}
+          aria-label={fabOpen ? 'Cerrar menú' : 'Acciones rápidas'}
+        >
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+        </MotionButton>
+      </div>
+    </MotionDiv>
   )
 }

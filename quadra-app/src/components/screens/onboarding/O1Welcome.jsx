@@ -403,7 +403,15 @@ export default function O1Welcome() {
             </MotionDiv>
 
             {/* CTAs */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, flexShrink: 0 }}>
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 10,
+                flexShrink: 0,
+                paddingBottom: 'calc(20px + env(safe-area-inset-bottom, 0px))',
+              }}
+            >
               <MotionButton
                 type="button"
                 whileTap={{ scale: 0.97 }}

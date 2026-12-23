@@ -4,6 +4,7 @@ import { useAppStore } from '../../../store/useAppStore'
 import { toSafeDate } from '../../../lib/dateUtils'
 import { formatCompact, formatExact } from '../../../lib/formatUtils'
 import haptic from '../../../lib/haptics'
+import AnimatedNumber from '../../ui/AnimatedNumber'
 import DistributionBar from '../../ui/DistributionBar'
 import StatusCard from '../../ui/StatusCard'
 
@@ -94,10 +95,10 @@ export default function A2Mensual() {
           )}
           actions={(
             <>
-              <button type="button" className="btn btn-primary btn-full" onClick={() => navigate('I2')}>
+              <button type="button" className="btn btn-primary btn-full" onClick={() => { haptic.tap(); navigate('I2') }}>
                 + Registrar un pago
               </button>
-              <button type="button" className="btn btn-secondary btn-full" onClick={() => switchTab(1)}>
+              <button type="button" className="btn btn-secondary btn-full" onClick={() => { haptic.tap(); switchTab(1) }}>
                 Ver todos los pagos
               </button>
             </>
@@ -111,7 +112,9 @@ export default function A2Mensual() {
     <div className="q-body-inner">
       <div className="hero-card">
         <div className="hero-eye">Disponible real · {MONTH_LABELS[monthIndex]}</div>
-        <div className="hero-amount">{formatExact(disponible)}</div>
+        <div className="hero-amount">
+          <AnimatedNumber value={disponible} format={formatExact} />
+        </div>
         <div className="hero-sub">
           De {formatExact(gross)} brutos · {monthIncomePayments.length} {monthIncomePayments.length === 1 ? 'pago' : 'pagos'}
         </div>
@@ -215,20 +218,33 @@ export default function A2Mensual() {
             })}
           </div>
         </div>
-        <div
-          style={{
-            marginTop: 12,
-            paddingTop: 10,
-            borderTop: '1px solid var(--border)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            fontSize: 12.5,
-            fontWeight: 600,
-          }}
-        >
-          <span style={{ color: 'var(--txt-m)' }}>Total bruto del mes</span>
-          <span style={{ color: 'var(--txt)', fontVariantNumeric: 'tabular-nums' }}>{formatExact(gross)}</span>
-        </div>
+        <AnimatePresence mode="wait">
+          <MotionDiv
+            key={`week-breakdown-${monthIndex}-${displayWeekIdx}`}
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            style={{
+              marginTop: 12,
+              paddingTop: 10,
+              borderTop: '1px solid var(--border)',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              fontSize: 12.5,
+              fontWeight: 600,
+              gap: 10,
+            }}
+          >
+            <span style={{ color: 'var(--txt-m)' }}>
+              Semana {displayWeekIdx + 1} · {weeks[displayWeekIdx] > 0 ? `${Math.round((weeks[displayWeekIdx] / Math.max(gross, 1)) * 100)}% del mes` : 'Sin ingresos'}
+            </span>
+            <span style={{ color: 'var(--txt)', fontVariantNumeric: 'tabular-nums' }}>
+              {weeks[displayWeekIdx] > 0 ? formatExact(weeks[displayWeekIdx]) : formatExact(0)}
+            </span>
+          </MotionDiv>
+        </AnimatePresence>
       </div>
 
       <div className="desglose">
@@ -266,7 +282,7 @@ export default function A2Mensual() {
         </div>
       </div>
 
-      <button type="button" className="btn btn-secondary btn-full" onClick={() => switchTab(1)}>
+      <button type="button" className="btn btn-secondary btn-full" onClick={() => { haptic.tap(); switchTab(1) }}>
         Ver pagos de este mes
       </button>
     </div>

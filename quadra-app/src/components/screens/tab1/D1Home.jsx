@@ -1,6 +1,10 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { motion, AnimatePresence } from 'motion/react'
 import { useAppStore } from '../../../store/useAppStore'
-import { getPaymentDateLabel } from '../../../lib/dateUtils'
+
+const MotionDiv = motion.div
+import { getPaymentDateLabel, formatDateLabel, toDateInputValue } from '../../../lib/dateUtils'
+import { calcularPago } from '../../../lib/calculadoraFinanciera'
 import { formatCompact, formatExact } from '../../../lib/formatUtils'
 import haptic from '../../../lib/haptics'
 import DistributionBar from '../../ui/DistributionBar'
@@ -96,9 +100,26 @@ function TxRow({ payment, onClick, hideBalance }) {
 }
 
 export default function D1Home() {
-  const { navigate, switchTab, kpis, payments, setSelectedPayment, profile, theme, notifications, setNotifDrawerOpen } = useAppStore()
+  const {
+    navigate,
+    switchTab,
+    kpis,
+    payments,
+    isHydrating,
+    loading,
+    setSelectedPayment,
+    profile,
+    theme,
+    notifications,
+    setNotifDrawerOpen,
+    hideBalances,
+    toggleHideBalances,
+    addPayment,
+    showToast,
+  } = useAppStore()
+  const safePayments = payments || []
+  const isSkeletonLoading = Boolean(isHydrating || loading) || payments === undefined
   const unreadCount = (notifications || []).filter((n) => !n.read).length
-  const [hideBalance, setHideBalance] = useState(false)
   const [showMiniPill, setShowMiniPill] = useState(false)
   const [activePocket, setActivePocket] = useState(null)
   const [quickMenuPocket, setQuickMenuPocket] = useState(null)
@@ -106,8 +127,11 @@ export default function D1Home() {
   const [pullDistance, setPullDistance] = useState(0)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [refreshPulse, setRefreshPulse] = useState(false)
+  const [compareMode, setCompareMode] = useState('prev')
+  const [dismissedInsightKey, setDismissedInsightKey] = useState(null)
 
   const heroRef = useRef(null)
+  const balanceTapTimerRef = useRef(null)
   const pullStartYRef = useRef(null)
   const pullThresholdHitRef = useRef(false)
   const refreshTimersRef = useRef([])
@@ -291,8 +315,8 @@ export default function D1Home() {
   const pct = (v) => (allocTotal > 0 ? (v / allocTotal) * 100 : 0)
   const animatedBalance = useCountUp(dispVal, 700)
 
-  const recentTx = payments.slice(0, 3)
-  const latestPayment = payments[0]
+  const recentTx = safePayments.slice(0, 3)
+  const latestPayment = safePayments[0]
 
   const now = new Date()
   const cm = now.getMonth()
@@ -303,7 +327,7 @@ export default function D1Home() {
   const py = prevDate.getFullYear()
   const MONTH_NAMES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
 
-  const monthGross = (mo, yr) => payments
+  const monthGross = (mo, yr) => safePayments
     .filter((p) => p.type !== 'pila' && p.date)
     .filter((p) => {
       const d = new Date(p.date + 'T12:00:00')
@@ -317,16 +341,61 @@ export default function D1Home() {
     ? Math.round(((currentMonthGross - prevMonthGross) / prevMonthGross) * 100)
     : null
 
+  const avgMonthGross = (() => {
+    const currentKey = `${cy}-${String(cm + 1).padStart(2, '0')}`
+    const byMonth = {}
+    safePayments
+      .filter((p) => p.type !== 'pila' && p.type !== 'renta' && p.date)
+      .forEach((p) => {
+        const key = p.date.slice(0, 7)
+        if (key !== currentKey) {
+          byMonth[key] = (byMonth[key] || 0) + (p.gross || 0)
+        }
+      })
+    const totals = Object.values(byMonth).filter((v) => v > 0)
+    return totals.length > 0 ? totals.reduce((s, v) => s + v, 0) / totals.length : 0
+  })()
+  const avgTrend = avgMonthGross > 0
+    ? Math.round(((currentMonthGross - avgMonthGross) / avgMonthGross) * 100)
+    : null
+
+  const smartInsight = (() => {
+    if (!safePayments.length) return null
+    const hasPilaPayment = safePayments.some((p) => p.type === 'pila')
+    if (isPilaUpToDate && hasPilaPayment) {
+      return { key: 'pila-covered', text: 'PILA cubierta al 100% este mes', tone: 'volt' }
+    }
+    const incomePayments = safePayments.filter((p) => p.type !== 'pila' && p.type !== 'renta')
+    const totalGross = incomePayments.reduce((s, p) => s + (p.gross || 0), 0)
+    const fxGross = incomePayments
+      .filter((p) => p.currency && p.currency !== 'COP')
+      .reduce((s, p) => s + (p.gross || 0), 0)
+    const fxPct = totalGross > 0 ? Math.round((fxGross / totalGross) * 100) : 0
+    if (fxPct >= 10) {
+      return { key: 'fx-share', text: `${fxPct}% de tus ingresos provienen de moneda extranjera`, tone: 'fx' }
+    }
+    const activeMonths = new Set(
+      incomePayments.filter((p) => p.date).map((p) => p.date.slice(0, 7))
+    ).size
+    if (activeMonths >= 2) {
+      return { key: 'streak', text: `Racha activa: ${activeMonths} meses registrando ingresos`, tone: 'volt' }
+    }
+    if (allocTotal > 0) {
+      return { key: 'disp-ratio', text: `${Math.round(pct(dispVal))}% de tu saldo total es disponible libre`, tone: 'volt' }
+    }
+    return null
+  })()
+
   const metaAnual = profile?.metaAnual || 0
   const ytdProgress = metaAnual > 0 ? Math.min(100, Math.round(((kpis?.ytd || 0) / metaAnual) * 100)) : null
 
   const insight = (() => {
-    if (!payments.length) return null
+    if (!safePayments.length) return null
     const prev2 = new Date(now)
     prev2.setMonth(cm - 2)
     const avg2 = (monthGross(pm, py) + monthGross(prev2.getMonth(), prev2.getFullYear())) / 2
 
-    const pilaList = payments
+    const pilaList = safePayments
       .filter((p) => p.type === 'pila' && p.date)
       .sort((a, b) => new Date(b.date + 'T12:00:00') - new Date(a.date + 'T12:00:00'))
 
@@ -343,7 +412,7 @@ export default function D1Home() {
       return { type: 'pila', msg: `Llevas más de ${Math.round(daysSincePila / 30)} meses sin registrar PILA`, cta: 'Ver PILA', screen: 'D3' }
     }
 
-    const ytdGross = payments
+    const ytdGross = safePayments
       .filter((p) => p.type !== 'pila' && p.date && new Date(p.date + 'T12:00:00').getFullYear() === cy)
       .reduce((s, p) => s + (p.gross || 0), 0)
     if (ytdGross > 0 && dispVal < ytdGross * 0.30) {
@@ -357,7 +426,77 @@ export default function D1Home() {
     return null
   })()
 
-  if (payments.length === 0) {
+  const handleSimulateDemoPayment = useCallback(() => {
+    const todayISO = toDateInputValue(new Date())
+    const calc = calcularPago(3000000, 'COP', 1, profile, kpis)
+    addPayment({
+      id: Date.now(),
+      client: 'Cliente Demo',
+      method: 'Transferencia',
+      currency: 'COP',
+      originalAmount: null,
+      gross: calc.pago_cop,
+      retencion: calc.retencion,
+      pila: calc.pila,
+      reserva: calc.reserva,
+      disponible: calc.disponible,
+      date: todayISO,
+      dateLabel: formatDateLabel(todayISO),
+      pilaDetalle: calc.pilaDetalle,
+      retencionDetalle: calc.retencionDetalle,
+    })
+    haptic.success()
+    showToast({ type: 'success', message: 'Pago de ejemplo ($3M) registrado' })
+  }, [addPayment, kpis, profile, showToast])
+
+  if (isSkeletonLoading) {
+    return (
+      <div className="d1c-page is-edge-to-edge" aria-busy="true" aria-label="Cargando resumen">
+        <div className="d1c-hero-stage">
+          <section className="d1c-hero-card is-edge-to-edge" style={{ minHeight: 210 }}>
+            <div className="d1c-hero-topbar">
+              <span className="q-skeleton" style={{ width: 92, height: 22, borderRadius: 9999, opacity: 0.25 }} />
+              <div style={{ display: 'flex', gap: 8 }}>
+                <span className="q-skeleton" style={{ width: 32, height: 32, borderRadius: 9999, opacity: 0.22 }} />
+                <span className="q-skeleton" style={{ width: 32, height: 32, borderRadius: 9999, opacity: 0.22 }} />
+              </div>
+            </div>
+            <span className="q-skeleton" style={{ width: 130, height: 14, marginTop: 18, opacity: 0.22 }} />
+            <span className="q-skeleton" style={{ width: 220, height: 38, marginTop: 10, borderRadius: 12, opacity: 0.28 }} />
+            <span className="q-skeleton" style={{ width: 170, height: 20, marginTop: 12, borderRadius: 9999, opacity: 0.2 }} />
+            <span className="q-skeleton" style={{ width: '100%', height: 10, marginTop: 18, borderRadius: 9999, opacity: 0.2 }} />
+          </section>
+          <div className="d1c-actions">
+            <span className="q-skeleton" style={{ flex: 1, height: 44, borderRadius: 9999, opacity: 0.24 }} />
+            <span className="q-skeleton" style={{ flex: 1, height: 44, borderRadius: 9999, opacity: 0.18 }} />
+          </div>
+        </div>
+        <div className="d1c-sheet-body">
+          <div className="d1c-sheet-grab" aria-hidden="true" />
+          <div className="d1c-pockets-grid">
+            <div className="q-skeleton-card" style={{ padding: 14, gap: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="q-skeleton" style={{ width: 30, height: 30, borderRadius: 10 }} />
+                <span className="q-skeleton" style={{ width: 32, height: 14, borderRadius: 9999 }} />
+              </div>
+              <span className="q-skeleton" style={{ width: 52, height: 12 }} />
+              <span className="q-skeleton" style={{ width: 88, height: 20 }} />
+            </div>
+            <div className="q-skeleton-card" style={{ padding: 14, gap: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="q-skeleton" style={{ width: 30, height: 30, borderRadius: 10 }} />
+                <span className="q-skeleton" style={{ width: 32, height: 14, borderRadius: 9999 }} />
+              </div>
+              <span className="q-skeleton" style={{ width: 52, height: 12 }} />
+              <span className="q-skeleton" style={{ width: 88, height: 20 }} />
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (safePayments.length === 0) {
     return (
       <div className="d1c-page" style={{ padding: '16px 16px 120px' }}>
         <div className="d1c-hero-topbar" style={{ marginBottom: 16 }}>
@@ -390,9 +529,14 @@ export default function D1Home() {
           title="Sin movimientos"
           description="Aún no has registrado ningún pago. Registra el primero para ver tu disponible real."
           actions={
-            <button type="button" className="btn btn-primary btn-full" onClick={() => navigate('I2')}>
-              + Registrar mi primer pago
-            </button>
+            <>
+              <button type="button" className="btn btn-primary btn-full" onClick={() => navigate('I2')}>
+                + Registrar mi primer pago
+              </button>
+              <button type="button" className="btn btn-secondary btn-full" onClick={handleSimulateDemoPayment}>
+                Simular pago de ejemplo ($3M)
+              </button>
+            </>
           }
         />
       </div>
@@ -432,7 +576,7 @@ export default function D1Home() {
         aria-hidden={!showMiniPill}
       >
         <span className="d1c-mini-pill-dot" />
-        <span className={`d1c-blur-val ${hideBalance ? 'is-blurred' : ''}`}>{formatExact(dispVal)}</span>
+        <span className={`d1c-blur-val ${hideBalances ? 'is-blurred' : ''}`}>{formatExact(dispVal)}</span>
       </button>
 
       {/* 1. Edge-to-Edge Obsidian Hero Card + Integrated Header */}
@@ -454,10 +598,10 @@ export default function D1Home() {
               <button
                 type="button"
                 className="d1c-eye-btn"
-                onClick={() => { haptic.tap(); setHideBalance((v) => !v) }}
-                aria-label={hideBalance ? 'Mostrar saldo' : 'Ocultar saldo'}
+                onClick={() => { haptic.tap(); toggleHideBalances() }}
+                aria-label={hideBalances ? 'Mostrar saldo' : 'Ocultar saldo'}
               >
-                {hideBalance ? (
+                {hideBalances ? (
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
                     <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
@@ -507,9 +651,24 @@ export default function D1Home() {
 
           <button
             type="button"
-            className={`d1c-balance ${hideBalance ? 'is-blurred' : ''}`}
-            onClick={() => { if (latestPayment) { setSelectedPayment(latestPayment.id); navigate('I3') } }}
-            aria-label="Ver desglose de tu disponible real"
+            className={`d1c-balance ${hideBalances ? 'is-blurred' : ''}`}
+            onClick={() => {
+              if (balanceTapTimerRef.current) {
+                clearTimeout(balanceTapTimerRef.current)
+                balanceTapTimerRef.current = null
+                haptic.tap()
+                toggleHideBalances()
+                return
+              }
+              balanceTapTimerRef.current = setTimeout(() => {
+                balanceTapTimerRef.current = null
+                if (latestPayment) {
+                  setSelectedPayment(latestPayment.id)
+                  navigate('I3')
+                }
+              }, 220)
+            }}
+            aria-label="Ver desglose de tu disponible real (doble toque para ocultar saldo)"
           >
             {formatExact(animatedBalance)}
           </button>
@@ -521,6 +680,57 @@ export default function D1Home() {
               {isPilaUpToDate ? 'Todo quadra · Al día' : 'Disponible actualizado'}
             </span>
           </div>
+
+          <button
+            type="button"
+            className="d1c-compare-pill"
+            onClick={() => {
+              haptic.selection()
+              setCompareMode((m) => (m === 'prev' ? 'avg' : 'prev'))
+            }}
+            aria-label="Cambiar comparación de ingresos del mes"
+            style={{
+              marginTop: 10,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '5px 11px',
+              borderRadius: 9999,
+              border: '1px solid rgba(255, 255, 255, 0.14)',
+              background: 'rgba(255, 255, 255, 0.08)',
+              color: 'rgba(255, 255, 255, 0.88)',
+              fontSize: 11.5,
+              fontWeight: 600,
+              cursor: 'pointer',
+              overflow: 'hidden',
+            }}
+          >
+            <AnimatePresence mode="wait" initial={false}>
+              {(() => {
+                const activeTrend = compareMode === 'prev' ? monthTrend : avgTrend
+                const suffix = compareMode === 'prev' ? 'vs mes pasado' : 'vs promedio'
+                const label = activeTrend !== null
+                  ? `${activeTrend >= 0 ? '▲' : '▼'} ${activeTrend >= 0 ? '+' : ''}${activeTrend}% ${suffix}`
+                  : `Este mes · ${formatCompact(currentMonthGross)}`
+                const trendColor = activeTrend === null
+                  ? 'rgba(255, 255, 255, 0.88)'
+                  : activeTrend >= 0 ? '#B8F200' : '#F87171'
+
+                return (
+                  <MotionDiv
+                    key={compareMode}
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.18 }}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: trendColor }}
+                  >
+                    <span>{label}</span>
+                  </MotionDiv>
+                )
+              })()}
+            </AnimatePresence>
+          </button>
 
           {allocTotal > 0 && (
             <div className={`d1c-hero-bar-wrap ${isPilaUpToDate ? 'is-quadra' : ''}`}>
@@ -586,7 +796,7 @@ export default function D1Home() {
           <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 6 }}>
             <div>
               <div className="d1c-pocket-name">PILA</div>
-              <div className={`d1c-pocket-val d1c-blur-val ${hideBalance ? 'is-blurred' : ''}`}>{formatCompact(pilaVal)}</div>
+              <div className={`d1c-pocket-val d1c-blur-val ${hideBalances ? 'is-blurred' : ''}`}>{formatCompact(pilaVal)}</div>
             </div>
             <span className="d1c-bento-arrow" aria-hidden="true">›</span>
           </div>
@@ -614,14 +824,78 @@ export default function D1Home() {
           <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 6 }}>
             <div>
               <div className="d1c-pocket-name">Renta</div>
-              <div className={`d1c-pocket-val d1c-blur-val ${hideBalance ? 'is-blurred' : ''}`}>{formatCompact(rentaVal)}</div>
+              <div className={`d1c-pocket-val d1c-blur-val ${hideBalances ? 'is-blurred' : ''}`}>{formatCompact(rentaVal)}</div>
             </div>
             <span className="d1c-bento-arrow" aria-hidden="true">›</span>
           </div>
         </button>
       </div>
 
-      {/* 4. Single calm alert card with micro-progress ring */}
+      {/* 4. Swipe-to-dismiss Smart Insight */}
+      <AnimatePresence>
+        {smartInsight && dismissedInsightKey !== smartInsight.key && (
+          <MotionDiv
+            key={smartInsight.key}
+            className="d1c-insight-card"
+            drag="x"
+            dragConstraints={{ left: -160, right: 160 }}
+            dragElastic={0.25}
+            dragSnapToOrigin
+            onDragEnd={(_e, info) => {
+              if (Math.abs(info.offset.x) > 85) {
+                haptic.tap()
+                setDismissedInsightKey(smartInsight.key)
+              }
+            }}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, x: 160, height: 0, marginBottom: 0, overflow: 'hidden' }}
+            transition={{ duration: 0.22 }}
+            style={{
+              width: '100%',
+              background: 'var(--c-surface)',
+              borderRadius: 16,
+              padding: '10px 14px',
+              boxShadow: 'var(--c-shadow)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              cursor: 'grab',
+              touchAction: 'pan-y',
+            }}
+          >
+            <span
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: 9999,
+                flexShrink: 0,
+                background: smartInsight.tone === 'fx' ? '#0284C7' : '#B8F200',
+              }}
+              aria-hidden="true"
+            />
+            <span
+              style={{
+                flex: 1,
+                minWidth: 0,
+                fontSize: 12.5,
+                fontWeight: 500,
+                color: 'var(--c-ink)',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              {smartInsight.text}
+            </span>
+            <span style={{ fontSize: 11, color: 'var(--txt-m)', flexShrink: 0 }}>
+              Desliza
+            </span>
+          </MotionDiv>
+        )}
+      </AnimatePresence>
+
+      {/* 4b. Single calm alert card with micro-progress ring */}
       {insight && (
         <button type="button" className="d1c-alert" onClick={() => navigate(insight.screen)}>
           <span
@@ -677,7 +951,7 @@ export default function D1Home() {
             <TxRow
               key={p.id}
               payment={p}
-              hideBalance={hideBalance}
+              hideBalance={hideBalances}
               onClick={() => {
                 setSelectedPayment(p.id)
                 navigate('I3')
@@ -691,7 +965,7 @@ export default function D1Home() {
       <div className="d1c-kpi-grid">
         <button type="button" className="d1c-kpi-card" onClick={() => navigate('I4')}>
           <div className="d1c-kpi-lbl">Ingresado YTD</div>
-          <div className={`d1c-kpi-val d1c-blur-val ${hideBalance ? 'is-blurred' : ''}`}>
+          <div className={`d1c-kpi-val d1c-blur-val ${hideBalances ? 'is-blurred' : ''}`}>
             {formatCompact(kpis?.ytd || 0)}
           </div>
           {monthTrend !== null && (
@@ -708,7 +982,7 @@ export default function D1Home() {
 
         <button type="button" className="d1c-kpi-card" onClick={() => navigate('D4')}>
           <div className="d1c-kpi-lbl">Reserva fiscal</div>
-          <div className={`d1c-kpi-val d1c-blur-val ${hideBalance ? 'is-blurred' : ''}`}>
+          <div className={`d1c-kpi-val d1c-blur-val ${hideBalances ? 'is-blurred' : ''}`}>
             {formatCompact(rentaVal + pilaVal)}
           </div>
           <div className="d1c-kpi-sub">Renta + PILA separados</div>
@@ -755,7 +1029,7 @@ export default function D1Home() {
             >
               <div className="d1c-quickmenu-head">
                 <span className="d1c-quickmenu-title">{isPila ? 'PILA' : 'Renta'}</span>
-                <span className={`d1c-quickmenu-val d1c-blur-val ${hideBalance ? 'is-blurred' : ''}`}>
+                <span className={`d1c-quickmenu-val d1c-blur-val ${hideBalances ? 'is-blurred' : ''}`}>
                   {formatExact(isPila ? pilaVal : rentaVal)}
                 </span>
               </div>
@@ -844,7 +1118,7 @@ export default function D1Home() {
                     <span className="d1c-sheet-pct">{meta.pctLabel}</span>
                   </div>
                 </div>
-                <div className={`d1c-sheet-amount d1c-blur-val ${hideBalance ? 'is-blurred' : ''}`}>
+                <div className={`d1c-sheet-amount d1c-blur-val ${hideBalances ? 'is-blurred' : ''}`}>
                   {formatExact(meta.amount)}
                 </div>
                 <p className="d1c-sheet-desc">{meta.desc}</p>

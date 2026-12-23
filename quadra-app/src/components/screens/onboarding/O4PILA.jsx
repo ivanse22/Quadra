@@ -1,5 +1,8 @@
 import { useState } from 'react'
+import { motion } from 'motion/react'
 import { useAppStore } from '../../../store/useAppStore'
+
+const MotionDiv = motion.div
 
 const OPTIONS = [
   { id: 'auto',   title: 'Quadra lo calcula solo',  desc: 'Cada pago que registres incluye tu reserva automática' },
@@ -50,15 +53,21 @@ export default function O4PILA() {
         </p>
 
         <div className="ob-options" role="radiogroup" aria-label="¿Cómo manejas salud y pensión?" style={{ marginTop: 4 }}>
-          {OPTIONS.map((opt) => {
+          {OPTIONS.map((opt, idx) => {
             const isSelected = selected === opt.id
             return (
-              <div key={opt.id}>
+              <MotionDiv
+                key={opt.id}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.22, delay: idx * 0.05, ease: [0.22, 1, 0.36, 1] }}
+              >
                 <button
                   type="button"
+                  role="radio"
+                  aria-checked={isSelected}
                   className={`ob-option q-opt-card ${isSelected ? 'selected is-selected' : ''}`}
                   onClick={() => setSelected(opt.id)}
-                  aria-pressed={isSelected}
                 >
                   <span
                     aria-hidden="true"
@@ -96,7 +105,7 @@ export default function O4PILA() {
                     Si ganas más de $1.750.905 al mes, cotizar es obligatorio. Quadra te recuerda.
                   </div>
                 )}
-              </div>
+              </MotionDiv>
             )
           })}
         </div>

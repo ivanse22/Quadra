@@ -1,20 +1,32 @@
 import { useMemo, useRef, useState } from 'react'
 import { useAppStore } from '../../../store/useAppStore'
-import { calcularPago } from '../../../lib/calculadoraFinanciera'
+import { CONSTANTES, calcularPago } from '../../../lib/calculadoraFinanciera'
 import { toSafeDate } from '../../../lib/dateUtils'
-import { formatExact } from '../../../lib/formatUtils'
+import { formatCompact, formatExact } from '../../../lib/formatUtils'
+import haptic from '../../../lib/haptics'
+import AnimatedNumber from '../../ui/AnimatedNumber'
 import DistributionBar from '../../ui/DistributionBar'
 import StatusCard from '../../ui/StatusCard'
 
 const PRESETS = [2000000, 4000000, 6000000, 10000000]
 
 export default function A6Proyectar() {
-  const { profile, setProfile, showToast, payments } = useAppStore()
+  const { profile, setProfile, showToast, payments, kpis } = useAppStore()
   const initialMonthly = profile.metaAnual ? Math.round(profile.metaAnual / 12) : 2000000
   const [monthly, setMonthly] = useState(initialMonthly)
+  const [monthsRemaining, setMonthsRemaining] = useState(() => Math.max(1, 12 - new Date().getMonth()))
   const [customMode, setCustomMode] = useState(!PRESETS.includes(initialMonthly))
   const [saved, setSaved] = useState(false)
   const customInputRef = useRef(null)
+  const lastHapticRef = useRef(0)
+
+  const triggerSelectionTick = () => {
+    const now = Date.now()
+    if (now - lastHapticRef.current >= 45) {
+      lastHapticRef.current = now
+      haptic.selection()
+    }
+  }
 
   // Motor único de cálculo (misma lógica legal que I2Registro y D2Entender)
   const calc = useMemo(() => {
@@ -96,14 +108,24 @@ export default function A6Proyectar() {
 
   const sliderValue = Math.min(20000000, Math.max(1000000, monthly || 1000000))
   const sliderPct = ((sliderValue - 1000000) / (20000000 - 1000000)) * 100
+  const monthsPct = ((monthsRemaining - 1) / (12 - 1)) * 100
+
+  const topeDian = CONSTANTES.UVT * CONSTANTES.UMBRAL_DECLARANTE_UVT
+  const currentYtd = kpis?.ytd || 0
+  const simulatedAdded = Math.max(0, Number(monthly) || 0) * monthsRemaining
+  const projectedTotalYtd = currentYtd + simulatedAdded
+  const currentDianPct = topeDian > 0 ? Math.min(100, Math.round((currentYtd / topeDian) * 100)) : 0
+  const projectedDianPct = topeDian > 0 ? Math.min(100, Math.round((projectedTotalYtd / topeDian) * 100)) : 0
+  const addedDianPct = Math.max(0, projectedDianPct - currentDianPct)
+  const dianStatusColor = projectedDianPct >= 100 ? '#EF4444' : projectedDianPct >= 75 ? '#F59E0B' : '#B8F200'
 
   return (
     <div className="q-body-inner">
       <div className="field">
-        <label htmlFor="a6-monthly-input" className="field-label">¿Cuánto esperas ganar por mes?</label>
-        <span className="field-sub">Estimación de tu ingreso bruto mensual</span>
+        <label htmlFor="a6-monthly-input" className="field-label">Simulador "¿Qué pasa si…?"</label>
+        <span className="field-sub">Ajusta un nuevo contrato o ingreso mensual y los meses restantes</span>
 
-        {/* ── Smooth Range Slider ($1M – $20M, step 500k) ── */}
+        {/* ── Smooth Range Sliders (Ingreso mensual + Meses restantes) ── */}
         <div
           className="card"
           style={{
@@ -111,48 +133,92 @@ export default function A6Proyectar() {
             padding: '14px 16px',
             display: 'flex',
             flexDirection: 'column',
-            gap: 10,
+            gap: 12,
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-            <label htmlFor="a6-monthly-slider" style={{ fontSize: 12, fontWeight: 600, color: 'var(--txt-m)' }}>
-              Ajuste rápido
-            </label>
-            <span
-              style={{
-                fontFamily: 'var(--q-font)',
-                fontSize: 16,
-                fontWeight: 700,
-                color: 'var(--txt)',
-                fontVariantNumeric: 'tabular-nums',
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+              <label htmlFor="a6-monthly-slider" style={{ fontSize: 12, fontWeight: 600, color: 'var(--txt-m)' }}>
+                Nuevo contrato / ingreso mensual
+              </label>
+              <span
+                style={{
+                  fontFamily: 'var(--q-font)',
+                  fontSize: 16,
+                  fontWeight: 700,
+                  color: 'var(--txt)',
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                {formatExact(monthly)}
+              </span>
+            </div>
+            <input
+              id="a6-monthly-slider"
+              type="range"
+              className="d2-sim-slider"
+              min={1000000}
+              max={20000000}
+              step={500000}
+              value={sliderValue}
+              onChange={(e) => {
+                const nextVal = Number(e.target.value)
+                triggerSelectionTick()
+                setMonthly(nextVal)
+                setCustomMode(!PRESETS.includes(nextVal))
+                setSaved(false)
               }}
-            >
-              {formatExact(monthly)}
-            </span>
+              aria-label="Nuevo contrato o ingreso mensual"
+              style={{
+                background: `linear-gradient(to right, #B8F200 0%, #B8F200 ${sliderPct}%, var(--surf-2) ${sliderPct}%, var(--surf-2) 100%)`,
+              }}
+            />
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--txt-m)', fontVariantNumeric: 'tabular-nums' }}>
+              <span>$1M</span>
+              <span>$10.5M</span>
+              <span>$20M</span>
+            </div>
           </div>
-          <input
-            id="a6-monthly-slider"
-            type="range"
-            className="d2-sim-slider"
-            min={1000000}
-            max={20000000}
-            step={500000}
-            value={sliderValue}
-            onChange={(e) => {
-              const nextVal = Number(e.target.value)
-              setMonthly(nextVal)
-              setCustomMode(!PRESETS.includes(nextVal))
-              setSaved(false)
-            }}
-            aria-label="Ingreso mensual esperado"
-            style={{
-              background: `linear-gradient(to right, #B8F200 0%, #B8F200 ${sliderPct}%, var(--surf-2) ${sliderPct}%, var(--surf-2) 100%)`,
-            }}
-          />
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--txt-m)', fontVariantNumeric: 'tabular-nums' }}>
-            <span>$1M</span>
-            <span>$10.5M</span>
-            <span>$20M</span>
+
+          <div style={{ borderTop: '1px solid var(--border)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+              <label htmlFor="a6-months-slider" style={{ fontSize: 12, fontWeight: 600, color: 'var(--txt-m)' }}>
+                Meses restantes
+              </label>
+              <span
+                style={{
+                  fontFamily: 'var(--q-font)',
+                  fontSize: 15,
+                  fontWeight: 700,
+                  color: 'var(--txt)',
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                {monthsRemaining} {monthsRemaining === 1 ? 'mes' : 'meses'}
+              </span>
+            </div>
+            <input
+              id="a6-months-slider"
+              type="range"
+              className="d2-sim-slider"
+              min={1}
+              max={12}
+              step={1}
+              value={monthsRemaining}
+              onChange={(e) => {
+                triggerSelectionTick()
+                setMonthsRemaining(Number(e.target.value))
+              }}
+              aria-label="Meses restantes del año"
+              style={{
+                background: `linear-gradient(to right, #B8F200 0%, #B8F200 ${monthsPct}%, var(--surf-2) ${monthsPct}%, var(--surf-2) 100%)`,
+              }}
+            />
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--txt-m)', fontVariantNumeric: 'tabular-nums' }}>
+              <span>1 mes</span>
+              <span>6 meses</span>
+              <span>12 meses</span>
+            </div>
           </div>
         </div>
 
@@ -244,7 +310,7 @@ export default function A6Proyectar() {
                   fontVariantNumeric: 'tabular-nums',
                 }}
               >
-                {formatExact(disposable)}
+                <AnimatedNumber value={disposable} format={formatExact} />
               </div>
               <span
                 style={{
@@ -271,16 +337,103 @@ export default function A6Proyectar() {
             <div>
               <div className="tx-drow" style={{ borderColor: 'rgba(255, 255, 255, 0.10)' }}>
                 <span className="tx-drow-l" style={{ color: 'rgba(255, 255, 255, 0.68)' }}>PILA</span>
-                <span className="tx-drow-v" style={{ color: '#FBBF24' }}>−{formatExact(calc.pila)}</span>
+                <span className="tx-drow-v" style={{ color: '#FBBF24' }}>
+                  −<AnimatedNumber value={calc.pila} format={formatExact} />
+                </span>
               </div>
               <div className="tx-drow" style={{ borderColor: 'rgba(255, 255, 255, 0.10)' }}>
                 <span className="tx-drow-l" style={{ color: 'rgba(255, 255, 255, 0.68)' }}>Retención ({retPct}%)</span>
-                <span className="tx-drow-v" style={{ color: '#F87171' }}>−{formatExact(calc.retencion)}</span>
+                <span className="tx-drow-v" style={{ color: '#F87171' }}>
+                  −<AnimatedNumber value={calc.retencion} format={formatExact} />
+                </span>
               </div>
               <div className="tx-drow" style={{ borderBottom: 'none' }}>
                 <span className="tx-drow-l" style={{ color: 'rgba(255, 255, 255, 0.68)' }}>Reserva renta</span>
-                <span className="tx-drow-v" style={{ color: 'rgba(255, 255, 255, 0.88)' }}>−{formatExact(calc.reserva)}</span>
+                <span className="tx-drow-v" style={{ color: 'rgba(255, 255, 255, 0.88)' }}>
+                  −<AnimatedNumber value={calc.reserva} format={formatExact} />
+                </span>
               </div>
+            </div>
+          </div>
+
+          {/* ── Live Tope DIAN (1.400 UVT) Simulator Needle ── */}
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <div>
+                <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--txt-m)' }}>
+                  Impacto Tope DIAN
+                </div>
+                <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--txt)', marginTop: 2 }}>
+                  Tope DIAN (1.400 UVT · {formatCompact(topeDian)})
+                </div>
+              </div>
+              <span
+                style={{
+                  padding: '4px 10px',
+                  borderRadius: 9999,
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  fontVariantNumeric: 'tabular-nums',
+                  background: projectedDianPct >= 100
+                    ? 'var(--fin-deduct-dim)'
+                    : projectedDianPct >= 75
+                      ? 'var(--fin-reserve-dim)'
+                      : 'rgba(184, 242, 0, 0.22)',
+                  color: projectedDianPct >= 100
+                    ? 'var(--fin-deduct)'
+                    : projectedDianPct >= 75
+                      ? 'var(--fin-reserve)'
+                      : 'var(--txt)',
+                }}
+              >
+                {projectedDianPct}%
+              </span>
+            </div>
+
+            <div
+              role="progressbar"
+              aria-valuenow={projectedDianPct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="Progreso simulado hacia el tope DIAN de 1.400 UVT"
+              style={{
+                width: '100%',
+                height: 9,
+                borderRadius: 9999,
+                background: 'var(--surf-2)',
+                overflow: 'hidden',
+                display: 'flex',
+              }}
+            >
+              {currentDianPct > 0 && (
+                <div
+                  style={{
+                    width: `${currentDianPct}%`,
+                    height: '100%',
+                    background: 'var(--txt-m)',
+                    transition: 'width 260ms ease',
+                  }}
+                />
+              )}
+              {addedDianPct > 0 && (
+                <div
+                  style={{
+                    width: `${addedDianPct}%`,
+                    height: '100%',
+                    background: dianStatusColor,
+                    transition: 'width 260ms ease, background-color 260ms ease',
+                  }}
+                />
+              )}
+            </div>
+
+            <div style={{ fontSize: 12.5, color: 'var(--txt-2)', lineHeight: 1.4, fontVariantNumeric: 'tabular-nums' }}>
+              Con {monthsRemaining} {monthsRemaining === 1 ? 'mes' : 'meses'} más sumarías{' '}
+              <strong style={{ color: 'var(--txt)' }}>{formatCompact(simulatedAdded)}</strong> (total{' '}
+              <strong style={{ color: 'var(--txt)' }}>{formatCompact(projectedTotalYtd)}</strong>):{' '}
+              {projectedTotalYtd >= topeDian
+                ? 'superarías el umbral para declarar renta.'
+                : `quedarías a ${formatCompact(topeDian - projectedTotalYtd)} del umbral.`}
             </div>
           </div>
 
@@ -307,19 +460,27 @@ export default function A6Proyectar() {
           )}
 
           <div className="card">
-            <div className="card-title" style={{ marginBottom: 8 }}>Proyección anual</div>
+            <div className="card-title" style={{ marginBottom: 8 }}>
+              Proyección ({monthsRemaining} {monthsRemaining === 1 ? 'mes' : 'meses'})
+            </div>
             <div>
               <div className="tx-drow">
-                <span className="tx-drow-l">12 meses bruto</span>
-                <span className="tx-drow-v">{formatExact(monthly * 12)}</span>
+                <span className="tx-drow-l">{monthsRemaining} {monthsRemaining === 1 ? 'mes' : 'meses'} bruto</span>
+                <span className="tx-drow-v">
+                  <AnimatedNumber value={monthly * monthsRemaining} format={formatExact} />
+                </span>
               </div>
               <div className="tx-drow">
-                <span className="tx-drow-l">12 meses disponible</span>
-                <span className="tx-drow-v" style={{ color: 'var(--fin-income)' }}>{formatExact(disposable * 12)}</span>
+                <span className="tx-drow-l">{monthsRemaining} {monthsRemaining === 1 ? 'mes' : 'meses'} disponible</span>
+                <span className="tx-drow-v" style={{ color: 'var(--fin-income)' }}>
+                  <AnimatedNumber value={disposable * monthsRemaining} format={formatExact} />
+                </span>
               </div>
               <div className="tx-drow">
                 <span className="tx-drow-l">Reserva declaración</span>
-                <span className="tx-drow-v" style={{ color: 'var(--txt-2)' }}>{formatExact(calc.reserva * 12)}</span>
+                <span className="tx-drow-v" style={{ color: 'var(--txt-2)' }}>
+                  <AnimatedNumber value={calc.reserva * monthsRemaining} format={formatExact} />
+                </span>
               </div>
             </div>
           </div>

@@ -354,6 +354,10 @@ export const useAppStore = create(
       selectedPaymentId: null,
       setSelectedPayment: (id) => set({ selectedPaymentId: id }),
 
+      hideBalances: false,
+      toggleHideBalances: () => set((s) => ({ hideBalances: !s.hideBalances })),
+      setHideBalances: (val) => set({ hideBalances: Boolean(val) }),
+
       // ── Supabase data load / clear ───────────────────────────────
       loadUserData: async (userId) => {
         // Profile

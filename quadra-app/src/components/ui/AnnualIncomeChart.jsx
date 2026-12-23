@@ -5,6 +5,7 @@ import { useCountUp } from '../../lib/useCountUp'
 import haptic from '../../lib/haptics'
 
 const MotionDiv = motion.div
+const MotionSpan = motion.span
 
 const MONTHS_LONG = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -70,26 +71,41 @@ export default function AnnualIncomeChart({
 
   const plotRef = useRef(null)
 
-  const netByMonth = useMemo(() => {
-    const totals = Array(12).fill(0)
+  const { netByMonth, obligationsByMonth, countByMonth } = useMemo(() => {
+    const net = Array(12).fill(0)
+    const obligations = Array(12).fill(0)
+    const counts = Array(12).fill(0)
     payments
       .filter((p) => p.type !== 'pila' && p.type !== 'renta' && p.date)
       .forEach((p) => {
         const d = new Date(`${p.date}T12:00:00`)
-        if (d.getFullYear() === currentYear) {
-          totals[d.getMonth()] += p.disponible ?? p.gross ?? 0
+        if (!Number.isNaN(d.getTime()) && d.getFullYear() === currentYear) {
+          const monthIdx = d.getMonth()
+          net[monthIdx] += p.disponible ?? p.gross ?? 0
+          obligations[monthIdx] += (p.pila || 0) + (p.renta || p.reserva || 0) + (p.retencion || 0)
+          counts[monthIdx] += 1
         }
       })
-    return totals
+    return { netByMonth: net, obligationsByMonth: obligations, countByMonth: counts }
   }, [payments, currentYear])
 
   const series = useMemo(() => {
     return monthlyData.map((m, i) => ({
       ...m,
       index: i,
-      value: metric === 'gross' ? m.amount : (m.projected ? 0 : netByMonth[i]),
+      count: countByMonth[i],
+      net: m.projected ? 0 : netByMonth[i],
+      obligations: m.projected ? 0 : obligationsByMonth[i],
+      value:
+        metric === 'gross'
+          ? m.amount
+          : m.projected
+            ? 0
+            : metric === 'obligations'
+              ? obligationsByMonth[i]
+              : netByMonth[i],
     }))
-  }, [monthlyData, metric, netByMonth])
+  }, [monthlyData, metric, netByMonth, obligationsByMonth, countByMonth])
 
   const maxVal = useMemo(() => Math.max(...series.map((s) => s.value), 1), [series])
 
@@ -183,7 +199,11 @@ export default function AnnualIncomeChart({
       <div className="ych-top">
         <div>
           <div className="card-title">
-            {metric === 'gross' ? 'Ingresos brutos por mes' : 'Disponible neto por mes'}
+            {metric === 'gross'
+              ? 'Ingresos brutos por mes'
+              : metric === 'obligations'
+                ? 'Obligaciones por mes'
+                : 'Disponible neto por mes'}
           </div>
           <div className="year-chart-sub">Comparativo {currentYear}</div>
         </div>
@@ -191,11 +211,31 @@ export default function AnnualIncomeChart({
           <button
             type="button"
             className={`ych-mode-btn${chartMode === 'bars' ? ' is-active' : ''}`}
-            onClick={() => setChartMode('bars')}
+            style={{ position: 'relative', background: 'transparent', boxShadow: 'none' }}
+            onClick={() => {
+              if (chartMode !== 'bars') {
+                haptic.selection()
+                setChartMode('bars')
+              }
+            }}
             aria-pressed={chartMode === 'bars'}
             aria-label="Vista de barras"
           >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+            {chartMode === 'bars' && (
+              <MotionSpan
+                layoutId="ych-mode-pill"
+                transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  borderRadius: 9,
+                  background: 'var(--card, #FFFFFF)',
+                  boxShadow: '0 2px 6px rgba(11, 15, 20, 0.08)',
+                  zIndex: 0,
+                }}
+              />
+            )}
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" style={{ position: 'relative', zIndex: 1 }}>
               <line x1="6" y1="20" x2="6" y2="12" />
               <line x1="12" y1="20" x2="12" y2="5" />
               <line x1="18" y1="20" x2="18" y2="9" />
@@ -204,25 +244,56 @@ export default function AnnualIncomeChart({
           <button
             type="button"
             className={`ych-mode-btn${chartMode === 'trend' ? ' is-active' : ''}`}
-            onClick={() => setChartMode('trend')}
+            style={{ position: 'relative', background: 'transparent', boxShadow: 'none' }}
+            onClick={() => {
+              if (chartMode !== 'trend') {
+                haptic.selection()
+                setChartMode('trend')
+              }
+            }}
             aria-pressed={chartMode === 'trend'}
             aria-label="Vista de tendencia"
           >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            {chartMode === 'trend' && (
+              <MotionSpan
+                layoutId="ych-mode-pill"
+                transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  borderRadius: 9,
+                  background: 'var(--card, #FFFFFF)',
+                  boxShadow: '0 2px 6px rgba(11, 15, 20, 0.08)',
+                  zIndex: 0,
+                }}
+              />
+            )}
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ position: 'relative', zIndex: 1 }}>
               <polyline points="3 17 9 11 13 15 21 7" />
             </svg>
           </button>
         </div>
       </div>
 
-      {/* Metric switch: Bruto / Disponible */}
-      <div className="seg-ctrl ych-metric-seg" role="tablist" aria-label="Métrica del gráfico">
+      {/* Metric switch: Bruto / Disponible / Obligaciones */}
+      <div
+        className="seg-ctrl ych-metric-seg"
+        role="tablist"
+        aria-label="Métrica del gráfico"
+        style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}
+      >
         <button
           type="button"
           role="tab"
           aria-selected={metric === 'gross'}
           className={`seg-btn${metric === 'gross' ? ' active' : ''}`}
-          onClick={() => setMetric('gross')}
+          style={{ padding: '5px 8px', fontSize: 11 }}
+          onClick={() => {
+            if (metric !== 'gross') {
+              haptic.selection()
+              setMetric('gross')
+            }
+          }}
         >
           Bruto
         </button>
@@ -231,9 +302,30 @@ export default function AnnualIncomeChart({
           role="tab"
           aria-selected={metric === 'net'}
           className={`seg-btn${metric === 'net' ? ' active' : ''}`}
-          onClick={() => setMetric('net')}
+          style={{ padding: '5px 8px', fontSize: 11 }}
+          onClick={() => {
+            if (metric !== 'net') {
+              haptic.selection()
+              setMetric('net')
+            }
+          }}
         >
           Disponible
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={metric === 'obligations'}
+          className={`seg-btn${metric === 'obligations' ? ' active' : ''}`}
+          style={{ padding: '5px 8px', fontSize: 11 }}
+          onClick={() => {
+            if (metric !== 'obligations') {
+              haptic.selection()
+              setMetric('obligations')
+            }
+          }}
+        >
+          Obligaciones
         </button>
       </div>
 
@@ -258,7 +350,10 @@ export default function AnnualIncomeChart({
           <button
             type="button"
             className="ych-detail-btn"
-            onClick={() => onOpenMonth(selected.index)}
+            onClick={() => {
+              haptic.tap()
+              onOpenMonth?.(selected.index)
+            }}
           >
             Ver mes →
           </button>
@@ -344,7 +439,7 @@ export default function AnnualIncomeChart({
               const isProjEmpty = m.projected && m.value === 0
               return (
                 <button
-                  key={`${metric}-${i}`}
+                  key={i}
                   type="button"
                   className={[
                     'bar-col',
@@ -364,10 +459,18 @@ export default function AnnualIncomeChart({
                     {isSelected && m.value > 0 ? formatCompact(m.value) : ''}
                   </div>
                   <div className="bar-track">
-                    <div
+                    <MotionDiv
                       className="bar-fill ych-bar-fill"
+                      initial={{ scaleY: 0 }}
+                      animate={{ scaleY: 1, height: `${percent}%` }}
+                      transition={{
+                        scaleY: { type: 'spring', stiffness: 360, damping: 28, delay: i * 0.025 },
+                        height: { type: 'spring', stiffness: 320, damping: 30 },
+                      }}
                       style={{
-                        height: `${percent}%`,
+                        transformOrigin: 'bottom',
+                        animation: 'none',
+                        transition: 'opacity 0.2s ease, background 0.2s ease, box-shadow 0.2s ease',
                         ...(m.value > 0 && !isSelected
                           ? { opacity: 1, boxShadow: 'inset 0 0 0 1px rgba(128, 138, 152, 0.28)' }
                           : {}),
@@ -446,6 +549,78 @@ export default function AnnualIncomeChart({
           </div>
         )}
       </div>
+
+      {/* Interactive Month Detail Strip */}
+      <AnimatePresence mode="wait">
+        {selected && (
+          <MotionDiv
+            key={`footer-${selected.index}-${metric}`}
+            className="ych-footer"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            style={{
+              marginTop: 14,
+              padding: '12px 14px',
+              borderRadius: 14,
+              border: '1px solid var(--border, rgba(128, 138, 152, 0.18))',
+              background: 'var(--bg-subtle, rgba(128, 138, 152, 0.06))',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+            }}
+          >
+            <div style={{ minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 12, fontWeight: 600, color: 'var(--txt-m, #586272)' }}>
+                <span>{MONTHS_LONG[selected.index]} {currentYear}</span>
+                <span>·</span>
+                <span>
+                  {selected.count > 0
+                    ? `${selected.count} ${selected.count === 1 ? 'pago' : 'pagos'}`
+                    : 'Sin movimientos'}
+                </span>
+              </div>
+              <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--txt, #0B0F14)', fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>
+                {selected.value > 0 ? formatExact(selected.value) : formatExact(0)}
+              </div>
+              {selected.value > 0 && (
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    marginTop: 6,
+                    padding: '3px 8px',
+                    borderRadius: 9999,
+                    background: 'var(--card, rgba(255, 255, 255, 0.72))',
+                    border: '1px solid var(--border, rgba(128, 138, 152, 0.18))',
+                    fontSize: 11,
+                    fontWeight: 600,
+                    fontVariantNumeric: 'tabular-nums',
+                    color: 'var(--txt-2, #586272)',
+                  }}
+                >
+                  <span>Libre: {formatCompact(selected.net)}</span>
+                  <span style={{ opacity: 0.45 }}>/</span>
+                  <span>Oblig.: {formatCompact(selected.obligations)}</span>
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              className="ych-detail-btn"
+              onClick={() => {
+                haptic.tap()
+                onOpenMonth?.(selectedIdx)
+              }}
+            >
+              Ver mes →
+            </button>
+          </MotionDiv>
+        )}
+      </AnimatePresence>
 
       {/* Legend */}
       <div className="year-chart-legend" style={{ marginTop: 16 }}>

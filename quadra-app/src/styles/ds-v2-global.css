@@ -1001,11 +1001,11 @@ select.q-input {
 [data-theme="dark"] .ob-option.selected {
   border-color: #B8F200 !important;
 }
-.ob-screen {
+.ob-screen:not(.ob-welcome-volt) {
   background: #F2F4F7 !important;
   padding: 16px 18px 32px !important;
 }
-[data-theme="dark"] .ob-screen {
+[data-theme="dark"] .ob-screen:not(.ob-welcome-volt) {
   background: #080A0D !important;
 }
 

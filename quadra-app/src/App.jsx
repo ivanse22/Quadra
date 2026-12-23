@@ -542,7 +542,7 @@ export default function App() {
         </>
       )}
 
-      {showInstallBanner && (
+      {showInstallBanner && !NAV_HIDDEN_ON.includes(currentScreen) && (
         <InstallBanner onInstall={handleInstall} onDismiss={handleDismissBanner} />
       )}
       {notifDrawerOpen && <NotificationDrawer />}

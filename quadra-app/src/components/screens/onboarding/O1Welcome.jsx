@@ -6,7 +6,7 @@ export default function O1Welcome() {
 
   return (
     <div
-      className="ob-screen"
+      className="ob-screen ob-welcome-volt"
       style={{
         minHeight: '100%',
         background: 'var(--volt)',

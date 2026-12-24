@@ -1,5 +1,8 @@
+import { AnimatePresence, motion } from 'motion/react'
 import { useAppStore } from '../../../store/useAppStore'
 import Switch from '../../ui/Switch'
+
+const MotionSpan = motion.span
 
 const ALERT_DEFS = [
   { key: 'pila', title: 'Recordatorio PILA', desc: 'Aviso antes del vencimiento mensual de salud y pensión' },
@@ -9,8 +12,14 @@ const ALERT_DEFS = [
   { key: 'vencimientos', title: 'Alertas de vencimientos', desc: 'Avisos generales sobre fechas importantes de la DIAN' },
 ]
 
+const LEAD_OPTIONS = [
+  { label: '5 días', value: 5 },
+  { label: '2 días', value: 2 },
+  { label: 'Mismo día', value: 0 },
+]
+
 export default function C2Alertas() {
-  const { alerts, toggleAlert } = useAppStore()
+  const { alerts, toggleAlert, alertLeadDays, setAlertLeadDay } = useAppStore()
   const activeCount = ALERT_DEFS.filter((a) => Boolean(alerts?.[a.key])).length
 
   return (
@@ -28,7 +37,21 @@ export default function C2Alertas() {
             lineHeight: 1.15,
           }}
         >
-          {activeCount} de {ALERT_DEFS.length} alertas activas
+          <span style={{ position: 'relative', display: 'inline-block' }}>
+            <AnimatePresence mode="popLayout" initial={false}>
+              <MotionSpan
+                key={activeCount}
+                initial={{ opacity: 0, y: 6, scale: 0.9 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -6, scale: 0.9 }}
+                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                style={{ display: 'inline-block' }}
+              >
+                {activeCount}
+              </MotionSpan>
+            </AnimatePresence>
+          </span>{' '}
+          de {ALERT_DEFS.length} alertas activas
         </div>
         <div className="hero-sub" style={{ marginTop: 6 }}>
           Recordatorios dentro de Quadra sobre tus fechas PILA, declaración y movimientos.
@@ -70,11 +93,8 @@ export default function C2Alertas() {
         {ALERT_DEFS.map((alert, i) => {
           const isOn = Boolean(alerts?.[alert.key])
           return (
-            <button
+            <div
               key={alert.key}
-              type="button"
-              role="switch"
-              aria-checked={isOn}
               className="tx-row"
               onClick={() => toggleAlert(alert.key)}
               style={{
@@ -86,6 +106,7 @@ export default function C2Alertas() {
                 padding: '16px 18px',
                 gap: 14,
                 position: 'relative',
+                cursor: 'pointer',
               }}
             >
               <div style={{ flex: 1, minWidth: 0 }}>
@@ -100,8 +121,48 @@ export default function C2Alertas() {
                 >
                   {alert.desc}
                 </div>
+                {(alert.key === 'pila' || alert.key === 'renta') && isOn && (
+                  <div
+                    role="group"
+                    aria-label={`Anticipación para ${alert.title}`}
+                    onClick={(e) => e.stopPropagation()}
+                    style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}
+                  >
+                    {LEAD_OPTIONS.map((opt) => {
+                      const currentLead = alertLeadDays?.[alert.key] ?? (alert.key === 'pila' ? 3 : 7)
+                      const selected = currentLead === opt.value
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          className="t-btn-press"
+                          aria-pressed={selected}
+                          onClick={() => setAlertLeadDay(alert.key, opt.value)}
+                          style={{
+                            padding: '4px 10px',
+                            borderRadius: 9999,
+                            border: selected ? '1px solid var(--txt)' : '1px solid var(--border)',
+                            background: selected ? 'var(--txt)' : 'var(--surf-1)',
+                            color: selected ? 'var(--txt-inv)' : 'var(--txt-2)',
+                            fontSize: 11.5,
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {opt.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
               </div>
-              <Switch checked={isOn} />
+              <div onClick={(e) => e.stopPropagation()} style={{ display: 'inline-flex', flexShrink: 0 }}>
+                <Switch
+                  checked={isOn}
+                  onChange={() => toggleAlert(alert.key)}
+                  ariaLabel={alert.title}
+                />
+              </div>
               {i < ALERT_DEFS.length - 1 && (
                 <div
                   aria-hidden="true"
@@ -115,7 +176,7 @@ export default function C2Alertas() {
                   }}
                 />
               )}
-            </button>
+            </div>
           )
         })}
       </div>

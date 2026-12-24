@@ -30,35 +30,44 @@ const ACCOUNT_STYLES = {
 }
 
 export default function C3CuentasConectadas() {
-  const { navigate, switchTab, payments, profile, alerts } = useAppStore()
+  const { navigate, switchTab, payments, profile, alerts, connectedAccounts, removeConnectedAccount, showToast } = useAppStore()
 
   const accounts = useMemo(() => {
     const accountMap = new Map()
+    ;(connectedAccounts || []).forEach((acc) => {
+      accountMap.set(acc.id, {
+        ...acc,
+        isManual: true,
+      })
+    })
     payments.forEach((payment) => {
-      if (payment.currency && payment.currency !== 'COP') {
+      if (payment.currency && payment.currency !== 'COP' && !accountMap.has('wise')) {
         accountMap.set('wise', {
           id: 'wise',
           name: 'Wise',
           type: `Cuenta ${payment.currency} · pagos internacionales`,
+          isManual: false,
         })
       }
-      if (payment.method === 'Transferencia') {
+      if (payment.method === 'Transferencia' && !accountMap.has('bank')) {
         accountMap.set('bank', {
           id: 'bank',
           name: 'Cuenta bancaria',
           type: 'Transferencias en COP registradas',
+          isManual: false,
         })
       }
-      if (payment.method === 'PSE' || payment.type === 'pila') {
+      if ((payment.method === 'PSE' || payment.type === 'pila') && !accountMap.has('pse')) {
         accountMap.set('pse', {
           id: 'pse',
           name: 'PSE',
           type: 'Usada para pagos de PILA',
+          isManual: false,
         })
       }
     })
     return [...accountMap.values()]
-  }, [payments])
+  }, [payments, connectedAccounts])
 
   const activeAlerts = Object.values(alerts || {}).filter(Boolean).length
   const totalAlerts = Object.keys(alerts || {}).length || 5
@@ -144,7 +153,7 @@ export default function C3CuentasConectadas() {
                   <div className="tx-name compact-row-name">{acc.name}</div>
                   <div className="tx-sub compact-row-sub">{acc.type}</div>
                 </div>
-                <div className="compact-row-side">
+                <div className="compact-row-side" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
                   <span
                     style={{
                       display: 'inline-flex',
@@ -154,13 +163,34 @@ export default function C3CuentasConectadas() {
                       borderRadius: 9999,
                       fontSize: 'var(--type-meta)',
                       fontWeight: 600,
-                      background: 'var(--fin-income-dim)',
-                      border: '1px solid var(--fin-income-border)',
-                      color: 'var(--fin-income)',
+                      background: acc.isManual ? 'var(--fin-income-dim)' : 'var(--surf-2)',
+                      border: acc.isManual ? '1px solid var(--fin-income-border)' : '1px solid var(--border)',
+                      color: acc.isManual ? 'var(--fin-income)' : 'var(--txt-2)',
                     }}
                   >
-                    Conectada
+                    {acc.isManual ? 'Conectada' : 'Detectada en registros'}
                   </span>
+                  {acc.isManual && (
+                    <button
+                      type="button"
+                      className="t-btn-press"
+                      onClick={() => {
+                        removeConnectedAccount(acc.id)
+                        showToast({ type: 'info', message: `${acc.name} desconectada` })
+                      }}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        padding: 0,
+                        fontSize: 11,
+                        fontWeight: 600,
+                        color: 'var(--fin-deduct)',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Desconectar
+                    </button>
+                  )}
                 </div>
                 {i < accounts.length - 1 && (
                   <div

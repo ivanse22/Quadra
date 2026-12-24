@@ -5,18 +5,25 @@ import StatusCard from '../../ui/StatusCard'
 const STEPS = ['Iniciando conexión segura...', 'Autenticando con el banco...', '¡Cuenta conectada!']
 
 export default function C4Conectando() {
-  const { navigate, goBack, showToast } = useAppStore()
+  const { navigate, goBack, showToast, addConnectedAccount } = useAppStore()
   const [step, setStep] = useState(0)
 
   useEffect(() => {
     const t1 = setTimeout(() => setStep(1), 1200)
-    const t2 = setTimeout(() => setStep(2), 2800)
+    const t2 = setTimeout(() => {
+      setStep(2)
+      addConnectedAccount({
+        id: 'bancolombia',
+        name: 'Bancolombia',
+        type: 'Cuenta bancaria · sincronizada',
+      })
+    }, 2800)
     const t3 = setTimeout(() => {
       showToast({ type: 'success', message: 'Cuenta conectada exitosamente' })
       navigate('C3')
     }, 4200)
     return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3) }
-  }, [navigate, showToast])
+  }, [navigate, showToast, addConnectedAccount])
 
   return (
     <div className="q-body-inner" style={{ justifyContent: 'center', minHeight: '100%' }}>

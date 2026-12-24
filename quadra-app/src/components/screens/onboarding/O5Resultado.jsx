@@ -17,7 +17,7 @@ const CONNECT_OPTIONS = [
 ]
 
 export default function O5Resultado() {
-  const { switchTab, navigate, profile, session } = useAppStore()
+  const { switchTab, navigate, profile, session, setPaymentDraft } = useAppStore()
   const [connectChoice, setConnectChoice] = useState(null)
 
   const firstName = (profile.name || 'tú').split(' ')[0]
@@ -60,6 +60,11 @@ export default function O5Resultado() {
 
   const handleConnect = async () => {
     await saveProfile()
+    if (connectChoice === 'wise') {
+      setPaymentDraft({ currency: 'USD', method: 'Wise' })
+    } else if (connectChoice === 'bancolombia' || connectChoice === 'nequi') {
+      setPaymentDraft({ currency: 'COP', method: 'Transferencia' })
+    }
     if (connectChoice === 'later' || !connectChoice) {
       navigate('I2')
     } else {

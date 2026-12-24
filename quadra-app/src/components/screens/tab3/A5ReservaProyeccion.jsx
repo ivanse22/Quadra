@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { useAppStore } from '../../../store/useAppStore'
-import { formatExact } from '../../../lib/formatUtils'
+import { formatCompact, formatExact } from '../../../lib/formatUtils'
+import haptic from '../../../lib/haptics'
 import DistributionBar from '../../ui/DistributionBar'
 import StatusCard from '../../ui/StatusCard'
 
@@ -7,6 +9,7 @@ const MONTH_LABELS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'S
 
 export default function A5ReservaProyeccion() {
   const { navigate, payments, kpis } = useAppStore()
+  const [extraMonthly, setExtraMonthly] = useState(0)
   const currentYear = new Date().getFullYear()
   const startMonth = new Date().getMonth() + 1
   const reserveBase = Math.max(0, kpis?.reservadoRenta || 0)
@@ -18,12 +21,13 @@ export default function A5ReservaProyeccion() {
     ? reservePayments.reduce((sum, payment) => sum + (payment.reserva || 0), 0) / reservePayments.length
     : 0
   const monthlyReserve = Math.max(Math.round(averageReserve), 0)
+  const effectiveMonthly = monthlyReserve + extraMonthly
 
   const projectionRows = Array.from({ length: Math.max(0, 8 - startMonth) }, (_, index) => {
     const monthIndex = startMonth + index
     return {
       label: `${MONTH_LABELS[monthIndex]} ${currentYear}`,
-      amount: monthlyReserve,
+      amount: effectiveMonthly,
     }
   }).slice(0, 4)
 
@@ -68,8 +72,8 @@ export default function A5ReservaProyeccion() {
         <div className="hero-eye">Proyección reserva declaración</div>
         <div className="hero-amount">{formatExact(projectedTotal)}</div>
         <div className="hero-sub">
-          {projectionRows.length > 0 && monthlyReserve > 0
-            ? `Estimado para ${projectionRows[projectionRows.length - 1].label} · ritmo de ${formatExact(monthlyReserve)}/mes`
+          {projectionRows.length > 0 && effectiveMonthly > 0
+            ? `Estimado para ${projectionRows[projectionRows.length - 1].label} · ritmo de ${formatExact(effectiveMonthly)}/mes`
             : projectionRows.length > 0
               ? `Saldo actual estimado hasta ${projectionRows[projectionRows.length - 1].label}`
               : 'Ya tienes cubierta la proyección principal de este año'}
@@ -85,6 +89,58 @@ export default function A5ReservaProyeccion() {
             />
           </div>
         )}
+      </div>
+
+      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <span className="card-title" style={{ margin: 0 }}>Aporte extra mensual</span>
+          <strong style={{ fontSize: 14, color: 'var(--txt)', fontVariantNumeric: 'tabular-nums' }}>
+            +{formatExact(extraMonthly)}
+          </strong>
+        </div>
+        <input
+          type="range"
+          className="d2-sim-slider"
+          min={0}
+          max={2000000}
+          step={50000}
+          value={extraMonthly}
+          onChange={(e) => {
+            haptic.selection()
+            setExtraMonthly(Number(e.target.value))
+          }}
+          aria-label="Aporte extra mensual"
+          style={{
+            background: `linear-gradient(to right, #B8F200 0%, #B8F200 ${(extraMonthly / 2000000) * 100}%, var(--surf-2) ${(extraMonthly / 2000000) * 100}%, var(--surf-2) 100%)`,
+          }}
+        />
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={extraMonthly <= 0}
+            onClick={() => {
+              haptic.selection()
+              setExtraMonthly((v) => Math.max(0, v - 100000))
+            }}
+          >
+            −$100k
+          </button>
+          <span style={{ fontSize: 11.5, color: 'var(--txt-m)', fontVariantNumeric: 'tabular-nums' }}>
+            Base {formatCompact(monthlyReserve)} + extra {formatCompact(extraMonthly)}
+          </span>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={extraMonthly >= 2000000}
+            onClick={() => {
+              haptic.selection()
+              setExtraMonthly((v) => Math.min(2000000, v + 100000))
+            }}
+          >
+            +$100k
+          </button>
+        </div>
       </div>
 
       <div className="card">

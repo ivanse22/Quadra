@@ -20,6 +20,7 @@ export default function AmountField({
   const [currencyOpen, setCurrencyOpen] = useState(false)
   const currencyWrapRef = useRef(null)
   const inputWrapRef = useRef(null)
+  const inputRef = useRef(null)
 
   const numVal = Number(raw) || 0
   const formatted = raw ? numVal.toLocaleString('es-CO') : ''
@@ -149,7 +150,11 @@ export default function AmountField({
           transition={{ type: 'spring', stiffness: 500, damping: 28 }}
           onClick={() => {
             haptic.selection()
-            setShowNumpad((v) => !v)
+            setShowNumpad((v) => {
+              const next = !v
+              if (next) inputRef.current?.blur()
+              return next
+            })
           }}
           aria-expanded={showNumpad}
           aria-label={showNumpad ? 'Ocultar teclado rápido' : 'Mostrar teclado rápido'}
@@ -191,10 +196,12 @@ export default function AmountField({
       >
         <span className="amount-prefix">{prefix}</span>
         <input
+          ref={inputRef}
           type="text"
           inputMode="numeric"
           value={formatted}
           placeholder="0"
+          onFocus={() => setShowNumpad(false)}
           onChange={handleTextChange}
           aria-label={raw ? `Monto actual: ${prefix}${formatted} ${currency}` : `Ingresar monto en ${currency}`}
           className={`amount-number${hasVal ? ' has-val' : ''}`}

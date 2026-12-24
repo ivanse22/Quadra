@@ -1,6 +1,7 @@
+import { calcularMetaRenta } from './calculadoraFinanciera'
+
 export const DIAN_DATES = [
   { date: '2026-03-21', title: 'Vencimiento declaración de renta' },
-  { date: '2026-08-10', title: 'Renta — grandes contribuyentes' },
   { date: '2026-10-15', title: 'Declaración de renta personas naturales' },
 ]
 
@@ -38,11 +39,10 @@ export function computeNotifications(payments, kpis, profile, alerts) {
   // Low reserve (< 40% after May)
   if (alerts.renta && now.getMonth() >= 4) {
     const ytd = kpis?.ytd || 0
-    const proyectadoAnual = Math.max(ytd * 3, 40000000)
-    const metaRenta = proyectadoAnual * 0.155
+    const { metaRenta } = calcularMetaRenta(ytd, profile, kpis?.retencionesYTD || 0)
     const reserva = kpis?.reservadoRenta || 0
     const pct = metaRenta > 0 ? Math.round((reserva / metaRenta) * 100) : 100
-    if (pct < 40) {
+    if (metaRenta > 0 && pct < 40) {
       notifs.push({
         id: 'renta-baja',
         type: 'renta',

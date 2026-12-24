@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react'
 import { useAppStore } from '../../store/useAppStore'
 import haptic from '../../lib/haptics'
 
@@ -8,9 +8,9 @@ const MotionSpan = motion.span
 const MotionButton = motion.button
 
 const RADIAL_ACTIONS = [
-  { id: 'A6', label: 'Proyectar', x: -132, y: -54 },
-  { id: 'D3', label: 'Pagar PILA', x: -84, y: -102 },
-  { id: 'I2', label: 'Registrar pago', x: -12, y: -140 },
+  { id: 'A6', label: 'Proyectar', x: -136, y: -48 },
+  { id: 'D3', label: 'Pagar PILA', x: -92, y: -102 },
+  { id: 'I2', label: 'Registrar pago', x: -16, y: -148 },
 ]
 
 const TABS = [
@@ -69,6 +69,7 @@ export default function BottomNav({ onFabPress, fabOpen }) {
   const radialOpenRef = useRef(false)
   const activeRadialRef = useRef(null)
   const suppressClickRef = useRef(false)
+  const openedAtRef = useRef(0)
   const pillRefs = useRef([])
   const lastScrollTopRef = useRef(0)
 
@@ -76,9 +77,17 @@ export default function BottomNav({ onFabPress, fabOpen }) {
   const newPaymentsToday = payments.filter((p) => p.type !== 'pila' && p.date === today).length
 
   useEffect(() => {
+    let active = true
+    queueMicrotask(() => {
+      if (active) setHiddenOnScreen(null)
+    })
     lastScrollTopRef.current = 0
-    const scroller = document.querySelector('.q-body')
-    if (!scroller) return undefined
+    const scroller = document.querySelector('.q-body[data-active="true"]') || document.querySelector('.q-body')
+    if (!scroller) {
+      return () => {
+        active = false
+      }
+    }
 
     const onScroll = () => {
       const st = scroller.scrollTop
@@ -95,7 +104,10 @@ export default function BottomNav({ onFabPress, fabOpen }) {
     }
 
     scroller.addEventListener('scroll', onScroll, { passive: true })
-    return () => scroller.removeEventListener('scroll', onScroll)
+    return () => {
+      active = false
+      scroller.removeEventListener('scroll', onScroll)
+    }
   }, [currentScreen])
 
   const closeRadial = useCallback(() => {
@@ -134,12 +146,17 @@ export default function BottomNav({ onFabPress, fabOpen }) {
       }
     }
 
-    const handlePointerUp = () => {
+    const handlePointerUp = (e) => {
       const chosenIdx = activeRadialRef.current
-      closeRadial()
       if (chosenIdx !== null && RADIAL_ACTIONS[chosenIdx]) {
+        closeRadial()
         haptic.tap()
         navigate(RADIAL_ACTIONS[chosenIdx].id)
+        return
+      }
+      const clickedPill = pillRefs.current.some((el) => el && el.contains(e.target))
+      if (!clickedPill && Date.now() - openedAtRef.current > 240) {
+        closeRadial()
       }
     }
 
@@ -164,6 +181,7 @@ export default function BottomNav({ onFabPress, fabOpen }) {
     holdTimerRef.current = setTimeout(() => {
       radialOpenRef.current = true
       suppressClickRef.current = true
+      openedAtRef.current = Date.now()
       setRadialOpen(true)
       setHiddenOnScreen(null)
       haptic.heavy()
@@ -191,40 +209,42 @@ export default function BottomNav({ onFabPress, fabOpen }) {
       transition={{ type: 'spring', stiffness: 380, damping: 32 }}
       aria-hidden={isHidden}
     >
-      <div className="q-dock" style={isHidden ? { pointerEvents: 'none' } : undefined}>
-        {TABS.map((tab, i) => {
-          const isActive = activeTab === i
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              className={`q-dock-btn ${isActive ? 'is-active' : ''}`}
-              onClick={() => {
-                haptic.selection()
-                switchTab(i)
-              }}
-              aria-label={tab.label}
-              aria-current={isActive ? 'page' : undefined}
-            >
-              {isActive && (
-                <MotionSpan
-                  layoutId="quadra-dock-pill"
-                  className="q-dock-pill-bg"
-                  transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-                  aria-hidden="true"
-                />
-              )}
-              <span className="q-dock-icon">
-                {tab.icon(isActive)}
-                {i === 1 && newPaymentsToday > 0 && (
-                  <span className="q-dock-badge">{newPaymentsToday}</span>
+      <LayoutGroup id="quadra-dock">
+        <div className="q-dock" style={isHidden ? { pointerEvents: 'none' } : undefined}>
+          {TABS.map((tab, i) => {
+            const isActive = activeTab === i
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                className={`q-dock-btn ${isActive ? 'is-active' : ''}`}
+                onClick={() => {
+                  haptic.selection()
+                  switchTab(i)
+                }}
+                aria-label={tab.label}
+                aria-current={isActive ? 'page' : undefined}
+              >
+                {isActive && (
+                  <MotionSpan
+                    layoutId="quadra-dock-pill"
+                    className="q-dock-pill-bg"
+                    transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                    aria-hidden="true"
+                  />
                 )}
-              </span>
-              <span className="q-dock-label">{tab.label}</span>
-            </button>
-          )
-        })}
-      </div>
+                <span className="q-dock-icon">
+                  {tab.icon(isActive)}
+                  {i === 1 && newPaymentsToday > 0 && (
+                    <span className="q-dock-badge">{newPaymentsToday}</span>
+                  )}
+                </span>
+                <span className="q-dock-label">{tab.label}</span>
+              </button>
+            )
+          })}
+        </div>
+      </LayoutGroup>
 
       <div style={{ position: 'relative', flexShrink: 0, pointerEvents: isHidden ? 'none' : 'auto' }}>
         <AnimatePresence>
@@ -244,8 +264,9 @@ export default function BottomNav({ onFabPress, fabOpen }) {
               {RADIAL_ACTIONS.map((action, idx) => {
                 const isHovered = activeRadialIdx === idx
                 return (
-                  <MotionDiv
+                  <MotionButton
                     key={action.id}
+                    type="button"
                     ref={(el) => { pillRefs.current[idx] = el }}
                     initial={{ opacity: 0, x: 0, y: 0, scale: 0.6 }}
                     animate={{
@@ -256,6 +277,11 @@ export default function BottomNav({ onFabPress, fabOpen }) {
                     }}
                     exit={{ opacity: 0, x: 0, y: 0, scale: 0.6 }}
                     transition={{ type: 'spring', stiffness: 480, damping: 30, delay: idx * 0.025 }}
+                    onClick={() => {
+                      closeRadial()
+                      haptic.tap()
+                      navigate(action.id)
+                    }}
                     style={{
                       position: 'absolute',
                       right: 0,
@@ -272,11 +298,12 @@ export default function BottomNav({ onFabPress, fabOpen }) {
                         ? '0 10px 26px rgba(184, 242, 0, 0.42)'
                         : '0 8px 22px rgba(11, 15, 20, 0.28)',
                       pointerEvents: 'auto',
+                      cursor: 'pointer',
                       userSelect: 'none',
                     }}
                   >
                     {action.label}
-                  </MotionDiv>
+                  </MotionButton>
                 )
               })}
             </div>
@@ -295,6 +322,10 @@ export default function BottomNav({ onFabPress, fabOpen }) {
           onClick={() => {
             if (suppressClickRef.current) {
               suppressClickRef.current = false
+              return
+            }
+            if (radialOpenRef.current) {
+              closeRadial()
               return
             }
             haptic.tap()

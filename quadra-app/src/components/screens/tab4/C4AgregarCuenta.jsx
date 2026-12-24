@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useAppStore } from '../../../store/useAppStore'
+import haptic from '../../../lib/haptics'
 import { IconBuildingBank, IconCreditCard, IconSend, IconSmartphone } from '../../ui/Icons'
 
 const banks = [
@@ -46,8 +47,9 @@ export default function C4AgregarCuenta() {
               type="button"
               role="radio"
               aria-checked={isSelected}
+              data-state={isSelected ? 'checked' : 'unchecked'}
               key={b.id}
-              className={`q-opt-card${isSelected ? ' is-selected' : ''}`}
+              className={`q-opt-card t-btn-press${isSelected ? ' is-selected' : ''}`}
               style={{
                 display: 'flex',
                 flexDirection: 'column',
@@ -57,9 +59,10 @@ export default function C4AgregarCuenta() {
                 minHeight: 108,
                 position: 'relative',
               }}
-              onClick={() => { setSelected(b.id); setNotifySent(false) }}
+              onClick={() => { haptic.selection(); setSelected(b.id); setNotifySent(false) }}
             >
               <span
+                className="t-radio-circle"
                 aria-hidden="true"
                 style={{
                   width: 42,
@@ -70,7 +73,8 @@ export default function C4AgregarCuenta() {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  transition: 'background 150ms ease, color 150ms ease',
+                  transform: isSelected ? 'scale(1.06)' : 'scale(1)',
+                  transition: 'background 150ms var(--ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)), color 150ms ease, transform 200ms var(--ease-bounce, cubic-bezier(0.34, 1.36, 0.64, 1))',
                 }}
               >
                 <b.Icon size={22} />
@@ -165,7 +169,7 @@ export default function C4AgregarCuenta() {
               />
               <button
                 type="button"
-                className="btn btn-secondary"
+                className="btn btn-secondary t-btn-press"
                 style={{ flexShrink: 0 }}
                 onClick={handleNotify}
                 disabled={!notifyEmail.includes('@')}
@@ -180,7 +184,7 @@ export default function C4AgregarCuenta() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <button
           type="button"
-          className="btn btn-primary btn-full"
+          className="btn btn-primary btn-full t-btn-press"
           disabled={!selected || isUnsupported}
           onClick={() => navigate('C4C')}
         >
@@ -188,7 +192,7 @@ export default function C4AgregarCuenta() {
         </button>
 
         {isUnsupported && (
-          <button type="button" className="btn btn-ghost btn-full" onClick={() => switchTab(0)}>
+          <button type="button" className="btn btn-ghost btn-full t-btn-press" onClick={() => switchTab(0)}>
             Continuar sin conectar
           </button>
         )}

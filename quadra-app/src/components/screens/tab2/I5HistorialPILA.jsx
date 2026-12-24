@@ -1,5 +1,5 @@
 // I5 — Historial PILA (destino de CL-02)
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useAppStore } from '../../../store/useAppStore'
 import { toSafeDate } from '../../../lib/dateUtils'
 import { formatExact } from '../../../lib/formatUtils'
@@ -11,10 +11,12 @@ const MONTH_LABELS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'S
 const MONTH_LABELS_FULL = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 
 export default function I5HistorialPILA() {
-  const { navigate, payments, kpis, setSelectedPayment } = useAppStore()
+  const { navigate, payments, kpis, setSelectedPayment, showToast } = useAppStore()
   const now = new Date()
   const currentYear = now.getFullYear()
   const currentMonth = now.getMonth()
+  const [selectedYear, setSelectedYear] = useState(currentYear)
+  const yearOptions = [currentYear, currentYear - 1]
 
   const pilaPayments = useMemo(() =>
     payments
@@ -28,61 +30,123 @@ export default function I5HistorialPILA() {
     [payments]
   )
 
-  const currentPending = Math.max(0, kpis?.reservadoPila || 0)
-  const paidThisYear = pilaPayments
-    .filter(({ date }) => date.getFullYear() === currentYear)
+  const currentPending = selectedYear === currentYear ? Math.max(0, kpis?.reservadoPila || 0) : 0
+  const yearPilaPayments = useMemo(
+    () => pilaPayments.filter(({ date }) => date.getFullYear() === selectedYear),
+    [pilaPayments, selectedYear]
+  )
+  const paidThisYear = yearPilaPayments
     .reduce((sum, { payment }) => sum + (payment.pila || 0), 0)
-  const monthsPaidThisYear = pilaPayments
-    .filter(({ date }) => date.getFullYear() === currentYear).length
+  const monthsPaidThisYear = yearPilaPayments.length
   const averagePaid = monthsPaidThisYear > 0
     ? Math.round(paidThisYear / monthsPaidThisYear) : 0
 
   const paidMonthPaymentMap = useMemo(() => {
     const map = new Map()
-    pilaPayments
-      .filter(({ date }) => date.getFullYear() === currentYear)
-      .forEach(({ payment, date }) => {
-        const mo = date.getMonth()
-        if (!map.has(mo)) map.set(mo, payment.id)
-      })
+    yearPilaPayments.forEach(({ payment, date }) => {
+      const mo = date.getMonth()
+      if (!map.has(mo)) map.set(mo, payment.id)
+    })
     return map
-  }, [pilaPayments, currentYear])
+  }, [yearPilaPayments])
 
   const pilaHistory = useMemo(() => [
     ...(currentPending > 0 ? [{
-      id: `pending-${currentYear}-${currentMonth}`,
-      dateLabel: `${MONTH_LABELS_FULL[currentMonth]} ${currentYear}`,
+      id: `pending-${selectedYear}-${currentMonth}`,
+      dateLabel: `${MONTH_LABELS_FULL[currentMonth]} ${selectedYear}`,
       amount: currentPending,
       status: 'pending',
       statusLabel: 'Pendiente',
       pilaDetalle: null,
+      planillaRef: null,
     }] : []),
-    ...pilaPayments.map(({ payment, date }) => ({
+    ...yearPilaPayments.map(({ payment, date }) => ({
       id: payment.id,
       dateLabel: payment.periodLabel || `${MONTH_LABELS_FULL[date.getMonth()]} ${date.getFullYear()}`,
       amount: payment.pila || 0,
       status: 'ok',
       statusLabel: 'Pagado',
       pilaDetalle: payment.pilaDetalle || null,
+      planillaRef: payment.planillaRef || null,
     })),
-  ], [pilaPayments, currentPending, currentYear, currentMonth])
+  ], [yearPilaPayments, currentPending, selectedYear, currentMonth])
 
   const ctaLabel = currentPending > 0
     ? `Pagar PILA · ${MONTH_LABELS[currentMonth]} ${currentYear}`
     : 'Revisar pago PILA actual'
 
   const monthStatus = (mo) => {
-    if (mo > currentMonth) return 'future'
+    if (selectedYear === currentYear && mo > currentMonth) return 'future'
     if (paidMonthPaymentMap.has(mo)) return 'paid'
-    if (mo === currentMonth && currentPending > 0) return 'pending'
+    if (selectedYear === currentYear && mo === currentMonth && currentPending > 0) return 'pending'
     return 'future'
+  }
+
+  const handleCopyAccountantSummary = async () => {
+    const lines = [
+      `Resumen anual PILA ${selectedYear} — Quadra`,
+      `Total pagado: ${formatExact(paidThisYear)}`,
+      `Meses pagados: ${monthsPaidThisYear}/12`,
+      ...(averagePaid > 0 ? [`Promedio mensual: ${formatExact(averagePaid)}`] : []),
+      ...(currentPending > 0 ? [`Pendiente mes actual: ${formatExact(currentPending)}`] : []),
+      '',
+      'Detalle:',
+      ...yearPilaPayments.map(({ payment, date }) => {
+        const ref = payment.planillaRef ? ` · Planilla #${payment.planillaRef}` : ''
+        return `- ${payment.periodLabel || `${MONTH_LABELS_FULL[date.getMonth()]} ${date.getFullYear()}`}: ${formatExact(payment.pila || 0)}${ref}`
+      }),
+    ]
+    const text = lines.join('\n')
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text)
+      }
+      haptic.success()
+      showToast({ type: 'success', message: `Resumen PILA ${selectedYear} copiado para tu contador` })
+    } catch {
+      showToast({ type: 'info', message: 'No se pudo copiar al portapapeles' })
+    }
   }
 
   return (
     <div className="q-body-inner">
+      {/* ── Year selector ── */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <div role="tablist" aria-label="Año" style={{ display: 'inline-flex', gap: 6 }}>
+          {yearOptions.map((yr) => {
+            const active = selectedYear === yr
+            return (
+              <button
+                key={yr}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                className="t-btn-press"
+                onClick={() => {
+                  haptic.selection()
+                  setSelectedYear(yr)
+                }}
+                style={{
+                  padding: '6px 14px',
+                  borderRadius: 9999,
+                  border: active ? '1px solid var(--txt)' : '1px solid var(--border)',
+                  background: active ? 'var(--txt)' : 'var(--surf-1)',
+                  color: active ? 'var(--txt-inv)' : 'var(--txt-2)',
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                {yr}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
       {/* ── Obsidian Hero Card ── */}
       <div className="hero-card">
-        <div className="hero-eye">Seguridad social {currentYear}</div>
+        <div className="hero-eye">Seguridad social {selectedYear}</div>
         <div className="hero-amount">
           <AnimatedNumber value={paidThisYear + currentPending} format={formatExact} />
         </div>
@@ -155,8 +219,8 @@ export default function I5HistorialPILA() {
                   }}
                   aria-label={
                     st === 'paid'
-                      ? `Ver pago PILA de ${MONTH_LABELS_FULL[mo]} ${currentYear}`
-                      : `Pagar PILA pendiente de ${MONTH_LABELS_FULL[mo]} ${currentYear}`
+                      ? `Ver pago PILA de ${MONTH_LABELS_FULL[mo]} ${selectedYear}`
+                      : `Pagar PILA pendiente de ${MONTH_LABELS_FULL[mo]} ${selectedYear}`
                   }
                   style={{
                     background: 'transparent',
@@ -242,8 +306,23 @@ export default function I5HistorialPILA() {
                 </div>
 
                 <div className="tx-info compact-row-info">
-                  <div className="tx-name compact-row-name" style={{ color: 'var(--txt)' }}>
-                    {row.dateLabel}
+                  <div className="tx-name compact-row-name" style={{ color: 'var(--txt)', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <span>{row.dateLabel}</span>
+                    {row.planillaRef && (
+                      <span
+                        style={{
+                          fontSize: 10.5,
+                          fontWeight: 700,
+                          padding: '2px 7px',
+                          borderRadius: 9999,
+                          background: 'var(--surf-2)',
+                          color: 'var(--txt-2)',
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
+                        Planilla #{row.planillaRef}
+                      </span>
+                    )}
                   </div>
                   <div className="tx-sub compact-row-sub">{hasSub}</div>
                 </div>
@@ -331,6 +410,10 @@ export default function I5HistorialPILA() {
           })}
         </div>
       )}
+
+      <button type="button" className="btn btn-secondary btn-full" onClick={handleCopyAccountantSummary}>
+        Copiar resumen anual para contador
+      </button>
 
       <button type="button" className="btn btn-primary btn-full" onClick={() => navigate('D3')}>
         {ctaLabel}

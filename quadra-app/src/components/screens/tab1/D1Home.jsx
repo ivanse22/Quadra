@@ -46,7 +46,7 @@ function TxRow({ payment, onClick, hideBalance }) {
   const disp = Math.abs(payment.disponible)
   const metaLabel = isIncome
     ? `Disponible ${formatCompact(disp)}`
-    : 'Usa tu saldo disponible'
+    : 'Pagado desde tu reserva PILA'
 
   const dirStyle = isPila
     ? { background: 'rgba(217, 119, 6, 0.12)', color: 'var(--fin-reserve)' }
@@ -118,6 +118,8 @@ export default function D1Home() {
     toggleHideBalances,
     addPayment,
     showToast,
+    session,
+    loadUserData,
   } = useAppStore()
   const safePayments = payments || []
   const isSkeletonLoading = Boolean(isHydrating || loading) || payments === undefined
@@ -133,7 +135,6 @@ export default function D1Home() {
   const [dismissedInsightKey, setDismissedInsightKey] = useState(null)
 
   const heroRef = useRef(null)
-  const balanceTapTimerRef = useRef(null)
   const pullStartYRef = useRef(null)
   const pullThresholdHitRef = useRef(false)
   const refreshTimersRef = useRef([])
@@ -187,7 +188,7 @@ export default function D1Home() {
 
   const handlePullStart = useCallback((e) => {
     if (isRefreshing || e.touches.length !== 1) return
-    const scroller = document.querySelector('.q-body')
+    const scroller = document.querySelector('.q-body[data-active="true"]') || document.querySelector('.q-body')
     if (!scroller || scroller.scrollTop > 2) {
       pullStartYRef.current = null
       return
@@ -198,7 +199,7 @@ export default function D1Home() {
 
   const handlePullMove = useCallback((e) => {
     if (pullStartYRef.current === null || isRefreshing || e.touches.length !== 1) return
-    const scroller = document.querySelector('.q-body')
+    const scroller = document.querySelector('.q-body[data-active="true"]') || document.querySelector('.q-body')
     if (!scroller || scroller.scrollTop > 2) {
       pullStartYRef.current = null
       setPullDistance(0)
@@ -229,6 +230,9 @@ export default function D1Home() {
       setIsRefreshing(true)
       setPullDistance(48)
       setRefreshPulse(true)
+      if (session && !session.mock && session.user?.id) {
+        Promise.resolve(loadUserData(session.user.id)).catch(() => {})
+      }
       const t1 = setTimeout(() => {
         setIsRefreshing(false)
         setPullDistance(0)
@@ -240,7 +244,7 @@ export default function D1Home() {
     } else {
       setPullDistance(0)
     }
-  }, [])
+  }, [session, loadUserData])
 
   const openPocketSheet = useCallback((pocketId) => {
     haptic.tap()
@@ -302,7 +306,7 @@ export default function D1Home() {
   }, [])
 
   useEffect(() => {
-    const scroller = document.querySelector('.q-body')
+    const scroller = document.querySelector('.q-body[data-active="true"]') || document.querySelector('.q-body')
     if (!scroller) return
     const onScroll = () => setShowMiniPill(scroller.scrollTop > 160)
     scroller.addEventListener('scroll', onScroll, { passive: true })
@@ -455,7 +459,7 @@ export default function D1Home() {
     return (
       <div className="d1c-page is-edge-to-edge" aria-busy="true" aria-label="Cargando resumen">
         <div className="d1c-hero-stage">
-          <section className="d1c-hero-card is-edge-to-edge" style={{ minHeight: 210 }}>
+          <section className="d1c-hero-card is-edge-to-edge" style={{ minHeight: 292 }}>
             <div className="d1c-hero-topbar">
               <span className="q-skeleton" style={{ width: 92, height: 22, borderRadius: 9999, opacity: 0.25 }} />
               <div style={{ display: 'flex', gap: 8 }}>
@@ -493,6 +497,32 @@ export default function D1Home() {
               <span className="q-skeleton" style={{ width: 88, height: 20 }} />
             </div>
           </div>
+          <div className="q-skeleton-card" style={{ padding: '12px 14px', flexDirection: 'row', alignItems: 'center', gap: 11 }}>
+            <span className="q-skeleton" style={{ width: 34, height: 34, borderRadius: 11, flexShrink: 0 }} />
+            <span className="q-skeleton" style={{ flex: 1, height: 14 }} />
+            <span className="q-skeleton" style={{ width: 68, height: 28, borderRadius: 9999, flexShrink: 0 }} />
+          </div>
+          <div className="q-skeleton-card" style={{ padding: '8px 14px', gap: 0 }}>
+            {[0, 1].map((idx) => (
+              <div
+                key={idx}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 12,
+                  padding: '10px 0',
+                  borderBottom: idx === 0 ? '1px solid var(--c-divider)' : 'none',
+                }}
+              >
+                <span className="q-skeleton" style={{ width: 36, height: 36, borderRadius: 12, flexShrink: 0 }} />
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <span className="q-skeleton" style={{ width: '55%', height: 13 }} />
+                  <span className="q-skeleton" style={{ width: '36%', height: 11 }} />
+                </div>
+                <span className="q-skeleton" style={{ width: 72, height: 14, flexShrink: 0 }} />
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     )
@@ -500,7 +530,7 @@ export default function D1Home() {
 
   if (safePayments.length === 0) {
     return (
-      <div className="d1c-page" style={{ padding: '16px 16px 120px' }}>
+      <div className="d1c-page" style={{ padding: '16px 16px 120px', paddingTop: 'calc(16px + var(--q-status-h, 0px))', minHeight: '100%' }}>
         <div className="d1c-hero-topbar" style={{ marginBottom: 16 }}>
           <div className="q-hdr-logo">
             <QuadraLogo size={28} color="var(--txt)" />
@@ -517,7 +547,7 @@ export default function D1Home() {
             style={{ position: 'relative' }}
           >
             <IconBell />
-            {unreadCount > 0 && <span className="bell-badge">{unreadCount}</span>}
+            {unreadCount > 0 && <span className="bell-badge t-badge-pop">{unreadCount}</span>}
           </button>
         </div>
         <StatusCard
@@ -572,7 +602,7 @@ export default function D1Home() {
         type="button"
         className={`d1c-mini-pill ${showMiniPill ? 'is-visible' : ''}`}
         onClick={() => {
-          const scroller = document.querySelector('.q-body')
+          const scroller = document.querySelector('.q-body[data-active="true"]') || document.querySelector('.q-body')
           if (scroller) scroller.scrollTo({ top: 0, behavior: 'smooth' })
         }}
         aria-hidden={!showMiniPill}
@@ -628,7 +658,7 @@ export default function D1Home() {
                 style={{ position: 'relative' }}
               >
                 <IconBell />
-                {unreadCount > 0 && <span className="bell-badge">{unreadCount}</span>}
+                {unreadCount > 0 && <span className="bell-badge t-badge-pop">{unreadCount}</span>}
               </button>
             </div>
           </div>
@@ -655,58 +685,50 @@ export default function D1Home() {
             type="button"
             className={`d1c-balance ${hideBalances ? 'is-blurred' : ''}`}
             onClick={() => {
-              if (balanceTapTimerRef.current) {
-                clearTimeout(balanceTapTimerRef.current)
-                balanceTapTimerRef.current = null
+              if (latestPayment) {
                 haptic.tap()
-                toggleHideBalances()
-                return
+                setSelectedPayment(latestPayment.id)
+                navigate('I3')
               }
-              balanceTapTimerRef.current = setTimeout(() => {
-                balanceTapTimerRef.current = null
-                if (latestPayment) {
-                  setSelectedPayment(latestPayment.id)
-                  navigate('I3')
-                }
-              }, 220)
             }}
-            aria-label="Ver desglose de tu disponible real (doble toque para ocultar saldo)"
+            aria-label="Ver desglose de tu disponible real"
           >
             {formatExact(animatedBalance)}
           </button>
 
-          <div className="d1c-hero-meta">
-            <span>{latestPayment ? getPaymentDateLabel(latestPayment) : 'Sin fecha'}</span>
-            <span className={`d1c-status-pill ${isPilaUpToDate ? 'is-quadra' : ''}`}>
+          <div className="d1c-hero-meta" style={{ flexWrap: 'wrap', rowGap: 6 }}>
+            <span style={{ whiteSpace: 'nowrap' }}>{latestPayment ? getPaymentDateLabel(latestPayment) : 'Sin fecha'}</span>
+            <span className={`d1c-status-pill ${isPilaUpToDate ? 'is-quadra' : ''}`} style={{ whiteSpace: 'nowrap' }}>
               <span className="d1c-status-dot" />
               {isPilaUpToDate ? 'Todo quadra · Al día' : 'Disponible actualizado'}
             </span>
           </div>
 
-          <button
-            type="button"
-            className="d1c-compare-pill"
-            onClick={() => {
-              haptic.selection()
-              setCompareMode((m) => (m === 'prev' ? 'avg' : 'prev'))
-            }}
-            aria-label="Cambiar comparación de ingresos del mes"
-            style={{
-              marginTop: 10,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '5px 11px',
-              borderRadius: 9999,
-              border: '1px solid rgba(255, 255, 255, 0.14)',
-              background: 'rgba(255, 255, 255, 0.08)',
-              color: 'rgba(255, 255, 255, 0.88)',
-              fontSize: 11.5,
-              fontWeight: 600,
-              cursor: 'pointer',
-              overflow: 'hidden',
-            }}
-          >
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 10 }}>
+            <button
+              type="button"
+              className="d1c-compare-pill"
+              onClick={() => {
+                haptic.selection()
+                setCompareMode((m) => (m === 'prev' ? 'avg' : 'prev'))
+              }}
+              aria-label="Cambiar comparación de ingresos del mes"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '5px 11px',
+                borderRadius: 9999,
+                border: '1px solid rgba(255, 255, 255, 0.14)',
+                background: 'rgba(255, 255, 255, 0.08)',
+                color: 'rgba(255, 255, 255, 0.88)',
+                fontSize: 11.5,
+                fontWeight: 600,
+                cursor: 'pointer',
+                overflow: 'hidden',
+                whiteSpace: 'nowrap',
+              }}
+            >
             <AnimatePresence mode="wait" initial={false}>
               {(() => {
                 const activeTrend = compareMode === 'prev' ? monthTrend : avgTrend
@@ -721,10 +743,10 @@ export default function D1Home() {
                 return (
                   <MotionDiv
                     key={compareMode}
-                    initial={{ opacity: 0, y: 4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -4 }}
-                    transition={{ duration: 0.18 }}
+                    initial={{ opacity: 0, y: 4, filter: 'blur(2px)' }}
+                    animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                    exit={{ opacity: 0, y: -4, filter: 'blur(2px)' }}
+                    transition={{ duration: 0.15, ease: 'easeInOut' }}
                     style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: trendColor }}
                   >
                     <span>{label}</span>
@@ -732,7 +754,17 @@ export default function D1Home() {
                 )
               })()}
             </AnimatePresence>
-          </button>
+            </button>
+
+            {(kpis?.porCobrar || 0) > 0 && (
+              <span
+                className={`d1c-status-pill d1c-blur-val ${hideBalances ? 'is-blurred' : ''}`}
+                style={{ whiteSpace: 'nowrap' }}
+              >
+                Por cobrar: {formatCompact(kpis.porCobrar)}
+              </span>
+            )}
+          </div>
 
           {allocTotal > 0 && (
             <div className={`d1c-hero-bar-wrap ${isPilaUpToDate ? 'is-quadra' : ''}`}>
@@ -752,14 +784,14 @@ export default function D1Home() {
 
         {/* 2. 2 spacious pill quick actions on dark stage */}
         <div className="d1c-actions">
-          <button type="button" className="d1c-action-pill is-primary" onClick={() => navigate('I2')}>
+          <button type="button" className="d1c-action-pill is-primary t-btn-press" onClick={() => navigate('I2')}>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <line x1="12" y1="5" x2="12" y2="19" />
               <line x1="5" y1="12" x2="19" y2="12" />
             </svg>
             <span>Registrar pago</span>
           </button>
-          <button type="button" className="d1c-action-pill" onClick={() => navigate('D3')}>
+          <button type="button" className="d1c-action-pill t-btn-press" onClick={() => navigate('D3')}>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
               <path d="m9 12 2 2 4-4" />
@@ -778,7 +810,7 @@ export default function D1Home() {
 
         <button
           type="button"
-          className={`d1c-pocket ${pressingPocket === 'pila' ? 'is-pressing' : ''}`}
+          className={`d1c-pocket t-btn-press ${pressingPocket === 'pila' ? 'is-pressing' : ''}`}
           onClick={(e) => handlePocketClick('pila', e)}
           onPointerDown={(e) => startPocketPress('pila', e)}
           onPointerMove={movePocketPress}
@@ -806,7 +838,7 @@ export default function D1Home() {
 
         <button
           type="button"
-          className={`d1c-pocket ${pressingPocket === 'renta' ? 'is-pressing' : ''}`}
+          className={`d1c-pocket t-btn-press ${pressingPocket === 'renta' ? 'is-pressing' : ''}`}
           onClick={(e) => handlePocketClick('renta', e)}
           onPointerDown={(e) => startPocketPress('renta', e)}
           onPointerMove={movePocketPress}

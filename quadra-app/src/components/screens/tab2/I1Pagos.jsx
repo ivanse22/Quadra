@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react'
 import { useAppStore } from '../../../store/useAppStore'
 import haptic from '../../../lib/haptics'
 
@@ -17,15 +17,18 @@ const MONTH_LABELS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'S
 const SWIPE_ACTION_WIDTH = 88
 const SWIPE_THRESHOLD = 48
 
-function SwipeRow({ payment, isOpen, onOpen, onClose, onDetail, showDate, showSwipeHint, isLast, hideBalances }) {
+function SwipeRow({ payment, isOpen, onOpen, onClose, onDetail, onMarkCollected, showDate, showSwipeHint, isRecent, isLast, hideBalances }) {
   const draggingRef = useRef(false)
   const crossedThresholdRef = useRef(false)
 
   const isIncome = payment.type !== 'pila'
+  const isPending = isIncome && payment.status === 'pending'
   const amountMain = isIncome ? payment.gross || 0 : payment.pila || 0
   const isPositiveIncome = isIncome && (payment.disponible || 0) >= 0
   const amountTone = isPositiveIncome ? 'var(--fin-income)' : 'var(--txt)'
-  const metaLabel = isIncome ? `Disponible ${formatCompact(payment.disponible || 0)}` : 'Usa tu saldo disponible'
+  const metaLabel = isIncome
+    ? (isPending ? 'Por cobrar' : `Disponible ${formatCompact(payment.disponible || 0)}`)
+    : 'Pagado desde tu reserva PILA'
   const isPila = payment.type === 'pila'
   const isFx = isIncome && payment.currency && payment.currency !== 'COP'
   const dirStyle = isPila
@@ -97,116 +100,159 @@ function SwipeRow({ payment, isOpen, onOpen, onClose, onDetail, showDate, showSw
         </button>
       </div>
 
-      <MotionDiv
-        className={`tx-row compact-row movement-row income-row ${rowTypeClass}${showSwipeHint ? ' tx-row--swipe-hint' : ''}`}
-        drag="x"
-        dragConstraints={{ left: -SWIPE_ACTION_WIDTH, right: 0 }}
-        dragElastic={0.18}
-        onDragStart={handleDragStart}
-        onDrag={handleDrag}
-        onDragEnd={handleDragEnd}
-        animate={{ x: isOpen ? -SWIPE_ACTION_WIDTH : 0 }}
-        transition={{ type: 'spring', stiffness: 420, damping: 36 }}
-        onClick={handleRowClick}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault()
-            onDetail()
-          }
-        }}
-        style={{
-          position: 'relative',
-          borderBottom: 'none',
-          userSelect: 'none',
-          touchAction: 'pan-y',
-        }}
-      >
-        <div
-          style={{
-            width: 38,
-            height: 38,
-            borderRadius: 13,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0,
-            ...dirStyle,
+      <div className={showSwipeHint && !isRecent ? 'tx-row--swipe-hint' : undefined}>
+        <MotionDiv
+          className={`tx-row compact-row movement-row income-row ${rowTypeClass}${isRecent ? ' t-row-flash' : ''}`}
+          drag="x"
+          dragConstraints={{ left: -SWIPE_ACTION_WIDTH, right: 0 }}
+          dragElastic={0.18}
+          onDragStart={handleDragStart}
+          onDrag={handleDrag}
+          onDragEnd={handleDragEnd}
+          animate={{ x: isOpen ? -SWIPE_ACTION_WIDTH : 0 }}
+          transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+          onClick={handleRowClick}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              onDetail()
+            }
           }}
-          aria-hidden="true"
+          style={{
+            position: 'relative',
+            borderBottom: 'none',
+            userSelect: 'none',
+            touchAction: 'pan-y',
+          }}
         >
-          {isPila ? (
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="7" y1="17" x2="17" y2="7" />
-              <polyline points="7 7 17 7 17 17" />
-            </svg>
-          ) : isFx ? (
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="17 1 21 5 17 9" />
-              <path d="M3 11V9a4 4 0 0 1 4-4h14" />
-              <polyline points="7 23 3 19 7 15" />
-              <path d="M21 13v2a4 4 0 0 1-4 4H3" />
-            </svg>
-          ) : (
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="17" y1="7" x2="7" y2="17" />
-              <polyline points="17 17 7 17 7 7" />
-            </svg>
-          )}
-        </div>
-
-        <div className="tx-info compact-row-info movement-row-info">
           <div
-            className="tx-name compact-row-name movement-row-name income-row-name"
-            style={{ fontSize: 'var(--type-body-strong, 14.5px)', fontWeight: 600 }}
-          >
-            {payment.client}
-          </div>
-          <div className="tx-sub compact-row-sub movement-row-sub income-row-sub">{sub}</div>
-        </div>
-
-        <div className="compact-row-amount movement-row-amount income-row-amount">
-          <div
-            className="compact-row-amount-main movement-row-amount-main income-row-amount-main"
             style={{
-              color: amountTone,
-              fontSize: 'var(--type-body-strong, 14.5px)',
-              fontWeight: 600,
-              filter: hideBalances ? 'blur(7px)' : 'none',
-              transition: 'filter 200ms ease',
-              userSelect: hideBalances ? 'none' : undefined,
+              width: 38,
+              height: 38,
+              borderRadius: 13,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+              ...dirStyle,
             }}
-          >
-            {isIncome ? '+' : '−'}{formatExact(amountMain)}
-          </div>
-          <div
-            className="compact-row-amount-meta movement-row-amount-meta income-row-amount-meta"
-            style={{
-              filter: hideBalances ? 'blur(6px)' : 'none',
-              transition: 'filter 200ms ease',
-              userSelect: hideBalances ? 'none' : undefined,
-            }}
-          >
-            {metaLabel}
-          </div>
-        </div>
-
-        {!isLast && (
-          <span
             aria-hidden="true"
-            style={{
-              position: 'absolute',
-              left: 66,
-              right: 16,
-              bottom: 0,
-              height: 1,
-              background: 'var(--c-divider, rgba(11, 15, 20, 0.06))',
-              pointerEvents: 'none',
-            }}
-          />
-        )}
-      </MotionDiv>
+          >
+            {isPila ? (
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="7" y1="17" x2="17" y2="7" />
+                <polyline points="7 7 17 7 17 17" />
+              </svg>
+            ) : isFx ? (
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="17 1 21 5 17 9" />
+                <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+                <polyline points="7 23 3 19 7 15" />
+                <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+              </svg>
+            ) : (
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="17" y1="7" x2="7" y2="17" />
+                <polyline points="17 17 7 17 7 7" />
+              </svg>
+            )}
+          </div>
+
+          <div className="tx-info compact-row-info movement-row-info">
+            <div
+              className="tx-name compact-row-name movement-row-name income-row-name"
+              style={{ fontSize: 'var(--type-body-strong, 14.5px)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}
+            >
+              <span>{payment.client}</span>
+              {isPending && (
+                <span
+                  style={{
+                    fontSize: 10.5,
+                    fontWeight: 700,
+                    padding: '2px 7px',
+                    borderRadius: 9999,
+                    background: 'var(--fin-reserve-dim, rgba(217, 119, 6, 0.14))',
+                    color: 'var(--fin-reserve)',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  Por cobrar
+                </span>
+              )}
+            </div>
+            <div className="tx-sub compact-row-sub movement-row-sub income-row-sub">{sub}</div>
+            {isPending && onMarkCollected && (
+              <button
+                type="button"
+                className="t-btn-press"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onMarkCollected(payment.id)
+                }}
+                style={{
+                  marginTop: 5,
+                  padding: '3px 9px',
+                  borderRadius: 9999,
+                  border: '1px solid var(--fin-income-border, rgba(22, 163, 74, 0.28))',
+                  background: 'var(--fin-income-dim, rgba(22, 163, 74, 0.12))',
+                  color: 'var(--fin-income)',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                }}
+              >
+                ✓ Marcar cobrado
+              </button>
+            )}
+          </div>
+
+          <div className="compact-row-amount movement-row-amount income-row-amount">
+            <div
+              className="compact-row-amount-main movement-row-amount-main income-row-amount-main"
+              style={{
+                color: amountTone,
+                fontSize: 'var(--type-body-strong, 14.5px)',
+                fontWeight: 600,
+                filter: hideBalances ? 'blur(7px)' : 'none',
+                transition: 'filter 200ms ease',
+                userSelect: hideBalances ? 'none' : undefined,
+              }}
+            >
+              {isIncome ? '+' : '−'}{formatExact(amountMain)}
+            </div>
+            <div
+              className="compact-row-amount-meta movement-row-amount-meta income-row-amount-meta"
+              style={{
+                filter: hideBalances ? 'blur(6px)' : 'none',
+                transition: 'filter 200ms ease',
+                userSelect: hideBalances ? 'none' : undefined,
+              }}
+            >
+              {metaLabel}
+            </div>
+          </div>
+
+          {!isLast && (
+            <span
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                left: 66,
+                right: 16,
+                bottom: 0,
+                height: 1,
+                background: 'var(--c-divider, rgba(11, 15, 20, 0.06))',
+                pointerEvents: 'none',
+              }}
+            />
+          )}
+        </MotionDiv>
+      </div>
     </div>
   )
 }
@@ -297,7 +343,7 @@ function I1Vacio() {
 
 export default function I1Pagos() {
   const {
-    payments, navigate, switchTab, setSelectedPayment,
+    payments, navigate, switchTab, setSelectedPayment, setPaymentDraft, updatePayment, showToast,
     bannerI1Dismissed, setBannerI1Dismissed, i1SearchOpen, setI1SearchOpen,
     hideBalances, toggleHideBalances,
   } = useAppStore()
@@ -308,12 +354,19 @@ export default function I1Pagos() {
   const [quickFilter, setQuickFilter] = useState('todos')
   const [currencyFilter, setCurrencyFilter] = useState(null)
   const [search, setSearch] = useState('')
+  const [clearingSearch, setClearingSearch] = useState(false)
+  const [mountNow] = useState(() => Date.now())
   const showSearch = i1SearchOpen
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [openRowId, setOpenRowId] = useState(null)
   const [footerExpanded, setFooterExpanded] = useState(false)
   const [swipeHintShown, setSwipeHintShown] = useState(() => !!localStorage.getItem('q_swipeHint'))
   const pageRef = useRef(null)
+  const clearTimerRef = useRef(null)
+
+  useEffect(() => () => {
+    if (clearTimerRef.current) clearTimeout(clearTimerRef.current)
+  }, [])
 
   const now = new Date()
   const currentMonth = now.getMonth()
@@ -543,7 +596,7 @@ export default function I1Pagos() {
               </svg>
             </div>
             <span style={{ fontSize: 13, color: 'var(--txt-2)', lineHeight: 1.35 }}>
-              Tu disponible real está en <strong style={{ color: 'var(--txt)' }}>Mi Dinero</strong>
+              Tu disponible real está en <strong style={{ color: 'var(--txt)' }}>Inicio</strong>
             </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
@@ -592,35 +645,37 @@ export default function I1Pagos() {
       {/* Toolbar: Single unified row (Quick Pills + Filter + Search) */}
       <div className="income-list-header">
         <div className="i1-toolbar-row">
-          <div className="i1-quick-seg" role="tablist" aria-label="Tipo de movimiento">
-            {[
-              { id: 'todos', label: 'Todos' },
-              { id: 'ingresos', label: 'Ingresos' },
-              { id: 'pila', label: 'PILA' },
-            ].map((opt) => {
-              const active = typeFilter === opt.id
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  className={`i1-quick-pill${active ? ' is-active' : ''}`}
-                  onClick={() => changeTypeFilter(opt.id)}
-                >
-                  {active && (
-                    <MotionSpan
-                      layoutId="i1-type-pill"
-                      className="i1-quick-pill-bg"
-                      transition={{ type: 'spring', stiffness: 480, damping: 34 }}
-                      aria-hidden="true"
-                    />
-                  )}
-                  {opt.label}
-                </button>
-              )
-            })}
-          </div>
+          <LayoutGroup id="i1-type-seg">
+            <div className="i1-quick-seg" role="tablist" aria-label="Tipo de movimiento">
+              {[
+                { id: 'todos', label: 'Todos' },
+                { id: 'ingresos', label: 'Ingresos' },
+                { id: 'pila', label: 'PILA' },
+              ].map((opt) => {
+                const active = typeFilter === opt.id
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    className={`i1-quick-pill${active ? ' is-active' : ''}`}
+                    onClick={() => changeTypeFilter(opt.id)}
+                  >
+                    {active && (
+                      <MotionSpan
+                        layoutId="i1-type-pill"
+                        className="i1-quick-pill-bg"
+                        transition={{ type: 'spring', stiffness: 480, damping: 34 }}
+                        aria-hidden="true"
+                      />
+                    )}
+                    {opt.label}
+                  </button>
+                )
+              })}
+            </div>
+          </LayoutGroup>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
             <button
@@ -631,11 +686,21 @@ export default function I1Pagos() {
               style={{ position: 'relative' }}
             >
               <IconSliders size={14} />
-              {activeFilterCount > 0 && (
-                <span className="filter-pill-badge" style={{ position: 'absolute', top: -4, right: -4, minWidth: 16, height: 16, fontSize: 10 }}>
-                  {activeFilterCount}
-                </span>
-              )}
+              <AnimatePresence mode="wait">
+                {activeFilterCount > 0 && (
+                  <MotionSpan
+                    key={activeFilterCount}
+                    className="filter-pill-badge"
+                    initial={{ opacity: 0, scale: 0.6 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.6 }}
+                    transition={{ duration: 0.15, ease: [0.34, 1.36, 0.64, 1] }}
+                    style={{ position: 'absolute', top: -4, right: -4, minWidth: 16, height: 16, fontSize: 10 }}
+                  >
+                    {activeFilterCount}
+                  </MotionSpan>
+                )}
+              </AnimatePresence>
             </button>
           </div>
         </div>
@@ -644,10 +709,9 @@ export default function I1Pagos() {
           {showSearch && (
             <MotionDiv
               key="i1-search-bar"
-              layout
-              initial={{ opacity: 0, height: 0, y: -6 }}
-              animate={{ opacity: 1, height: 'auto', y: 0 }}
-              exit={{ opacity: 0, height: 0, y: -6 }}
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
               transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
               style={{ overflow: 'hidden' }}
             >
@@ -657,7 +721,7 @@ export default function I1Pagos() {
                   <path d="M20 20l-3.5-3.5" />
                 </svg>
                 <input
-                  className="q-input"
+                  className={`q-input${clearingSearch ? ' t-search-dissolve' : ''}`}
                   style={{ paddingLeft: 34 }}
                   placeholder="Buscar cliente, fecha o monto..."
                   value={search}
@@ -666,10 +730,16 @@ export default function I1Pagos() {
                 />
                 <button
                   type="button"
-                  className="i1-search-clear"
+                  className="i1-search-clear t-btn-press t-btn-press--icon"
                   onClick={() => {
-                    if (search) setSearch('')
-                    else {
+                    if (search) {
+                      if (clearTimerRef.current) clearTimeout(clearTimerRef.current)
+                      setClearingSearch(true)
+                      setSearch('')
+                      clearTimerRef.current = setTimeout(() => {
+                        setClearingSearch(false)
+                      }, 150)
+                    } else {
                       setQuickFilter('todos')
                       setI1SearchOpen(false)
                     }
@@ -707,6 +777,7 @@ export default function I1Pagos() {
                     <button
                       key={chip.id}
                       type="button"
+                      className="t-btn-press"
                       onClick={() => {
                         haptic.selection()
                         setQuickFilter(active ? 'todos' : chip.id)
@@ -723,7 +794,6 @@ export default function I1Pagos() {
                         background: active ? 'var(--txt)' : 'var(--surf-1)',
                         color: active ? 'var(--txt-inv)' : 'var(--txt-2)',
                         cursor: 'pointer',
-                        transition: '160ms ease',
                       }}
                     >
                       {chip.label}
@@ -858,7 +928,7 @@ export default function I1Pagos() {
                   color: active ? 'var(--txt-inv)' : 'var(--txt)',
                   textAlign: 'left',
                   cursor: 'pointer',
-                  transition: '160ms ease',
+                  transition: 'background-color 160ms ease, color 160ms ease, border-color 160ms ease',
                 }}
               >
                 <div
@@ -993,7 +1063,6 @@ export default function I1Pagos() {
         ) : (
           <MotionDiv
             key="list"
-            layout
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -1003,7 +1072,6 @@ export default function I1Pagos() {
             {groupEntries.map(([label, rows], gIdx) => (
               <MotionDiv
                 key={label}
-                layout
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.22, delay: Math.min(gIdx * 0.04, 0.2), ease: [0.22, 1, 0.36, 1] }}
@@ -1014,9 +1082,41 @@ export default function I1Pagos() {
                     fontSize: 12,
                     fontWeight: 600,
                     color: 'var(--txt-m)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
                   }}
                 >
-                  {label}
+                  <span>{label}</span>
+                  {effectiveGroupBy === 'cliente' && label !== 'Pagos PILA' && label !== 'Sin cliente' && (
+                    <button
+                      type="button"
+                      className="t-btn-press"
+                      onClick={() => {
+                        haptic.tap()
+                        const sample = rows.find((p) => p.type !== 'pila') || rows[0]
+                        setPaymentDraft({
+                          client: label,
+                          currency: sample?.currency || 'COP',
+                          method: sample?.method || 'Transferencia',
+                        })
+                        navigate('I2')
+                      }}
+                      style={{
+                        padding: '3px 9px',
+                        borderRadius: 9999,
+                        border: '1px solid var(--border-s)',
+                        background: 'var(--surf-1)',
+                        color: 'var(--txt)',
+                        fontSize: 11,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      + Nuevo
+                    </button>
+                  )}
                 </div>
                 {rows.map((payment, rIdx) => {
                   const isFirst = gIdx === 0 && rIdx === 0
@@ -1042,8 +1142,14 @@ export default function I1Pagos() {
                         setSelectedPayment(payment.id)
                         navigate('I3')
                       }}
+                      onMarkCollected={(id) => {
+                        haptic.success()
+                        updatePayment(id, { status: 'collected' })
+                        showToast({ type: 'success', message: 'Pago marcado como cobrado' })
+                      }}
                       showDate={effectiveGroupBy === 'cliente'}
                       showSwipeHint={showHint}
+                      isRecent={typeof payment.id === 'number' && payment.id > mountNow - 12000}
                       hideBalances={hideBalances}
                     />
                   )
@@ -1086,7 +1192,7 @@ export default function I1Pagos() {
                   strokeWidth="2.4"
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  style={{ transform: footerExpanded ? 'rotate(180deg)' : 'none', transition: '200ms', flexShrink: 0 }}
+                  style={{ transform: footerExpanded ? 'rotate(180deg)' : 'none', transition: 'transform 200ms ease', flexShrink: 0 }}
                 >
                   <path d="M6 9l6 6 6-6" />
                 </svg>

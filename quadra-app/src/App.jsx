@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
-import { AnimatePresence, MotionConfig, motion } from 'motion/react'
+import { AnimatePresence, MotionConfig, motion, useIsPresent } from 'motion/react'
 const MotionDiv = motion.div
 import './styles/index.css'
 import { useAppStore } from './store/useAppStore'
@@ -49,10 +49,13 @@ import ToastContainer from './components/ui/Toast'
 import NotificationDrawer from './components/ui/NotificationDrawer'
 import DraggableSheet from './components/ui/DraggableSheet'
 
-// Entry & primary screens (eagerly loaded)
+// Entry & primary tabs (eagerly loaded for instant zero-fallback tab switching)
 import O1Welcome from './components/screens/onboarding/O1Welcome'
 import B1Login from './components/screens/onboarding/B1Login'
 import D1Home from './components/screens/tab1/D1Home'
+import I1Pagos from './components/screens/tab2/I1Pagos'
+import A1Anual from './components/screens/tab3/A1Anual'
+import C1DatosPersonales from './components/screens/tab4/C1DatosPersonales'
 
 // Onboarding & auth secondary screens (lazy-loaded)
 const O1CreaCuenta = lazy(() => import('./components/screens/onboarding/O1CreaCuenta'))
@@ -67,16 +70,14 @@ const D2Entender = lazy(() => import('./components/screens/tab1/D2Entender'))
 const D3PagarPILA = lazy(() => import('./components/screens/tab1/D3PagarPILA'))
 const D4Reserva = lazy(() => import('./components/screens/tab1/D4Reserva'))
 
-// Tab 2 — Mis Ingresos
-const I1Pagos = lazy(() => import('./components/screens/tab2/I1Pagos'))
+// Tab 2 — Mis Ingresos (secondary)
 const I2Registro = lazy(() => import('./components/screens/tab2/I2Registro'))
 const I2Resultado = lazy(() => import('./components/screens/tab2/I2Resultado'))
 const I3Detalle = lazy(() => import('./components/screens/tab2/I3Detalle'))
 const I4TotalGanado = lazy(() => import('./components/screens/tab2/I4TotalGanado'))
 const I5HistorialPILA = lazy(() => import('./components/screens/tab2/I5HistorialPILA'))
 
-// Tab 3 — Mi Año
-const A1Anual = lazy(() => import('./components/screens/tab3/A1Anual'))
+// Tab 3 — Mi Año (secondary)
 const A2Mensual = lazy(() => import('./components/screens/tab3/A2Mensual'))
 const A3TotalAnio = lazy(() => import('./components/screens/tab3/A3TotalAnio'))
 const A4ReservaSaldo = lazy(() => import('./components/screens/tab3/A4ReservaSaldo'))
@@ -85,8 +86,7 @@ const A6Proyectar = lazy(() => import('./components/screens/tab3/A6Proyectar'))
 const A7Exportar = lazy(() => import('./components/screens/tab3/A7Exportar'))
 const A8Calendario = lazy(() => import('./components/screens/tab3/A8Calendario'))
 
-// Tab 4 — Mi Cuenta
-const C1DatosPersonales = lazy(() => import('./components/screens/tab4/C1DatosPersonales'))
+// Tab 4 — Mi Cuenta (secondary)
 const C2Alertas = lazy(() => import('./components/screens/tab4/C2Alertas'))
 const C3CuentasConectadas = lazy(() => import('./components/screens/tab4/C3CuentasConectadas'))
 const C4AgregarCuenta = lazy(() => import('./components/screens/tab4/C4AgregarCuenta'))
@@ -94,7 +94,7 @@ const C4Conectando = lazy(() => import('./components/screens/tab4/C4Conectando')
 
 function ScreenFallback() {
   return (
-    <div style={{ padding: 24, display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 220 }}>
+    <div style={{ flex: 1, minHeight: '100%', padding: 24, display: 'flex', justifyContent: 'center', alignItems: 'center', background: 'var(--bg)' }}>
       <span className="q-status-spinner" aria-label="Cargando pantalla" />
     </div>
   )
@@ -120,6 +120,52 @@ const SCREENS = {
   I1: I1Pagos, I2: I2Registro, I2R: I2Resultado, I3: I3Detalle, I4: I4TotalGanado, I5: I5HistorialPILA,
   A1: A1Anual, A2: A2Mensual, A3: A3TotalAnio, A4: A4ReservaSaldo, A5: A5ReservaProyeccion, A6: A6Proyectar, A7: A7Exportar, A8: A8Calendario,
   C1: C1DatosPersonales, C2: C2Alertas, C3: C3CuentasConectadas, C4: C4AgregarCuenta, C4C: C4Conectando,
+}
+
+function ScreenFrame({
+  screen,
+  screenCustom,
+  screenVariants,
+  bodyRef,
+  onTouchStart,
+  onTouchEnd,
+  onTouchCancel,
+}) {
+  const isPresent = useIsPresent()
+  const Screen = SCREENS[screen] || D1Home
+
+  return (
+    <MotionDiv
+      custom={screenCustom}
+      variants={screenVariants}
+      initial="initial"
+      animate="animate"
+      exit="exit"
+      style={{
+        position: 'absolute',
+        inset: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        background: 'var(--bg)',
+      }}
+    >
+      {showHeader(screen) && <Header screen={screen} />}
+      <div
+        className="q-body"
+        ref={isPresent ? bodyRef : null}
+        data-active={isPresent ? 'true' : 'false'}
+        tabIndex={-1}
+        style={screen === 'O1' ? { paddingTop: 0 } : undefined}
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
+        onTouchCancel={onTouchCancel}
+      >
+        <Suspense fallback={<ScreenFallback />}>
+          <Screen />
+        </Suspense>
+      </div>
+    </MotionDiv>
+  )
 }
 
 const MAZE_TASK_ALIASES = {
@@ -150,22 +196,29 @@ const getMazeTaskFromUrl = () => {
 const buildMazeScreenUrl = (task, screen) => `/maze/${task}/${screen}`
 
 export default function App() {
-  const { currentScreen, theme, wireframeMode, session, setSession, navigate, navigateRoot, goBack, switchTab, payments, loadUserData, clearUserData, selectedAnnualMonth, kpis, profile, alerts, syncNotifications, notifDrawerOpen, applyMazeScenario, mazePilaPaid } = useAppStore()
-  const [direction, setDirection] = useState(0)
+  const { currentScreen, screenHistory, theme, wireframeMode, session, setSession, navigate, navigateRoot, goBack, switchTab, payments, loadUserData, clearUserData, selectedAnnualMonth, kpis, profile, alerts, syncNotifications, notifDrawerOpen, applyMazeScenario, mazePilaPaid } = useAppStore()
+  const [navMeta, setNavMeta] = useState({
+    screen: currentScreen,
+    historyLen: screenHistory.length,
+    direction: 0,
+  })
   const [fabOriginI2, setFabOriginI2] = useState(false)
   const edgeSwipeRef = useRef({ active: false, startX: 0, startY: 0 })
 
-  useEffect(() => {
-    return useAppStore.subscribe((state, prevState) => {
-      if (state.currentScreen === prevState.currentScreen) return
-      const nextLen = state.screenHistory.length
-      const prevLen = prevState.screenHistory.length
-      setDirection(nextLen > prevLen ? 1 : nextLen < prevLen ? -1 : 0)
-      if (state.currentScreen !== 'I2') {
-        setFabOriginI2(false)
-      }
+  let direction = navMeta.direction
+  if (navMeta.screen !== currentScreen) {
+    const nextLen = screenHistory.length
+    const prevLen = navMeta.historyLen
+    direction = nextLen > prevLen ? 1 : nextLen < prevLen ? -1 : 0
+    setNavMeta({
+      screen: currentScreen,
+      historyLen: nextLen,
+      direction,
     })
-  }, [])
+  }
+  if (fabOriginI2 && currentScreen !== 'I2') {
+    setFabOriginI2(false)
+  }
   const mazeTaskRef = useRef(getMazeTaskFromUrl())
   const [showQuickMenu, setShowQuickMenu] = useState(false)
   /** Evita tratar `session: null` inicial como cierre de sesión antes de getSession() */
@@ -227,9 +280,8 @@ export default function App() {
     syncNotifications(newNotifs)
   }, [payments, kpis]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Reset scroll position and close quick menu on every screen change
+  // Close quick menu and move focus to the active body on screen change
   useEffect(() => {
-    if (bodyRef.current) bodyRef.current.scrollTop = 0
     const frameId = requestAnimationFrame(() => {
       if (currentScreen !== 'D1') setShowQuickMenu(false)
       bodyRef.current?.focus({ preventScroll: true })
@@ -321,8 +373,6 @@ export default function App() {
     return () => subscription.unsubscribe()
   }, [setSession]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const Screen = SCREENS[currentScreen] || D1Home
-
   // Center-nav CTA — visible on all screens where the bottom nav is shown
   const NAV_HIDDEN_ON = ['O1','O1C','O2','O3','O4','O5','B1','B2','I2','I2R','C4C']
   const showFab = !NAV_HIDDEN_ON.includes(currentScreen)
@@ -369,57 +419,61 @@ export default function App() {
     isFabI2: currentScreen === 'I2' && fabOriginI2,
   }
 
-  const screenTransition = { duration: 0.14, ease: [0.22, 1, 0.36, 1] }
+  const isHomeEdge = currentScreen === 'D1'
+
+  const screenEaseOut = [0.22, 1, 0.36, 1]
+  const screenEaseIn = [0.4, 0, 1, 1]
   const screenVariants = {
     initial: ({ dir, isFabI2 }) => {
-      if (isFabI2) return { opacity: 0, scale: 0.92, y: 24, x: 0, transformOrigin: '85% 95%' }
-      if (dir > 0) return { opacity: 0, x: 18, y: 0, scale: 1 }
-      if (dir < 0) return { opacity: 0, x: -18, y: 0, scale: 1 }
-      return { opacity: 0, x: 0, y: 0, scale: 0.985 }
+      if (isFabI2) return { opacity: 0, scale: 0.94, y: 20, x: 0, zIndex: 2, transformOrigin: '85% 95%' }
+      if (dir > 0) return { opacity: 0.2, x: 24, y: 0, scale: 1, zIndex: 2 }
+      if (dir < 0) return { opacity: 0.2, x: -24, y: 0, scale: 1, zIndex: 2 }
+      return { opacity: 0, x: 0, y: 0, scale: 1, zIndex: 2 }
     },
-    animate: {
+    animate: ({ dir, isFabI2 }) => ({
       opacity: 1,
       x: 0,
       y: 0,
       scale: 1,
-      transition: screenTransition,
-    },
+      zIndex: 2,
+      transition: {
+        duration: dir === 0 && !isFabI2 ? 0.16 : 0.2,
+        ease: screenEaseOut,
+      },
+    }),
     exit: ({ dir, isFabI2 }) => {
-      if (isFabI2) return { opacity: 0, scale: 0.94, y: 16, x: 0, transition: screenTransition }
-      if (dir > 0) return { opacity: 0, x: -12, y: 0, scale: 1, transition: screenTransition }
-      if (dir < 0) return { opacity: 0, x: 12, y: 0, scale: 1, transition: screenTransition }
-      return { opacity: 0, x: 0, y: 0, scale: 0.985, transition: screenTransition }
+      if (isFabI2) return { opacity: 0, scale: 0.96, y: 12, x: 0, zIndex: 1, transition: { duration: 0.18, ease: screenEaseIn } }
+      if (dir > 0) return { opacity: 0, x: -14, y: 0, scale: 1, zIndex: 1, transition: { duration: 0.18, ease: screenEaseIn } }
+      if (dir < 0) return { opacity: 0, x: 14, y: 0, scale: 1, zIndex: 1, transition: { duration: 0.18, ease: screenEaseIn } }
+      return { opacity: 0.99, x: 0, y: 0, scale: 1, zIndex: 0, transition: { duration: 0.16, ease: 'linear' } }
     },
   }
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className={`q-phone ${showQuickMenu || notifDrawerOpen ? 'is-menu-open' : ''}`} data-theme={theme}>
+      <div className={`q-phone ${isHomeEdge ? 'is-home-edge ' : ''}${showQuickMenu || notifDrawerOpen ? 'is-menu-open' : ''}`} data-theme={theme}>
         {currentScreen !== 'O1' && <StatusBar />}
-        {showHeader(currentScreen) && <Header />}
         <div
-          className="q-body"
-          ref={bodyRef}
-          tabIndex={-1}
-          style={currentScreen === 'O1' ? { paddingTop: 0 } : {}}
-          onTouchStart={handleBodyTouchStart}
-          onTouchEnd={handleBodyTouchEnd}
-          onTouchCancel={handleBodyTouchCancel}
+          style={{
+            position: 'relative',
+            flex: 1,
+            minHeight: 0,
+            overflow: 'hidden',
+            display: 'flex',
+            flexDirection: 'column',
+          }}
         >
-          <AnimatePresence mode="popLayout" initial={false} custom={screenCustom}>
-            <MotionDiv
+          <AnimatePresence mode="sync" initial={false} custom={screenCustom}>
+            <ScreenFrame
               key={currentScreen}
-              custom={screenCustom}
-              variants={screenVariants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              style={{ minHeight: '100%' }}
-            >
-              <Suspense fallback={<ScreenFallback />}>
-                <Screen />
-              </Suspense>
-            </MotionDiv>
+              screen={currentScreen}
+              screenCustom={screenCustom}
+              screenVariants={screenVariants}
+              bodyRef={bodyRef}
+              onTouchStart={handleBodyTouchStart}
+              onTouchEnd={handleBodyTouchEnd}
+              onTouchCancel={handleBodyTouchCancel}
+            />
           </AnimatePresence>
         </div>
         <BottomNav onFabPress={toggleQuickMenu} fabOpen={showQuickMenu} />

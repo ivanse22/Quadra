@@ -14,9 +14,69 @@ const MONTH_LABELS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Ju
 const MONTH_LABELS_SHORT = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
 
 export default function A2Mensual() {
-  const { navigate, switchTab, payments, selectedAnnualMonth } = useAppStore()
+  const { navigate, switchTab, payments, selectedAnnualMonth, setSelectedAnnualMonth } = useAppStore()
   const currentYear = new Date().getFullYear()
   const monthIndex = selectedAnnualMonth ?? new Date().getMonth()
+  const stepMonth = (delta) => {
+    haptic.selection()
+    setSelectedAnnualMonth((monthIndex + delta + 12) % 12)
+  }
+  const monthStepper = (
+    <div
+      role="group"
+      aria-label="Cambiar mes"
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 8,
+        padding: '6px 8px',
+        borderRadius: 9999,
+        background: 'var(--surf-1)',
+        border: '1px solid var(--border)',
+      }}
+    >
+      <button
+        type="button"
+        className="t-btn-press"
+        onClick={() => stepMonth(-1)}
+        aria-label="Mes anterior"
+        style={{
+          padding: '5px 12px',
+          borderRadius: 9999,
+          border: 'none',
+          background: 'var(--bg)',
+          color: 'var(--txt)',
+          fontSize: 12.5,
+          fontWeight: 600,
+          cursor: 'pointer',
+        }}
+      >
+        ‹ {MONTH_LABELS_SHORT[(monthIndex + 11) % 12]}
+      </button>
+      <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--txt)' }}>
+        {MONTH_LABELS[monthIndex]} {currentYear}
+      </span>
+      <button
+        type="button"
+        className="t-btn-press"
+        onClick={() => stepMonth(1)}
+        aria-label="Mes siguiente"
+        style={{
+          padding: '5px 12px',
+          borderRadius: 9999,
+          border: 'none',
+          background: 'var(--bg)',
+          color: 'var(--txt)',
+          fontSize: 12.5,
+          fontWeight: 600,
+          cursor: 'pointer',
+        }}
+      >
+        {MONTH_LABELS_SHORT[(monthIndex + 1) % 12]} ›
+      </button>
+    </div>
+  )
 
   const monthIncomePayments = payments.filter((payment) => {
     if (payment.type === 'pila' || payment.type === 'renta' || !payment.date) return false
@@ -82,6 +142,7 @@ export default function A2Mensual() {
   if (monthIncomePayments.length === 0) {
     return (
       <div className="q-body-inner">
+        {monthStepper}
         <StatusCard
           variant="empty"
           eyebrow={`${MONTH_LABELS_SHORT[monthIndex]} ${currentYear}`}
@@ -110,6 +171,7 @@ export default function A2Mensual() {
 
   return (
     <div className="q-body-inner">
+      {monthStepper}
       <div className="hero-card">
         <div className="hero-eye">Disponible real · {MONTH_LABELS[monthIndex]}</div>
         <div className="hero-amount">

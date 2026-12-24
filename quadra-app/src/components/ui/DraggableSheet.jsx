@@ -96,7 +96,7 @@ export default function DraggableSheet({
               color: 'var(--txt, #0B0F14)',
               boxShadow: '0 -12px 40px rgba(11, 15, 20, 0.22)',
               y,
-              touchAction: 'pan-x',
+              touchAction: 'pan-y',
             }}
             initial={{ y: 600 }}
             animate={{ y: 0 }}

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react'
 import { formatCompact, formatExact } from '../../lib/formatUtils'
 import { useCountUp } from '../../lib/useCountUp'
 import haptic from '../../lib/haptics'
@@ -207,72 +207,74 @@ export default function AnnualIncomeChart({
           </div>
           <div className="year-chart-sub">Comparativo {currentYear}</div>
         </div>
-        <div className="ych-mode-group" role="group" aria-label="Tipo de gráfico">
-          <button
-            type="button"
-            className={`ych-mode-btn${chartMode === 'bars' ? ' is-active' : ''}`}
-            style={{ position: 'relative', background: 'transparent', boxShadow: 'none' }}
-            onClick={() => {
-              if (chartMode !== 'bars') {
-                haptic.selection()
-                setChartMode('bars')
-              }
-            }}
-            aria-pressed={chartMode === 'bars'}
-            aria-label="Vista de barras"
-          >
-            {chartMode === 'bars' && (
-              <MotionSpan
-                layoutId="ych-mode-pill"
-                transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-                style={{
-                  position: 'absolute',
-                  inset: 0,
-                  borderRadius: 9,
-                  background: 'var(--bg)',
-                  boxShadow: '0 2px 6px rgba(11, 15, 20, 0.08)',
-                  zIndex: 0,
-                }}
-              />
-            )}
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" style={{ position: 'relative', zIndex: 1 }}>
-              <line x1="6" y1="20" x2="6" y2="12" />
-              <line x1="12" y1="20" x2="12" y2="5" />
-              <line x1="18" y1="20" x2="18" y2="9" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className={`ych-mode-btn${chartMode === 'trend' ? ' is-active' : ''}`}
-            style={{ position: 'relative', background: 'transparent', boxShadow: 'none' }}
-            onClick={() => {
-              if (chartMode !== 'trend') {
-                haptic.selection()
-                setChartMode('trend')
-              }
-            }}
-            aria-pressed={chartMode === 'trend'}
-            aria-label="Vista de tendencia"
-          >
-            {chartMode === 'trend' && (
-              <MotionSpan
-                layoutId="ych-mode-pill"
-                transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-                style={{
-                  position: 'absolute',
-                  inset: 0,
-                  borderRadius: 9,
-                  background: 'var(--bg)',
-                  boxShadow: '0 2px 6px rgba(11, 15, 20, 0.08)',
-                  zIndex: 0,
-                }}
-              />
-            )}
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ position: 'relative', zIndex: 1 }}>
-              <polyline points="3 17 9 11 13 15 21 7" />
-            </svg>
-          </button>
-        </div>
+        <LayoutGroup id="ych-mode-pill">
+          <div className="ych-mode-group" role="group" aria-label="Tipo de gráfico">
+            <button
+              type="button"
+              className={`ych-mode-btn${chartMode === 'bars' ? ' is-active' : ''}`}
+              style={{ position: 'relative', background: 'transparent', boxShadow: 'none' }}
+              onClick={() => {
+                if (chartMode !== 'bars') {
+                  haptic.selection()
+                  setChartMode('bars')
+                }
+              }}
+              aria-pressed={chartMode === 'bars'}
+              aria-label="Vista de barras"
+            >
+              {chartMode === 'bars' && (
+                <MotionSpan
+                  layoutId="ych-mode-pill"
+                  transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    borderRadius: 9,
+                    background: 'var(--bg)',
+                    boxShadow: '0 2px 6px rgba(11, 15, 20, 0.08)',
+                    zIndex: 0,
+                  }}
+                />
+              )}
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" style={{ position: 'relative', zIndex: 1 }}>
+                <line x1="6" y1="20" x2="6" y2="12" />
+                <line x1="12" y1="20" x2="12" y2="5" />
+                <line x1="18" y1="20" x2="18" y2="9" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className={`ych-mode-btn${chartMode === 'trend' ? ' is-active' : ''}`}
+              style={{ position: 'relative', background: 'transparent', boxShadow: 'none' }}
+              onClick={() => {
+                if (chartMode !== 'trend') {
+                  haptic.selection()
+                  setChartMode('trend')
+                }
+              }}
+              aria-pressed={chartMode === 'trend'}
+              aria-label="Vista de tendencia"
+            >
+              {chartMode === 'trend' && (
+                <MotionSpan
+                  layoutId="ych-mode-pill"
+                  transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    borderRadius: 9,
+                    background: 'var(--bg)',
+                    boxShadow: '0 2px 6px rgba(11, 15, 20, 0.08)',
+                    zIndex: 0,
+                  }}
+                />
+              )}
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ position: 'relative', zIndex: 1 }}>
+                <polyline points="3 17 9 11 13 15 21 7" />
+              </svg>
+            </button>
+          </div>
+        </LayoutGroup>
       </div>
 
       {/* Metric switch: Bruto / Disponible / Obligaciones */}
@@ -562,6 +564,7 @@ export default function AnnualIncomeChart({
             transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
             style={{
               marginTop: 14,
+              minHeight: 74,
               padding: '12px 14px',
               borderRadius: 14,
               border: '1px solid var(--border, rgba(128, 138, 152, 0.18))',
@@ -585,28 +588,32 @@ export default function AnnualIncomeChart({
               <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--txt, #0B0F14)', fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>
                 {selected.value > 0 ? formatExact(selected.value) : formatExact(0)}
               </div>
-              {selected.value > 0 && (
-                <div
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    marginTop: 6,
-                    padding: '3px 8px',
-                    borderRadius: 9999,
-                    background: 'var(--surf-1)',
-                    border: '1px solid var(--border)',
-                    fontSize: 11,
-                    fontWeight: 600,
-                    fontVariantNumeric: 'tabular-nums',
-                    color: 'var(--txt-2, #586272)',
-                  }}
-                >
-                  <span>Libre: {formatCompact(selected.net)}</span>
-                  <span style={{ opacity: 0.45 }}>/</span>
-                  <span>Oblig.: {formatCompact(selected.obligations)}</span>
-                </div>
-              )}
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  marginTop: 6,
+                  padding: '3px 8px',
+                  borderRadius: 9999,
+                  background: 'var(--surf-1)',
+                  border: '1px solid var(--border)',
+                  fontSize: 11,
+                  fontWeight: 600,
+                  fontVariantNumeric: 'tabular-nums',
+                  color: selected.value > 0 ? 'var(--txt-2, #586272)' : 'var(--txt-f, #87909E)',
+                }}
+              >
+                {selected.value > 0 ? (
+                  <>
+                    <span>Libre: {formatCompact(selected.net)}</span>
+                    <span style={{ opacity: 0.45 }}>/</span>
+                    <span>Oblig.: {formatCompact(selected.obligations)}</span>
+                  </>
+                ) : (
+                  <span>Sin aportes este mes</span>
+                )}
+              </div>
             </div>
             <button
               type="button"

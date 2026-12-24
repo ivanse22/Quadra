@@ -1,3 +1,5 @@
+import haptic from '../../lib/haptics'
+
 /**
  * Accessible DS v2 Switch primitive.
  * Uses `.q-switch` / `.q-switch-thumb` tokens for Light & Dark mode parity.
@@ -20,9 +22,12 @@ export default function Switch({
       aria-checked={Boolean(checked)}
       aria-label={ariaLabel || label || undefined}
       disabled={disabled}
-      className={`q-switch${checked ? ' on' : ''}${className ? ` ${className}` : ''}`}
+      className={`q-switch t-switch${checked ? ' on' : ''}${className ? ` ${className}` : ''}`}
       onClick={() => {
-        if (!disabled) onChange?.(!checked)
+        if (!disabled) {
+          haptic.selection()
+          onChange?.(!checked)
+        }
       }}
       style={{
         border: 'none',
@@ -32,7 +37,7 @@ export default function Switch({
         ...style,
       }}
     >
-      <span className="q-switch-thumb" aria-hidden="true" />
+      <span className="q-switch-thumb t-switch-thumb" aria-hidden="true" />
     </button>
   )
 }

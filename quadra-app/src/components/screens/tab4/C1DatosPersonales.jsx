@@ -1,5 +1,8 @@
 import { useMemo, useState, useRef } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
 import { useAppStore } from '../../../store/useAppStore'
+
+const MotionDiv = motion.div
 import { supabase } from '../../../lib/supabase'
 import { calcularPago } from '../../../lib/calculadoraFinanciera'
 import { formatExact, getInitials } from '../../../lib/formatUtils'
@@ -38,20 +41,25 @@ export default function C1DatosPersonales() {
   }
 
   const onAppearanceInfoClick = () => {
-    setShowAppearanceInfo((prev) => !prev)
     const now = Date.now()
     const next = appearanceInfoTapsRef.current.filter((t) => now - t < 3000)
+    const isRapidTap = next.length > 0 && now - next[next.length - 1] < 450
     next.push(now)
     appearanceInfoTapsRef.current = next
     if (next.length >= 5) {
       setShowWireframeControl(true)
       appearanceInfoTapsRef.current = []
+      return
+    }
+    if (!isRapidTap) {
+      setShowAppearanceInfo((prev) => !prev)
     }
   }
 
   const [form, setForm] = useState({
     name: profile.name || '',
     regimen: profile.regimen || 'ordinario',
+    tipo_ingreso: profile.tipo_ingreso || 'honorarios',
     retencion: profile.retencion ?? 11,
     pila: profile.pila || 'auto',
     document: profile.document || '',
@@ -68,6 +76,7 @@ export default function C1DatosPersonales() {
     setForm({
       name: profile.name || '',
       regimen: profile.regimen || 'ordinario',
+      tipo_ingreso: profile.tipo_ingreso || 'honorarios',
       retencion: profile.retencion ?? 11,
       pila: profile.pila || 'auto',
       document: profile.document || '',
@@ -79,10 +88,9 @@ export default function C1DatosPersonales() {
   const regimenLabel = { simple: 'Régimen Simple', ordinario: 'Régimen Ordinario', unclear: 'Sin definir' }[profile.regimen] || 'Régimen Ordinario'
   const pilaLabel = { auto: 'Automático (IBC)', manual: 'Manual', no: 'No aplica' }[profile.pila] || 'Automático (IBC)'
   const tipoIngresoLabel = {
-    independiente: 'Independiente',
-    freelance: 'Freelance',
-    contratista: 'Prestación de servicios',
-  }[profile.tipoIngreso] || 'Servicios / Honorarios'
+    honorarios: 'Honorarios',
+    servicios: 'Servicios',
+  }[profile.tipo_ingreso] || 'Honorarios'
   const retencionPct = profile.retencion ?? 11
 
   const exampleSplit = useMemo(
@@ -125,7 +133,30 @@ export default function C1DatosPersonales() {
 
   return (
     <div className="q-body-inner" style={{ paddingTop: 12 }}>
-      {isEditing ? (
+      <AnimatePresence
+        mode="wait"
+        initial={false}
+        onExitComplete={() => {
+          const scroller = document.querySelector('.q-body[data-active="true"]') || document.querySelector('.q-body')
+          if (scroller) scroller.scrollTop = 0
+        }}
+      >
+        <MotionDiv
+          key={isEditing ? 'edit' : 'view'}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{
+            opacity: 1,
+            y: 0,
+            transition: { duration: 0.28, ease: [0.22, 1, 0.36, 1] },
+          }}
+          exit={{
+            opacity: 0,
+            y: -6,
+            transition: { duration: 0.16, ease: [0.22, 1, 0.36, 1] },
+          }}
+          style={{ display: 'flex', flexDirection: 'column', gap: 'inherit' }}
+        >
+          {isEditing ? (
         <div style={{ padding: '4px 2px 0' }}>
           <div
             style={{
@@ -207,6 +238,7 @@ export default function C1DatosPersonales() {
             </div>
             <button
               type="button"
+              className="t-btn-press"
               onClick={() => setIsEditing(true)}
               aria-label="Editar perfil"
               style={{
@@ -260,8 +292,40 @@ export default function C1DatosPersonales() {
               </select>
             </div>
             <div>
+              <label style={fieldLabelStyle}>Tipo de ingreso</label>
+              <select className="q-input" value={form.tipo_ingreso} onChange={e => setForm(f => ({ ...f, tipo_ingreso: e.target.value }))}>
+                <option value="honorarios">Honorarios / Consultoría</option>
+                <option value="servicios">Servicios técnicos / Generales</option>
+              </select>
+            </div>
+            <div>
               <label style={fieldLabelStyle}>Retención habitual (%)</label>
               <input className="q-input" type="number" min="0" max="100" value={form.retencion} onChange={e => setForm(f => ({ ...f, retencion: Number(e.target.value) }))} />
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                {[11, 10, 4, 6, 0].map((pct) => {
+                  const active = Number(form.retencion) === pct
+                  return (
+                    <button
+                      key={pct}
+                      type="button"
+                      className="t-btn-press"
+                      onClick={() => setForm(f => ({ ...f, retencion: pct }))}
+                      style={{
+                        padding: '4px 10px',
+                        borderRadius: 9999,
+                        border: active ? '1px solid var(--txt)' : '1px solid var(--border)',
+                        background: active ? 'var(--txt)' : 'var(--surf-1)',
+                        color: active ? 'var(--txt-inv)' : 'var(--txt-2)',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {pct}%
+                    </button>
+                  )
+                })}
+              </div>
             </div>
             <div>
               <label style={fieldLabelStyle}>Cotización PILA</label>
@@ -282,10 +346,7 @@ export default function C1DatosPersonales() {
                 paddingTop: 16,
               }}
             >
-              <button
-                type="button"
-                role="switch"
-                aria-checked={form.es_declarante}
+              <div
                 onClick={() => setForm(f => ({ ...f, es_declarante: !f.es_declarante }))}
                 style={{
                   display: 'flex',
@@ -294,8 +355,6 @@ export default function C1DatosPersonales() {
                   gap: 14,
                   width: '100%',
                   padding: 0,
-                  background: 'transparent',
-                  border: 'none',
                   textAlign: 'left',
                   cursor: 'pointer',
                 }}
@@ -308,10 +367,14 @@ export default function C1DatosPersonales() {
                     Activa esto si sabes que tus ingresos superarán ~$73.3M este año (1.400 UVT). Quadra reservará un porcentaje desde el primer peso.
                   </p>
                 </div>
-                <span style={{ marginTop: 2 }}>
-                  <Switch checked={form.es_declarante} />
+                <span style={{ marginTop: 2 }} onClick={(e) => e.stopPropagation()}>
+                  <Switch
+                    checked={form.es_declarante}
+                    onChange={() => setForm(f => ({ ...f, es_declarante: !f.es_declarante }))}
+                    ariaLabel="Soy declarante de renta"
+                  />
                 </span>
-              </button>
+              </div>
             </div>
           </div>
         </div>
@@ -373,6 +436,9 @@ export default function C1DatosPersonales() {
                   −{formatExact(exampleSplit.reserva)}
                 </span>
               </div>
+              <p style={{ margin: '8px 0 0', fontSize: 11, color: 'var(--txt-m)', lineHeight: 1.4 }}>
+                * En ingresos de $1.000.000 aplica el piso legal de 1 SMMLV para el IBC de PILA.
+              </p>
             </div>
           </div>
 
@@ -380,7 +446,7 @@ export default function C1DatosPersonales() {
           <div className="tx-list" style={{ overflow: 'hidden', border: '1px solid var(--border)' }}>
             <button
               type="button"
-              className="tx-row compact-row"
+              className="tx-row compact-row t-btn-press"
               style={{ width: '100%', textAlign: 'left', background: 'transparent', border: 'none', borderBottom: 'none', padding: '14px 18px', position: 'relative' }}
               onClick={() => navigate('C2')}
             >
@@ -425,7 +491,7 @@ export default function C1DatosPersonales() {
 
             <button
               type="button"
-              className="tx-row compact-row"
+              className="tx-row compact-row t-btn-press"
               style={{ width: '100%', textAlign: 'left', background: 'transparent', border: 'none', borderBottom: 'none', padding: '14px 18px' }}
               onClick={() => navigate('C3')}
             >
@@ -462,6 +528,7 @@ export default function C1DatosPersonales() {
                 <div className="card-title" style={{ color: 'var(--txt)' }}>Apariencia</div>
                 <button
                   type="button"
+                  className="t-btn-press"
                   aria-label="Más información sobre apariencia"
                   aria-expanded={showAppearanceInfo}
                   title="Cambia entre modo claro y oscuro. Mantén pulsado o toca 5 veces para opciones de vista."
@@ -488,7 +555,7 @@ export default function C1DatosPersonales() {
               </div>
               <button
                 type="button"
-                className="btn btn-secondary btn-sm"
+                className="btn btn-secondary btn-sm t-btn-press"
                 style={{ minWidth: 132 }}
                 onClick={toggleTheme}
                 aria-label="Cambiar tema"
@@ -504,10 +571,7 @@ export default function C1DatosPersonales() {
             )}
             {showWireframeControl && (
               <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={wireframeMode}
+                <div
                   onClick={toggleWireframeMode}
                   style={{
                     width: '100%',
@@ -516,8 +580,6 @@ export default function C1DatosPersonales() {
                     justifyContent: 'space-between',
                     gap: 14,
                     padding: 0,
-                    background: 'transparent',
-                    border: 'none',
                     textAlign: 'left',
                     cursor: 'pointer',
                   }}
@@ -530,8 +592,10 @@ export default function C1DatosPersonales() {
                       Estructura monocroma y bordes guía. La preferencia se guarda en este dispositivo.
                     </div>
                   </div>
-                  <Switch checked={wireframeMode} />
-                </button>
+                  <span onClick={(e) => e.stopPropagation()}>
+                    <Switch checked={wireframeMode} onChange={toggleWireframeMode} ariaLabel="Vista wireframe" />
+                  </span>
+                </div>
               </div>
             )}
           </div>
@@ -542,6 +606,7 @@ export default function C1DatosPersonales() {
               <div className="card-title" style={{ color: 'var(--txt)' }}>Detalles NIT y PILA</div>
               <button
                 type="button"
+                className="t-btn-press"
                 onClick={() => setIsEditing(true)}
                 style={{
                   background: 'transparent',
@@ -562,6 +627,7 @@ export default function C1DatosPersonales() {
                 {f.label === 'NIT / Cédula' && !profile.document ? (
                   <button
                     type="button"
+                    className="t-btn-press"
                     onClick={() => setIsEditing(true)}
                     style={{
                       display: 'inline-flex',
@@ -604,13 +670,13 @@ export default function C1DatosPersonales() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {isEditing ? (
           <>
-            <button type="button" className="btn btn-primary btn-full" onClick={handleSave}>Guardar cambios</button>
-            <button type="button" className="btn btn-ghost btn-full" onClick={handleCancel}>Cancelar</button>
+            <button type="button" className="btn btn-primary btn-full t-btn-press" onClick={handleSave}>Guardar cambios</button>
+            <button type="button" className="btn btn-ghost btn-full t-btn-press" onClick={handleCancel}>Cancelar</button>
           </>
         ) : (
           <button
             type="button"
-            className="btn btn-full"
+            className="btn btn-full t-btn-press"
             style={{
               height: 50,
               background: 'rgba(239, 68, 68, 0.10)',
@@ -625,6 +691,8 @@ export default function C1DatosPersonales() {
           </button>
         )}
       </div>
+        </MotionDiv>
+      </AnimatePresence>
     </div>
   )
 }

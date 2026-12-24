@@ -55,7 +55,7 @@
   min-width: 44px;
   min-height: 44px;
   border-radius: 9999px;
-  transition: background 150ms ease, transform 120ms ease;
+  transition: background var(--duration-quick, 150ms) var(--ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)), transform 120ms ease;
 }
 .q-hdr-back:active,
 .q-hdr-btn:active {
@@ -489,7 +489,7 @@
 
 /* ── Modern Lists & Rows ── */
 .tx-row {
-  transition: background 140ms ease, transform 120ms ease;
+  transition: background var(--duration-quick, 150ms) var(--ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)), transform 120ms ease;
 }
 .tx-row:active { background: rgba(11, 15, 20, 0.03); }
 [data-theme="dark"] .tx-row:active { background: rgba(255, 255, 255, 0.04); }
@@ -656,7 +656,7 @@ select.q-input {
   font-size: 12px !important;
   font-weight: 600 !important;
   color: #525B67 !important;
-  transition: background 140ms ease, color 140ms ease !important;
+  transition: background var(--duration-quick, 150ms) var(--ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)), color var(--duration-quick, 150ms) var(--ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)) !important;
 }
 .ctx-help-trigger:hover {
   background: #EBEEF3 !important;
@@ -695,7 +695,7 @@ select.q-input {
   backdrop-filter: blur(8px) !important;
   -webkit-backdrop-filter: blur(8px) !important;
   padding: 20px !important;
-  animation: d1cFadeIn 180ms ease both !important;
+  animation: d1cFadeIn var(--duration-quick, 150ms) var(--ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)) both !important;
 }
 .dialog-box,
 .dialog {
@@ -707,7 +707,7 @@ select.q-input {
   padding: 22px 20px 18px !important;
   box-shadow: 0 22px 58px rgba(11, 15, 20, 0.22), 0 2px 8px rgba(11, 15, 20, 0.06) !important;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
-  animation: qDialogPopIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
+  animation: qDialogPopIn var(--duration-fast, 250ms) var(--ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)) both !important;
 }
 [data-theme="dark"] .dialog-box,
 [data-theme="dark"] .dialog {
@@ -751,7 +751,7 @@ select.q-input {
   height: 48px !important;
   border-radius: 9999px !important;
   border: none !important;
-  transition: transform 120ms cubic-bezier(0.34, 1.56, 0.64, 1), filter 140ms ease !important;
+  transition: transform 120ms cubic-bezier(0.34, 1.56, 0.64, 1), filter var(--duration-quick, 150ms) var(--ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)) !important;
 }
 .dbtn:active { transform: scale(0.96) !important; }
 .dbtn-primary,
@@ -996,7 +996,7 @@ select.q-input {
   border-radius: 20px !important;
   padding: 15px 16px !important;
   box-shadow: 0 1px 2px rgba(11, 15, 20, 0.04), 0 4px 14px rgba(11, 15, 20, 0.035) !important;
-  transition: transform 140ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 150ms ease, box-shadow 150ms ease !important;
+  transition: scale var(--duration-quick, 150ms) var(--ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)), transform 140ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 150ms ease, box-shadow 150ms ease !important;
   cursor: pointer !important;
   text-align: left !important;
   width: 100%;
@@ -1022,6 +1022,7 @@ select.q-input {
 .ob-screen:not(.ob-welcome-volt) {
   background: #F2F4F7 !important;
   padding: 16px 18px 32px !important;
+  padding-top: calc(16px + var(--q-status-h, 0px)) !important;
 }
 [data-theme="dark"] .ob-screen:not(.ob-welcome-volt) {
   background: #080A0D !important;
@@ -1222,7 +1223,7 @@ select.q-input {
   justify-content: center;
   position: relative;
   cursor: pointer;
-  transition: background 0.14s ease, color 0.14s ease, transform 0.12s ease;
+  transition: background var(--duration-quick, 150ms) var(--ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)), color var(--duration-quick, 150ms) var(--ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)), transform 120ms ease;
 }
 .q-cal-day:hover {
   background: rgba(11, 15, 20, 0.05);

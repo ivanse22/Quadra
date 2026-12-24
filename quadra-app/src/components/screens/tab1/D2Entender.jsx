@@ -111,7 +111,7 @@ export default function D2Entender() {
     {
       key: 'pila',
       title: '¿Qué es el PILA?',
-      desc: 'Salud (12,5% del IBC), pensión (16% del IBC) y ARL se calculan sobre el IBC mensual, no como un porcentaje fijo de tu factura.',
+      desc: 'Salud (12,5%), pensión (16%) y ARL (0,522%) suman 29,022% sobre el 40% de tus ingresos (IBC, mínimo 1 SMMLV), equivalente a ~11,6% del bruto.',
       bg: 'rgba(217, 119, 6, 0.12)',
       fg: '#D97706',
       icon: (

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { motion } from 'motion/react'
+import { LayoutGroup, motion } from 'motion/react'
 import { useAppStore } from '../../../store/useAppStore'
 import haptic from '../../../lib/haptics'
 
@@ -51,7 +51,7 @@ function TlIcon({ type, isLast }) {
 }
 
 export default function I3Detalle() {
-  const { payments, selectedPaymentId, setSelectedPayment, addPayment, navigate, switchTab, removePayment, showToast } = useAppStore()
+  const { payments, selectedPaymentId, setSelectedPayment, setEditingPaymentId, addPayment, navigate, switchTab, removePayment, restorePayment, showToast } = useAppStore()
   const [tab, setTab] = useState('timeline')
   const [holdProgress, setHoldProgress] = useState(0)
   const holdRafRef = useRef(null)
@@ -127,10 +127,16 @@ export default function I3Detalle() {
   }, [p, isPilaPayment, paymentDateLabel, paymentMethodLabel])
 
   const handleDelete = useCallback(() => {
-    if (p?.id) removePayment(p.id)
-    showToast({ type: 'success', message: 'Pago eliminado' })
+    if (!p?.id) return
+    const snapshot = { ...p }
+    removePayment(p.id)
+    showToast({
+      type: 'success',
+      message: 'Pago eliminado',
+      action: { label: 'Deshacer', fn: () => restorePayment(snapshot) },
+    })
     switchTab(1)
-  }, [p, removePayment, showToast, switchTab])
+  }, [p, removePayment, restorePayment, showToast, switchTab])
 
   const cancelHoldDelete = useCallback(() => {
     if (holdRafRef.current) {
@@ -407,59 +413,61 @@ export default function I3Detalle() {
       </div>
 
       {/* ── Segmented Switcher (consistent with I1Pagos pill switcher) ── */}
-      <div
-        role="tablist"
-        aria-label="Vista del detalle"
-        style={{
-          display: 'grid',
-          gridTemplateColumns: '1fr 1fr',
-          gap: 4,
-          padding: 4,
-          borderRadius: 9999,
-          background: 'var(--bg)',
-          border: '1px solid var(--border)',
-          boxShadow: 'var(--shadow-xs)',
-        }}
-      >
-        {[
-          { id: 'timeline', label: 'Resumen' },
-          { id: 'details', label: 'Detalles' },
-        ].map((item) => {
-          const isActive = tab === item.id
-          return (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              className={`i1-quick-pill${isActive ? ' is-active' : ''}`}
-              style={{
-                height: 36,
-                padding: '0 14px',
-                fontSize: 13,
-                fontWeight: isActive ? 700 : 600,
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-              onClick={() => {
-                haptic.selection()
-                setTab(item.id)
-              }}
-            >
-              {isActive && (
-                <MotionSpan
-                  layoutId="i3-tab-pill"
-                  className="i1-quick-pill-bg"
-                  transition={{ type: 'spring', stiffness: 480, damping: 34 }}
-                  aria-hidden="true"
-                />
-              )}
-              <span style={{ position: 'relative', zIndex: 1 }}>{item.label}</span>
-            </button>
-          )
-        })}
-      </div>
+      <LayoutGroup id="i3-tab-pill">
+        <div
+          role="tablist"
+          aria-label="Vista del detalle"
+          style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            gap: 4,
+            padding: 4,
+            borderRadius: 9999,
+            background: 'var(--bg)',
+            border: '1px solid var(--border)',
+            boxShadow: 'var(--shadow-xs)',
+          }}
+        >
+          {[
+            { id: 'timeline', label: 'Resumen' },
+            { id: 'details', label: 'Detalles' },
+          ].map((item) => {
+            const isActive = tab === item.id
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                className={`i1-quick-pill${isActive ? ' is-active' : ''}`}
+                style={{
+                  height: 36,
+                  padding: '0 14px',
+                  fontSize: 13,
+                  fontWeight: isActive ? 700 : 600,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+                onClick={() => {
+                  haptic.selection()
+                  setTab(item.id)
+                }}
+              >
+                {isActive && (
+                  <MotionSpan
+                    layoutId="i3-tab-pill"
+                    className="i1-quick-pill-bg"
+                    transition={{ type: 'spring', stiffness: 480, damping: 34 }}
+                    aria-hidden="true"
+                  />
+                )}
+                <span style={{ position: 'relative', zIndex: 1 }}>{item.label}</span>
+              </button>
+            )
+          })}
+        </div>
+      </LayoutGroup>
 
       {/* ── Timeline Tab ── */}
       {tab === 'timeline' && (
@@ -742,11 +750,25 @@ export default function I3Detalle() {
 
       {/* ── Footer acciones DS v2 ── */}
       <div className="i3-footer-actions" style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, width: '100%' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: isPilaPayment ? '1fr 1fr' : '1fr 1fr 1fr', gap: 8, width: '100%' }}>
+          {!isPilaPayment && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              style={{ width: '100%', minWidth: 0, height: 44, padding: '0 10px', fontSize: 13, fontWeight: 600 }}
+              onClick={() => {
+                haptic.tap()
+                setEditingPaymentId(p.id)
+                navigate('I2')
+              }}
+            >
+              Editar
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-secondary"
-            style={{ width: '100%', minWidth: 0, height: 44, padding: '0 12px', fontSize: 13, fontWeight: 600 }}
+            style={{ width: '100%', minWidth: 0, height: 44, padding: '0 10px', fontSize: 13, fontWeight: 600 }}
             onClick={() => navigate('D2')}
           >
             Ver cálculo
@@ -754,14 +776,14 @@ export default function I3Detalle() {
           <button
             type="button"
             className="btn btn-secondary"
-            style={{ width: '100%', minWidth: 0, height: 44, padding: '0 12px', fontSize: 13, fontWeight: 600, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+            style={{ width: '100%', minWidth: 0, height: 44, padding: '0 10px', fontSize: 13, fontWeight: 600, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
             onClick={handleDuplicate}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
               <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
             </svg>
-            Duplicar pago
+            Duplicar
           </button>
         </div>
 
@@ -784,6 +806,17 @@ export default function I3Detalle() {
           onPointerUp={cancelHoldDelete}
           onPointerLeave={cancelHoldDelete}
           onPointerCancel={cancelHoldDelete}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              startHoldDelete()
+            }
+          }}
+          onKeyUp={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              cancelHoldDelete()
+            }
+          }}
           aria-label="Mantén presionado para eliminar este pago"
         >
           <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" style={{ flexShrink: 0 }}>

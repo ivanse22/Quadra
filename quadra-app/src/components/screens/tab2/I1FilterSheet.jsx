@@ -1,4 +1,4 @@
-import { motion } from 'motion/react'
+import { LayoutGroup, motion } from 'motion/react'
 import DraggableSheet from '../../ui/DraggableSheet'
 import haptic from '../../../lib/haptics'
 
@@ -80,36 +80,38 @@ export default function I1FilterSheet({
           >
             Período
           </span>
-          <div style={{ ...segContainerStyle, gridTemplateColumns: 'repeat(3, 1fr)' }} role="tablist" aria-label="Período">
-            {[
-              { id: 'mes', label: 'Este mes' },
-              { id: 'anio', label: 'Este año' },
-              { id: 'todo', label: 'Todo' },
-            ].map((opt) => {
-              const active = period === opt.id
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  className={`i1-quick-pill${active ? ' is-active' : ''}`}
-                  style={{ height: 36, fontSize: 13, fontWeight: active ? 700 : 600 }}
-                  onClick={() => handleSelectPeriod(opt.id)}
-                >
-                  {active && (
-                    <MotionSpan
-                      layoutId="filter-period-pill"
-                      className="i1-quick-pill-bg"
-                      transition={{ type: 'spring', stiffness: 480, damping: 34 }}
-                      aria-hidden="true"
-                    />
-                  )}
-                  <span style={{ position: 'relative', zIndex: 1 }}>{opt.label}</span>
-                </button>
-              )
-            })}
-          </div>
+          <LayoutGroup id="filter-period-pill">
+            <div style={{ ...segContainerStyle, gridTemplateColumns: 'repeat(3, 1fr)' }} role="tablist" aria-label="Período">
+              {[
+                { id: 'mes', label: 'Este mes' },
+                { id: 'anio', label: 'Este año' },
+                { id: 'todo', label: 'Todo' },
+              ].map((opt) => {
+                const active = period === opt.id
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    className={`i1-quick-pill${active ? ' is-active' : ''}`}
+                    style={{ height: 36, fontSize: 13, fontWeight: active ? 700 : 600 }}
+                    onClick={() => handleSelectPeriod(opt.id)}
+                  >
+                    {active && (
+                      <MotionSpan
+                        layoutId="filter-period-pill"
+                        className="i1-quick-pill-bg"
+                        transition={{ type: 'spring', stiffness: 480, damping: 34 }}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span style={{ position: 'relative', zIndex: 1 }}>{opt.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </LayoutGroup>
         </div>
 
         <div className="filter-group">
@@ -128,35 +130,37 @@ export default function I1FilterSheet({
           >
             Agrupar por
           </span>
-          <div style={{ ...segContainerStyle, gridTemplateColumns: 'repeat(2, 1fr)' }} role="tablist" aria-label="Agrupar por">
-            {[
-              { id: 'fecha', label: 'Por fecha' },
-              { id: 'cliente', label: 'Por cliente' },
-            ].map((opt) => {
-              const active = groupBy === opt.id
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  className={`i1-quick-pill${active ? ' is-active' : ''}`}
-                  style={{ height: 36, fontSize: 13, fontWeight: active ? 700 : 600 }}
-                  onClick={() => handleSelectGroup(opt.id)}
-                >
-                  {active && (
-                    <MotionSpan
-                      layoutId="filter-group-pill"
-                      className="i1-quick-pill-bg"
-                      transition={{ type: 'spring', stiffness: 480, damping: 34 }}
-                      aria-hidden="true"
-                    />
-                  )}
-                  <span style={{ position: 'relative', zIndex: 1 }}>{opt.label}</span>
-                </button>
-              )
-            })}
-          </div>
+          <LayoutGroup id="filter-group-pill">
+            <div style={{ ...segContainerStyle, gridTemplateColumns: 'repeat(2, 1fr)' }} role="tablist" aria-label="Agrupar por">
+              {[
+                { id: 'fecha', label: 'Por fecha' },
+                { id: 'cliente', label: 'Por cliente' },
+              ].map((opt) => {
+                const active = groupBy === opt.id
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    className={`i1-quick-pill${active ? ' is-active' : ''}`}
+                    style={{ height: 36, fontSize: 13, fontWeight: active ? 700 : 600 }}
+                    onClick={() => handleSelectGroup(opt.id)}
+                  >
+                    {active && (
+                      <MotionSpan
+                        layoutId="filter-group-pill"
+                        className="i1-quick-pill-bg"
+                        transition={{ type: 'spring', stiffness: 480, damping: 34 }}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span style={{ position: 'relative', zIndex: 1 }}>{opt.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </LayoutGroup>
         </div>
 
         <div className="filter-sheet-footer">

@@ -166,7 +166,6 @@ export default function NotificationDrawer() {
                       const meta = NOTIF_META[n.type] || NOTIF_META.resumen
                       return (
                         <MotionDiv
-                          layout
                           key={n.id}
                           className="q-notif-item"
                           drag="x"

@@ -16,12 +16,22 @@ export default function D4Reserva() {
   const [customGoal, setCustomGoal] = useState(null)
   const [isEditingGoal, setIsEditingGoal] = useState(false)
   const [goalInput, setGoalInput] = useState('')
+  const [showDeductions, setShowDeductions] = useState(false)
+  const [afcInput, setAfcInput] = useState('')
+  const [fvpInput, setFvpInput] = useState('')
+  const [facturasInput, setFacturasInput] = useState('')
   const isDark = theme === 'dark'
 
   const ytd = kpis?.ytd || 0
   const reservaActual = Math.max(0, kpis?.reservadoRenta || 0)
-  const { metaRenta: rawMeta } = calcularMetaRenta(ytd, profile, kpis?.retencionesYTD || 0)
-  const calculatedMeta = Math.max(0, Math.round(rawMeta))
+  const { metaRenta: rawMeta, proyeccionAnual } = calcularMetaRenta(ytd, profile, kpis?.retencionesYTD || 0)
+  const afcVal = Number(String(afcInput).replace(/[^\d]/g, '')) || 0
+  const fvpVal = Number(String(fvpInput).replace(/[^\d]/g, '')) || 0
+  const facturasVal = Number(String(facturasInput).replace(/[^\d]/g, '')) || 0
+  const maxAfcFvp = Math.round((proyeccionAnual || ytd) * 0.3)
+  const totalDeductions = Math.min(afcVal + fvpVal, maxAfcFvp > 0 ? maxAfcFvp : afcVal + fvpVal) + Math.round(facturasVal * 0.01)
+  const deductionTaxSaving = Math.round(totalDeductions * 0.19)
+  const calculatedMeta = Math.max(0, Math.round(rawMeta) - deductionTaxSaving)
   const meta = customGoal !== null ? customGoal : calculatedMeta
   const progressPercent = meta > 0
     ? Math.min(Math.round((reservaActual / meta) * 100), 100)
@@ -92,7 +102,7 @@ export default function D4Reserva() {
     <div className="q-body-inner">
       <ContextualHelp
         term="¿Qué es la declaración de renta?"
-        explanation="Es una obligación anual en Colombia donde reportas tus ingresos al gobierno y calculas si debes pagar impuesto adicional o si te devuelven dinero. Aplica a personas con ingresos superiores a ~1.400 UVT al año. Al reservar mensualmente, evitas un pago grande de golpe en agosto."
+        explanation="Es una obligación anual en Colombia donde reportas tus ingresos al gobierno y calculas si debes pagar impuesto adicional o si te devuelven dinero. Aplica a personas con ingresos superiores a ~1.400 UVT al año. Al reservar mensualmente, evitas un pago grande de golpe entre agosto–octubre (según tu cédula/NIT)."
       />
 
       <div className="hero-card">
@@ -400,7 +410,7 @@ export default function D4Reserva() {
                 Reserva por debajo de la meta
               </div>
               <p className="tx-sub" style={{ margin: 0, lineHeight: 1.48 }}>
-                Estás por debajo del 50%. Ajusta tu proyección para llegar a agosto sin sorpresas.
+                Estás por debajo del 50%. Ajusta tu proyección para llegar a agosto–octubre (según tu cédula/NIT) sin sorpresas.
               </p>
             </div>
           </div>
@@ -491,6 +501,96 @@ export default function D4Reserva() {
             </div>
           )
         })}
+      </div>
+
+      <div className="card" style={{ padding: 0, border: '1px solid var(--border)', overflow: 'hidden' }}>
+        <button
+          type="button"
+          aria-expanded={showDeductions}
+          onClick={() => {
+            haptic.tap()
+            setShowDeductions((v) => !v)
+          }}
+          style={{
+            width: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            padding: '14px 16px',
+            background: 'transparent',
+            border: 'none',
+            textAlign: 'left',
+            cursor: 'pointer',
+          }}
+        >
+          <div style={{ minWidth: 0 }}>
+            <div className="tx-name">Simular deducciones (AFC / FVP / Facturas 1%)</div>
+            <div className="tx-sub" style={{ marginTop: 2 }}>
+              {deductionTaxSaving > 0
+                ? `Ahorro estimado en meta: −${formatExact(deductionTaxSaving)}`
+                : 'Calcula cómo bajan tu meta de renta'}
+            </div>
+          </div>
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="var(--txt-m)"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            style={{
+              flexShrink: 0,
+              transform: showDeductions ? 'rotate(180deg)' : 'rotate(0deg)',
+              transition: 'transform 180ms cubic-bezier(0.16, 1, 0.3, 1)',
+            }}
+          >
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </button>
+        {showDeductions && (
+          <div style={{ padding: '12px 16px 16px', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label className="field-label" htmlFor="ded-afc">Aportes Cuenta AFC (COP/año)</label>
+              <input
+                id="ded-afc"
+                type="text"
+                inputMode="numeric"
+                className="field-input"
+                value={afcInput}
+                onChange={(e) => setAfcInput(e.target.value)}
+                placeholder="Ej. 3000000"
+              />
+            </div>
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label className="field-label" htmlFor="ded-fvp">Fondos voluntarios FVP (COP/año)</label>
+              <input
+                id="ded-fvp"
+                type="text"
+                inputMode="numeric"
+                className="field-input"
+                value={fvpInput}
+                onChange={(e) => setFvpInput(e.target.value)}
+                placeholder="Ej. 2000000"
+              />
+            </div>
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label className="field-label" htmlFor="ded-facturas">Compras con factura electrónica (1% deducible)</label>
+              <input
+                id="ded-facturas"
+                type="text"
+                inputMode="numeric"
+                className="field-input"
+                value={facturasInput}
+                onChange={(e) => setFacturasInput(e.target.value)}
+                placeholder="Ej. 10000000"
+              />
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="q-status-actions">

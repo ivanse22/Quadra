@@ -101,6 +101,10 @@ const computeKpis = (payments) => {
 
   return payments.reduce((acc, p) => {
     if (p.type !== 'pila' && p.type !== 'renta') {
+      if (p.status === 'pending') {
+        acc.porCobrar += (p.gross || 0)
+        return acc
+      }
       acc.ytd            += (p.gross     || 0)
       acc.disponibleHoy  += (p.disponible|| 0)
       acc.reservadoRenta += (p.reserva   || 0)
@@ -120,6 +124,7 @@ const computeKpis = (payments) => {
   }, {
     disponibleHoy:      0,
     ytd:                0,
+    porCobrar:          0,
     reservadoRenta:     0,
     reservadoPila:      0,
     retencionesYTD:     0,
@@ -289,6 +294,23 @@ export const useAppStore = create(
         }
       },
 
+      updatePayment: (id, patch) => {
+        set(state => {
+          const next = state.payments.map((p) => (p.id === id ? normalizePaymentDates({ ...p, ...patch }) : p))
+          return { payments: next, kpis: computeKpis(next), monthlyData: computeMonthlyData(next) }
+        })
+      },
+
+      restorePayment: (payment) => {
+        if (!payment) return
+        const normalized = normalizePaymentDates(payment)
+        set(state => {
+          if (state.payments.some((p) => p.id === normalized.id)) return state
+          const next = [normalized, ...state.payments]
+          return { payments: next, kpis: computeKpis(next), monthlyData: computeMonthlyData(next) }
+        })
+      },
+
       removePayment: (id) => {
         set(state => {
           const next = state.payments.filter(p => p.id !== id)
@@ -302,17 +324,18 @@ export const useAppStore = create(
         }
       },
 
-      payPila: (amount, period) => {
+      payPila: (amount, period, planillaRef = '') => {
         const payment = {
-          id:         Date.now(),
-          client:     `Pago PILA — ${period}`,
-          type:       'pila',
-          method:     'PSE',
-          gross:      0,
-          pila:       amount,
-          reserva:    0,
-          retencion:  0,
-          disponible: 0,
+          id:          Date.now(),
+          client:      planillaRef ? `Pago PILA — ${period} (#${planillaRef})` : `Pago PILA — ${period}`,
+          type:        'pila',
+          method:      'PSE',
+          planillaRef: planillaRef || undefined,
+          gross:       0,
+          pila:        amount,
+          reserva:     0,
+          retencion:   0,
+          disponible:  0,
           date:       new Date().toISOString().split('T')[0],
           dateLabel:  formatDateLabel(new Date().toISOString().split('T')[0]),
           periodLabel: period,
@@ -353,6 +376,28 @@ export const useAppStore = create(
 
       selectedPaymentId: null,
       setSelectedPayment: (id) => set({ selectedPaymentId: id }),
+
+      editingPaymentId: null,
+      setEditingPaymentId: (id) => set({ editingPaymentId: id }),
+
+      paymentDraft: null,
+      setPaymentDraft: (draft) => set({ paymentDraft: draft }),
+
+      connectedAccounts: [],
+      addConnectedAccount: (acc) => set((state) => {
+        if (!acc?.id) return state
+        const exists = (state.connectedAccounts || []).some((a) => a.id === acc.id)
+        if (exists) return state
+        return { connectedAccounts: [...(state.connectedAccounts || []), { ...acc, connectedAt: Date.now() }] }
+      }),
+      removeConnectedAccount: (id) => set((state) => ({
+        connectedAccounts: (state.connectedAccounts || []).filter((a) => a.id !== id),
+      })),
+
+      alertLeadDays: { pila: 3, renta: 7 },
+      setAlertLeadDay: (key, days) => set((state) => ({
+        alertLeadDays: { ...(state.alertLeadDays || { pila: 3, renta: 7 }), [key]: days },
+      })),
 
       hideBalances: false,
       toggleHideBalances: () => set((s) => ({ hideBalances: !s.hideBalances })),

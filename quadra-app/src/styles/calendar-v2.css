@@ -19,7 +19,7 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 10px 16px 120px;
+  padding: 12px 16px 120px;
   -webkit-font-smoothing: antialiased;
 }
 .cal2-page > * {
@@ -50,7 +50,6 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  animation: cal2Fade 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 [data-theme="dark"] .cal2-card {
   border: 1px solid rgba(255, 255, 255, 0.06);

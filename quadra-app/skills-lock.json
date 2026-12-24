@@ -37,6 +37,30 @@
       "skillPath": ".claude/skills/slides/SKILL.md",
       "computedHash": "9c012d14e94b734b324f859d64da3b47762b8cdee47515ce83bce4366222f885"
     },
+    "transitions-dev": {
+      "source": "jakubantalik/transitions.dev",
+      "sourceType": "github",
+      "skillPath": "skills/transitions-dev/SKILL.md",
+      "computedHash": "06395fe0b7861bbbb3401fc5cbfa4f632b48842b88564727daae89bdc13f65aa"
+    },
+    "transitions-ds": {
+      "source": "jakubantalik/transitions.dev",
+      "sourceType": "github",
+      "skillPath": "skills/transitions-ds/SKILL.md",
+      "computedHash": "b708f1e31f9d5653331da0004130b9d75483454b2b5ef12a84b4cc0785de194d"
+    },
+    "transitions-polish": {
+      "source": "jakubantalik/transitions.dev",
+      "sourceType": "github",
+      "skillPath": "skills/transitions-polish/SKILL.md",
+      "computedHash": "3f0630020cdfd0ea3d582ac45201c1ad4bced2ef7d0a0145d4cc81ad25f57ec3"
+    },
+    "transitions-ui-generation": {
+      "source": "jakubantalik/transitions.dev",
+      "sourceType": "github",
+      "skillPath": "skills/transitions-ui-generation/SKILL.md",
+      "computedHash": "bf3b2d00369f27a724542679b2da9ac1fd4facf5a760a91e291a676ff8440a0b"
+    },
     "ui-styling": {
       "source": "nextlevelbuilder/ui-ux-pro-max-skill",
       "sourceType": "github",

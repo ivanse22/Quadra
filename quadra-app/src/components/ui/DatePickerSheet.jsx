@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { motion } from 'motion/react'
+import { motion, useDragControls } from 'motion/react'
 import { formatDateLabel, parseDateValue, toDateInputValue } from '../../lib/dateUtils'
 import haptic from '../../lib/haptics'
 
@@ -72,6 +72,7 @@ export default function DatePickerSheet({
   const sheetRef = useRef(null)
   const overlayRef = useRef(null)
   const closeTimerRef = useRef(null)
+  const dragControls = useDragControls()
 
   if (open !== prevOpen) {
     setPrevOpen(open)
@@ -219,8 +220,10 @@ export default function DatePickerSheet({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        style={{ maxHeight: '82%', overflowY: 'auto', paddingTop: 8, touchAction: 'pan-x' }}
+        style={{ maxHeight: '82%', overflowY: 'auto', paddingTop: 8, touchAction: 'pan-y' }}
         drag="y"
+        dragControls={dragControls}
+        dragListener={false}
         dragConstraints={{ top: 0 }}
         dragElastic={{ top: 0.06, bottom: 0.55 }}
         dragSnapToOrigin
@@ -228,6 +231,7 @@ export default function DatePickerSheet({
       >
         <div
           className="filter-sheet-handle-wrap"
+          onPointerDown={(e) => dragControls.start(e)}
           style={{ touchAction: 'none', cursor: 'grab' }}
         >
           <div className="filter-sheet-handle" style={{ marginBottom: 8 }} />
@@ -265,7 +269,7 @@ export default function DatePickerSheet({
               <button
                 type="button"
                 className="q-cal-nav-btn"
-                style={{ width: 34, height: 34 }}
+                style={{ width: 40, height: 40 }}
                 onClick={() => setViewYear((y) => y - 1)}
                 aria-label="Año anterior"
               >
@@ -282,7 +286,7 @@ export default function DatePickerSheet({
               <button
                 type="button"
                 className="q-cal-nav-btn"
-                style={{ width: 34, height: 34 }}
+                style={{ width: 40, height: 40 }}
                 onClick={() => setViewYear((y) => y + 1)}
                 aria-label="Año siguiente"
               >
@@ -294,7 +298,7 @@ export default function DatePickerSheet({
               <button
                 type="button"
                 className="q-cal-nav-btn"
-                style={{ width: 34, height: 34 }}
+                style={{ width: 40, height: 40 }}
                 onClick={() => stepMonth(-1)}
                 aria-label="Mes anterior"
               >
@@ -311,7 +315,7 @@ export default function DatePickerSheet({
               <button
                 type="button"
                 className="q-cal-nav-btn"
-                style={{ width: 34, height: 34 }}
+                style={{ width: 40, height: 40 }}
                 onClick={() => stepMonth(1)}
                 aria-label="Mes siguiente"
               >
@@ -364,7 +368,7 @@ export default function DatePickerSheet({
                     key={cell.value}
                     type="button"
                     className={`q-cal-day${cell.inMonth ? '' : ' is-outside'}${isToday && !isSelected ? ' is-today' : ''}${isSelected ? ' is-selected' : ''}`}
-                    style={{ height: 34 }}
+                    style={{ height: 40 }}
                     onClick={() => {
                       haptic.selection()
                       setDraftValue(cell.value)

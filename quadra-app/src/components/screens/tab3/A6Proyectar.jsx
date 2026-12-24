@@ -16,6 +16,7 @@ export default function A6Proyectar() {
   const [monthly, setMonthly] = useState(initialMonthly)
   const [monthsRemaining, setMonthsRemaining] = useState(() => Math.max(1, 12 - new Date().getMonth()))
   const [customMode, setCustomMode] = useState(!PRESETS.includes(initialMonthly))
+  const [compareRst, setCompareRst] = useState(false)
   const [saved, setSaved] = useState(false)
   const customInputRef = useRef(null)
   const lastHapticRef = useRef(0)
@@ -45,6 +46,24 @@ export default function A6Proyectar() {
   const reservaRate = monthly > 0 ? calc.reserva / monthly : 0
   const disposable = calc.disponible
   const dispPct = monthly > 0 ? Math.max(0, Math.round((disposable / monthly) * 100)) : 0
+
+  const rstComparison = useMemo(() => {
+    if (!compareRst || !monthly) return null
+    const safeMonthly = Math.max(0, Number(monthly) || 0)
+    const fakeKpis = {
+      ytd: safeMonthly * new Date().getMonth(),
+      retencionesYTD: 0,
+      ingresosMesActual: 0,
+      pilaReservadaMes: 0,
+    }
+    const ordinario = calcularPago(safeMonthly, 'COP', 1, { ...profile, regimen: 'ordinario' }, fakeKpis)
+    const simple = calcularPago(safeMonthly, 'COP', 1, { ...profile, regimen: 'simple' }, fakeKpis)
+    return {
+      ordinario,
+      simple,
+      diffMonthly: simple.disponible - ordinario.disponible,
+    }
+  }, [compareRst, monthly, profile])
 
   const avgMonthly = useMemo(() => {
     const year = new Date().getFullYear()
@@ -355,6 +374,71 @@ export default function A6Proyectar() {
               </div>
             </div>
           </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <button
+              type="button"
+              className="t-btn-press"
+              aria-pressed={compareRst}
+              onClick={() => {
+                haptic.selection()
+                setCompareRst((v) => !v)
+              }}
+              style={{
+                padding: '7px 14px',
+                borderRadius: 9999,
+                border: compareRst ? '1px solid var(--txt)' : '1px solid var(--border)',
+                background: compareRst ? 'var(--txt)' : 'var(--surf-1)',
+                color: compareRst ? 'var(--txt-inv)' : 'var(--txt)',
+                fontSize: 12.5,
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              {compareRst ? '✓ ' : ''}Comparar con Régimen Simple (RST)
+            </button>
+          </div>
+
+          {rstComparison && (
+            <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <span className="card-title" style={{ margin: 0 }}>Ordinario vs Régimen Simple (RST)</span>
+                <span
+                  style={{
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    padding: '3px 9px',
+                    borderRadius: 9999,
+                    background: rstComparison.diffMonthly >= 0 ? 'var(--fin-income-dim)' : 'var(--fin-reserve-dim)',
+                    color: rstComparison.diffMonthly >= 0 ? 'var(--fin-income)' : 'var(--fin-reserve)',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {rstComparison.diffMonthly >= 0 ? `+${formatCompact(rstComparison.diffMonthly)}/mes RST` : `${formatCompact(rstComparison.diffMonthly)}/mes RST`}
+                </span>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <div style={{ padding: '10px 12px', borderRadius: 14, background: 'var(--surf-1)' }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--txt-m)', textTransform: 'uppercase' }}>Ordinario</div>
+                  <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--txt)', marginTop: 4, fontVariantNumeric: 'tabular-nums' }}>
+                    {formatExact(rstComparison.ordinario.disponible)}
+                  </div>
+                  <div style={{ fontSize: 11.5, color: 'var(--txt-2)', marginTop: 3 }}>
+                    Ret. {formatCompact(rstComparison.ordinario.retencion)} · Renta {formatCompact(rstComparison.ordinario.reserva)}
+                  </div>
+                </div>
+                <div style={{ padding: '10px 12px', borderRadius: 14, background: 'var(--surf-1)' }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--txt-m)', textTransform: 'uppercase' }}>Régimen Simple</div>
+                  <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--fin-income)', marginTop: 4, fontVariantNumeric: 'tabular-nums' }}>
+                    {formatExact(rstComparison.simple.disponible)}
+                  </div>
+                  <div style={{ fontSize: 11.5, color: 'var(--txt-2)', marginTop: 3 }}>
+                    Ret. $0 · Anticipo {formatCompact(rstComparison.simple.reserva)}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* ── Live Tope DIAN (1.400 UVT) Simulator Needle ── */}
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

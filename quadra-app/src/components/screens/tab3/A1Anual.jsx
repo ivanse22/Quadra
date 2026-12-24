@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { motion } from 'motion/react'
+import { LayoutGroup, motion } from 'motion/react'
 import { useAppStore } from '../../../store/useAppStore'
 import { CONSTANTES, calcularMetaRenta, calcularPago } from '../../../lib/calculadoraFinanciera'
 import { formatCompact, formatExact } from '../../../lib/formatUtils'
@@ -20,6 +20,8 @@ const METRIC_OPTIONS = [
   { id: 'net', label: 'Disponible' },
   { id: 'obligations', label: 'Obligaciones' },
 ]
+
+const MONTH_LABELS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
 
 const METRIC_SUBTITLES = {
   gross: 'Ingreso bruto acumulado en el año',
@@ -43,6 +45,8 @@ export default function A1Anual() {
 
   const currentYear = new Date().getFullYear()
   const currentMonth = new Date().getMonth()
+  const [selectedYear, setSelectedYear] = useState(currentYear)
+  const yearOptions = [currentYear, currentYear - 1]
   const [metric, setMetric] = useState('gross') // 'gross' | 'net' | 'obligations'
   const [selectedIdx, setSelectedIdx] = useState(() => {
     const active = monthlyData.findIndex((m) => m.current)
@@ -52,12 +56,34 @@ export default function A1Anual() {
   const yearIncomePayments = useMemo(
     () =>
       payments.filter((p) => {
-        if (p.type === 'pila' || p.type === 'renta' || !p.date) return false
+        if (p.type === 'pila' || p.type === 'renta' || p.status === 'pending' || !p.date) return false
         const d = new Date(`${p.date}T12:00:00`)
-        return d.getFullYear() === currentYear
+        return d.getFullYear() === selectedYear
       }),
-    [payments, currentYear]
+    [payments, selectedYear]
   )
+
+  const priorYearGross = useMemo(
+    () =>
+      payments
+        .filter((p) => {
+          if (p.type === 'pila' || p.type === 'renta' || p.status === 'pending' || !p.date) return false
+          const d = new Date(`${p.date}T12:00:00`)
+          return d.getFullYear() === selectedYear - 1
+        })
+        .reduce((s, p) => s + (p.gross || 0), 0),
+    [payments, selectedYear]
+  )
+
+  const selectedMonthlyData = useMemo(() => {
+    if (selectedYear === currentYear) return monthlyData
+    return MONTH_LABELS.map((month, i) => {
+      const amount = yearIncomePayments
+        .filter((p) => new Date(`${p.date}T12:00:00`).getMonth() === i)
+        .reduce((sum, p) => sum + (p.gross || 0), 0)
+      return { month, amount }
+    })
+  }, [selectedYear, currentYear, monthlyData, yearIncomePayments])
 
   const yearTotals = useMemo(() => {
     return yearIncomePayments.reduce(
@@ -65,24 +91,29 @@ export default function A1Anual() {
         const net = p.disponible ?? p.gross ?? 0
         const pila = p.pila || 0
         const renta = (p.reserva || 0) + (p.retencion || 0)
+        acc.gross += p.gross || 0
         acc.net += net
         acc.pila += pila
         acc.renta += renta
         acc.obligations += pila + renta
+        acc.retenciones += p.retencion || 0
         return acc
       },
-      { net: 0, pila: 0, renta: 0, obligations: 0 }
+      { gross: 0, net: 0, pila: 0, renta: 0, obligations: 0, retenciones: 0 }
     )
   }, [yearIncomePayments])
 
-  const ytdGross = kpis?.ytd || 0
+  const ytdGross = selectedYear === currentYear ? (kpis?.ytd || 0) : yearTotals.gross
   const ytdNet = yearTotals.net
   const ytdObligations = yearTotals.obligations
+  const yoyDeltaPct = priorYearGross > 0
+    ? Math.round(((ytdGross - priorYearGross) / priorYearGross) * 100)
+    : null
 
   const heroTotal =
     metric === 'gross' ? ytdGross : metric === 'net' ? ytdNet : ytdObligations
 
-  const realMonths = monthlyData.filter((m) => !m.projected && m.amount > 0)
+  const realMonths = selectedMonthlyData.filter((m) => !m.projected && m.amount > 0)
   const mesesActivosCount = realMonths.length
   const promedio = mesesActivosCount > 0 ? heroTotal / mesesActivosCount : 0
 
@@ -203,35 +234,109 @@ export default function A1Anual() {
 
   return (
     <div className="q-body-inner a1v2-page">
-      {/* 1. Clean Obsidian Hero Card */}
-      <section className="a1v2-hero mb5" aria-label={`Resumen anual ${currentYear}`}>
-        <div className="a1v2-hero-top">
-          <span className="a1v2-eyebrow">MI AÑO {currentYear}</span>
+      {/* Top Year Selector + Quick-jump Calendario DIAN */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+        <div role="tablist" aria-label="Año fiscal" style={{ display: 'inline-flex', gap: 6 }}>
+          {yearOptions.map((yr) => {
+            const active = selectedYear === yr
+            return (
+              <button
+                key={yr}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                className="t-btn-press"
+                onClick={() => {
+                  haptic.selection()
+                  setSelectedYear(yr)
+                }}
+                style={{
+                  padding: '6px 14px',
+                  borderRadius: 9999,
+                  border: active ? '1px solid var(--txt)' : '1px solid var(--border)',
+                  background: active ? 'var(--txt)' : 'var(--surf-1)',
+                  color: active ? 'var(--txt-inv)' : 'var(--txt-2)',
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                {yr}
+              </button>
+            )
+          })}
+        </div>
+        <button
+          type="button"
+          className="t-btn-press"
+          onClick={() => handleToolNavigate('A8')}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            padding: '6px 12px',
+            borderRadius: 9999,
+            border: '1px solid var(--border)',
+            background: 'var(--surf-1)',
+            color: 'var(--txt)',
+            fontSize: 12,
+            fontWeight: 600,
+            cursor: 'pointer',
+          }}
+        >
+          <IconCalendar />
+          <span>Calendario DIAN</span>
+        </button>
+      </div>
 
-          <div className="a1v2-seg" role="tablist" aria-label="Métrica anual">
-            {METRIC_OPTIONS.map((opt) => {
-              const active = metric === opt.id
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  className={`a1v2-seg-btn${active ? ' is-active' : ''}`}
-                  onClick={() => handleMetricSelect(opt.id)}
-                >
-                  {active && (
-                    <MotionSpan
-                      layoutId="a1-metric-pill"
-                      className="a1v2-seg-pill"
-                      transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-                    />
-                  )}
-                  <span className="a1v2-seg-label">{opt.label}</span>
-                </button>
-              )
-            })}
+      {/* 1. Clean Obsidian Hero Card */}
+      <section className="a1v2-hero mb5" aria-label={`Resumen anual ${selectedYear}`}>
+        <div className="a1v2-hero-top">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span className="a1v2-eyebrow">MI AÑO {selectedYear}</span>
+            {yoyDeltaPct !== null && (
+              <span
+                style={{
+                  padding: '2px 8px',
+                  borderRadius: 9999,
+                  fontSize: 11,
+                  fontWeight: 700,
+                  background: yoyDeltaPct >= 0 ? 'rgba(184, 242, 0, 0.16)' : 'rgba(248, 113, 113, 0.18)',
+                  color: yoyDeltaPct >= 0 ? '#B8F200' : '#F87171',
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                {yoyDeltaPct >= 0 ? `+${yoyDeltaPct}%` : `${yoyDeltaPct}%`} vs {selectedYear - 1}
+              </span>
+            )}
           </div>
+
+          <LayoutGroup id="a1-metric-pill">
+            <div className="a1v2-seg" role="tablist" aria-label="Métrica anual">
+              {METRIC_OPTIONS.map((opt) => {
+                const active = metric === opt.id
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    className={`a1v2-seg-btn${active ? ' is-active' : ''}`}
+                    onClick={() => handleMetricSelect(opt.id)}
+                  >
+                    {active && (
+                      <MotionSpan
+                        layoutId="a1-metric-pill"
+                        className="a1v2-seg-pill"
+                        transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                      />
+                    )}
+                    <span className="a1v2-seg-label">{opt.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </LayoutGroup>
         </div>
 
         <div className="a1v2-hero-kpi">
@@ -323,9 +428,9 @@ export default function A1Anual() {
 
       {/* 2. Above-the-fold AnnualIncomeChart */}
       <AnnualIncomeChart
-        monthlyData={monthlyData}
+        monthlyData={selectedMonthlyData}
         payments={payments}
-        currentYear={currentYear}
+        currentYear={selectedYear}
         metric={metric}
         onMetricChange={setMetric}
         selectedIdx={selectedIdx}
@@ -359,7 +464,7 @@ export default function A1Anual() {
                 term="1.400 UVT"
                 title="Umbral de declaración de renta"
                 explanation="Si tus ingresos brutos acumulados en el año alcanzan 1.400 UVT, debes presentar declaración de renta ante la DIAN."
-                example={`En ${currentYear}, 1.400 UVT equivalen a ${formatExact(topeDian)}.`}
+                example={`En ${selectedYear}, 1.400 UVT equivalen a ${formatExact(topeDian)}.`}
               />{' '}
               ({formatCompact(topeDian)})
             </div>
@@ -404,7 +509,7 @@ export default function A1Anual() {
             }}
           >
             <div>
-              <div className="a1v2-dian-eyebrow">TOP CLIENTES {currentYear}</div>
+              <div className="a1v2-dian-eyebrow">TOP CLIENTES {selectedYear}</div>
               <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--txt)', marginTop: 2 }}>
                 Concentración de ingresos
               </div>

@@ -1,7 +1,11 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
 import { supabase } from '../../../lib/supabase'
+import haptic from '../../../lib/haptics'
 import { useAppStore } from '../../../store/useAppStore'
 import StatusCard from '../../ui/StatusCard'
+
+const MotionDiv = motion.div
 
 export default function B2RecuperarPassword() {
   const { navigate } = useAppStore()
@@ -10,6 +14,21 @@ export default function B2RecuperarPassword() {
   const [loading, setLoading] = useState(false)
   const [sent, setSent]       = useState(false)
   const [error, setError]     = useState(null)
+  const [shaking, setShaking] = useState(false)
+
+  useEffect(() => {
+    if (!error) return
+    haptic.warning()
+    const raf = requestAnimationFrame(() => {
+      setShaking(false)
+      requestAnimationFrame(() => setShaking(true))
+    })
+    const timer = setTimeout(() => setShaking(false), 320)
+    return () => {
+      cancelAnimationFrame(raf)
+      clearTimeout(timer)
+    }
+  }, [error])
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -58,47 +77,92 @@ export default function B2RecuperarPassword() {
                 <input
                   id="b2-email"
                   type="email"
-                  className={`q-input${error === 'notfound' ? ' err' : ''}`}
+                  className={`q-input${error === 'notfound' ? ` err${shaking ? ' t-shake' : ''}` : ''}`}
                   value={email}
-                  onChange={(e) => { setEmail(e.target.value); setError(null) }}
+                  onChange={(e) => { setEmail(e.target.value); setError(null); setShaking(false) }}
                   placeholder="tu@correo.com"
                   autoComplete="email"
                   required
                 />
               </div>
 
-              {errorMsg && (
-                <div
-                  role="alert"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: 8,
-                    padding: '10px 12px',
-                    borderRadius: 14,
-                    background: 'var(--fin-deduct-dim)',
-                    color: 'var(--fin-deduct)',
-                    fontSize: 13,
-                    fontWeight: 500,
-                    lineHeight: 1.4,
-                  }}
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 1 }}>
-                    <circle cx="12" cy="12" r="9" />
-                    <line x1="12" y1="8" x2="12" y2="12" />
-                    <line x1="12" y1="16" x2="12.01" y2="16" />
-                  </svg>
-                  <span>{errorMsg}</span>
-                </div>
-              )}
+              <AnimatePresence initial={false}>
+                {errorMsg && (
+                  <MotionDiv
+                    key="auth-error"
+                    role="alert"
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 0 }}
+                    transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: 8,
+                      padding: '10px 12px',
+                      borderRadius: 14,
+                      background: 'var(--fin-deduct-dim)',
+                      color: 'var(--fin-deduct)',
+                      fontSize: 13,
+                      fontWeight: 500,
+                      lineHeight: 1.4,
+                    }}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 1 }}>
+                      <circle cx="12" cy="12" r="9" />
+                      <line x1="12" y1="8" x2="12" y2="12" />
+                      <line x1="12" y1="16" x2="12.01" y2="16" />
+                    </svg>
+                    <span>{errorMsg}</span>
+                  </MotionDiv>
+                )}
+              </AnimatePresence>
 
               <button
                 type="submit"
-                className="btn btn-primary btn-full"
+                className="btn btn-primary btn-full t-btn-press"
                 disabled={loading}
-                style={{ marginTop: 4 }}
+                aria-busy={loading}
+                style={{ marginTop: 4, position: 'relative' }}
               >
-                {loading ? 'Enviando...' : 'Enviar instrucciones'}
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    height: 20,
+                    opacity: loading ? 0 : 1,
+                    transform: loading ? 'scale(0.6)' : 'scale(1)',
+                    filter: loading ? 'blur(2px)' : 'blur(0px)',
+                    transition: 'opacity 200ms ease-in-out, transform 200ms ease-in-out, filter 200ms ease-in-out',
+                  }}
+                >
+                  Enviar instrucciones
+                </span>
+                <span
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    display: 'grid',
+                    placeItems: 'center',
+                    opacity: loading ? 1 : 0,
+                    transform: loading ? 'scale(1)' : 'scale(0.6)',
+                    filter: loading ? 'blur(0px)' : 'blur(2px)',
+                    transition: 'opacity 200ms ease-in-out, transform 200ms ease-in-out, filter 200ms ease-in-out',
+                    pointerEvents: 'none',
+                  }}
+                >
+                  <span
+                    className="spin"
+                    style={{
+                      width: 16,
+                      height: 16,
+                      borderColor: 'rgba(11, 15, 20, 0.2)',
+                      borderTopColor: 'currentColor',
+                    }}
+                  />
+                </span>
               </button>
             </form>
           </div>

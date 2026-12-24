@@ -1,19 +1,25 @@
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useAppStore } from '../../store/useAppStore'
+
+const MotionDiv = motion.div
+const EASE_SMOOTH_OUT = [0.22, 1, 0.36, 1]
 
 export default function ToastContainer() {
   const { toasts, dismissToast } = useAppStore()
-  if (toasts.length === 0) return null
 
   return (
     <div className="q-toast-stack" aria-live="polite">
-      {toasts.map((toast) => (
-        <ToastItem key={toast.id} toast={toast} onDismiss={() => dismissToast(toast.id)} />
-      ))}
+      <AnimatePresence initial={false}>
+        {toasts.map((toast) => (
+          <ToastItem key={toast.id} toast={toast} onDismiss={() => dismissToast(toast.id)} />
+        ))}
+      </AnimatePresence>
     </div>
   )
 }
 
 export function ToastItem({ toast, onDismiss }) {
+  const prefersReduced = useReducedMotion()
   const type = toast.type === 'warning' ? 'error' : (toast.type || 'info')
 
   const icon = type === 'success' ? (
@@ -31,19 +37,47 @@ export function ToastItem({ toast, onDismiss }) {
   )
 
   return (
-    <div className={`q-toast is-${type}`} role="alert">
+    <MotionDiv
+      layout={!prefersReduced}
+      className={`q-toast is-${type}`}
+      role="alert"
+      style={{ animation: 'none' }}
+      initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.97, filter: 'blur(2px)' }}
+      animate={
+        prefersReduced
+          ? { opacity: 1, transition: { duration: 0 } }
+          : {
+              opacity: 1,
+              y: 0,
+              scale: 1,
+              filter: 'blur(0px)',
+              transition: { duration: 0.35, ease: EASE_SMOOTH_OUT },
+            }
+      }
+      exit={
+        prefersReduced
+          ? { opacity: 0, transition: { duration: 0 } }
+          : {
+              opacity: 0,
+              y: -4,
+              scale: 0.99,
+              filter: 'blur(2px)',
+              transition: { duration: 0.25, ease: EASE_SMOOTH_OUT },
+            }
+      }
+    >
       <span className="q-toast-dot">{icon}</span>
       <span className="q-toast-msg">{toast.message}</span>
       {toast.action && (
-        <button type="button" className="q-toast-action" onClick={toast.action.fn}>
+        <button type="button" className="q-toast-action t-btn-press" onClick={toast.action.fn}>
           {toast.action.label}
         </button>
       )}
-      <button type="button" className="q-toast-close" onClick={onDismiss} aria-label="Cerrar">
+      <button type="button" className="q-toast-close t-btn-press t-btn-press--icon" onClick={onDismiss} aria-label="Cerrar">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
           <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
         </svg>
       </button>
-    </div>
+    </MotionDiv>
   )
 }

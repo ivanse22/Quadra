@@ -5,12 +5,19 @@ import haptic from '../../lib/haptics'
 
 const MONTH_LABELS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 
-export default function Header() {
+export default function Header({ screen }) {
   const { currentScreen, goBack, navigate, screenHistory, selectedAnnualMonth, i1SearchOpen, toggleI1Search } = useAppStore()
+  const activeScreen = screen ?? currentScreen
   const [scrolled, setScrolled] = useState(false)
+  const [prevScreen, setPrevScreen] = useState(activeScreen)
+
+  if (prevScreen !== activeScreen) {
+    setPrevScreen(activeScreen)
+    setScrolled(false)
+  }
 
   useEffect(() => {
-    const scroller = document.querySelector('.q-body')
+    const scroller = document.querySelector('.q-body[data-active="true"]') || document.querySelector('.q-body')
     if (!scroller) return undefined
 
     const onScroll = () => {
@@ -19,14 +26,14 @@ export default function Header() {
     onScroll()
     scroller.addEventListener('scroll', onScroll, { passive: true })
     return () => scroller.removeEventListener('scroll', onScroll)
-  }, [currentScreen])
+  }, [activeScreen])
 
   const headerStyle = {
     transition: 'backdrop-filter 200ms ease, background 200ms ease, border-color 200ms ease, box-shadow 200ms ease',
     ...(scrolled
       ? {
-          backdropFilter: 'blur(14px)',
-          WebkitBackdropFilter: 'blur(14px)',
+          backdropFilter: 'blur(18px)',
+          WebkitBackdropFilter: 'blur(18px)',
           borderBottom: '1px solid var(--border, rgba(15, 23, 42, 0.08))',
           boxShadow: '0 4px 16px rgba(11, 15, 20, 0.06)',
         }
@@ -35,7 +42,7 @@ export default function Header() {
         }),
   }
 
-  const s = currentScreen
+  const s = activeScreen
 
   // Header A — Logo (D1) is rendered edge-to-edge inside D1Home hero card
   if (s === 'D1') {

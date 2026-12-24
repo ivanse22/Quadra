@@ -73,13 +73,15 @@ export default function I4TotalGanado() {
       })
       return {
         label: MONTH_LABELS[mo],
+        bruto: monthPayments.reduce((s, p) => s + (p.gross || 0), 0),
         disponible: monthPayments.reduce((s, p) => s + (p.disponible || 0), 0),
         isCurrent: offset === 0,
       }
     })
   }, [payments, currentYear, currentMonth])
 
-  const maxDisp = Math.max(...last6.map((m) => m.disponible), 1)
+  const [chartMode, setChartMode] = useState('disponible') // 'bruto' | 'disponible'
+  const maxVal = Math.max(...last6.map((m) => (chartMode === 'bruto' ? m.bruto : m.disponible)), 1)
   const [selectedBarIdx, setSelectedBarIdx] = useState(5)
   const selectedBar = selectedBarIdx !== null ? last6[selectedBarIdx] : null
   const hasData = yearPayments.length > 0
@@ -188,33 +190,85 @@ export default function I4TotalGanado() {
         />
       </div>
 
-      {/* ── Mini chart — disponible mensual (últimos 6 meses) ── */}
+      {/* ── Mini chart — bruto / disponible mensual (últimos 6 meses) ── */}
       <div className="card">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
           <div>
             <div className="card-title" style={{ color: 'var(--txt)' }}>
-              Disponible mensual
+              {chartMode === 'bruto' ? 'Bruto mensual' : 'Disponible mensual'}
             </div>
-            <div style={{ fontSize: 12, color: 'var(--txt-m)', marginTop: 2 }}>
-              Últimos 6 meses
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 12, color: 'var(--txt-m)' }}>Últimos 6 meses</span>
+              <span
+                style={{
+                  fontSize: 11,
+                  fontWeight: 700,
+                  padding: '2px 8px',
+                  borderRadius: 9999,
+                  background: 'var(--fin-income-dim, rgba(22, 163, 74, 0.12))',
+                  color: 'var(--fin-income)',
+                }}
+              >
+                Te queda libre el {pctDisp}%
+              </span>
             </div>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--txt-m)' }}>
-            <span style={{ width: 8, height: 8, borderRadius: 9999, background: '#B8F200', display: 'inline-block' }} />
-            Mes actual
+          <div
+            role="tablist"
+            aria-label="Métrica del gráfico"
+            style={{
+              display: 'inline-flex',
+              padding: 3,
+              borderRadius: 9999,
+              background: 'var(--surf-1)',
+              border: '1px solid var(--border)',
+              gap: 2,
+            }}
+          >
+            {[
+              { id: 'bruto', label: 'Bruto' },
+              { id: 'disponible', label: 'Disponible' },
+            ].map((opt) => {
+              const active = chartMode === opt.id
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => {
+                    haptic.selection()
+                    setChartMode(opt.id)
+                  }}
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: 9999,
+                    border: 'none',
+                    background: active ? 'var(--txt)' : 'transparent',
+                    color: active ? 'var(--txt-inv)' : 'var(--txt-m)',
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {opt.label}
+                </button>
+              )
+            })}
           </div>
         </div>
 
         <div className="i4-bar-chart" style={{ gridTemplateColumns: 'repeat(6, 1fr)' }}>
           {last6.map((m, i) => {
             const isSelected = selectedBarIdx === i
+            const barVal = chartMode === 'bruto' ? m.bruto : m.disponible
             return (
               <button
                 key={i}
                 type="button"
                 className={`i4-bar-col${m.isCurrent ? ' i4-bar-col--current' : ''}`}
                 aria-pressed={isSelected}
-                aria-label={`${m.label}: ${formatExact(m.disponible)}`}
+                aria-label={`${m.label}: ${formatExact(barVal)}`}
                 onClick={() => {
                   haptic.selection()
                   setSelectedBarIdx(isSelected ? null : i)
@@ -229,12 +283,12 @@ export default function I4TotalGanado() {
                 }}
               >
                 <div className="i4-bar-value">
-                  {m.disponible > 0 ? formatCompact(m.disponible).replace('$', '') : ''}
+                  {barVal > 0 ? formatCompact(barVal).replace('$', '') : ''}
                 </div>
                 <div className="i4-bar-track" style={{ height: 72 }}>
                   <div
                     className="i4-bar-fill"
-                    style={{ height: `${Math.max(m.disponible > 0 ? 4 : 0, (m.disponible / maxDisp) * 100)}%` }}
+                    style={{ height: `${Math.max(barVal > 0 ? 4 : 0, (barVal / maxVal) * 100)}%` }}
                   />
                 </div>
                 <div className="i4-bar-lbl">{m.label}</div>
@@ -257,10 +311,10 @@ export default function I4TotalGanado() {
             }}
           >
             <span style={{ color: 'var(--txt-m)', fontWeight: 600 }}>
-              Disponible · {selectedBar.label}
+              {chartMode === 'bruto' ? 'Bruto' : 'Disponible'} · {selectedBar.label}
             </span>
             <span style={{ color: 'var(--txt)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
-              {formatExact(selectedBar.disponible)}
+              {formatExact(chartMode === 'bruto' ? selectedBar.bruto : selectedBar.disponible)}
             </span>
           </div>
         )}

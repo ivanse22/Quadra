@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useAppStore } from '../../../store/useAppStore'
 
@@ -56,20 +56,50 @@ const haptic = (ms = 8) => {
   if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(ms)
 }
 
+const getPilaDueDate = (year, month, documentStr) => {
+  const digitsOnly = String(documentStr || '').replace(/\D/g, '')
+  if (digitsOnly.length < 2) {
+    return { date: new Date(year, month, 12), businessDayIndex: null, lastTwo: null }
+  }
+  const lastTwo = Number(digitsOnly.slice(-2))
+  // Decreto 1990 de 2016: 00-07 -> día hábil 2, ..., 92-99 -> día hábil 15
+  const businessDayIndex = Math.min(15, Math.floor(lastTwo / 7) + 2)
+  let count = 0
+  let day = 1
+  const daysInMonth = new Date(year, month + 1, 0).getDate()
+  while (day <= daysInMonth) {
+    const candidate = new Date(year, month, day)
+    const dow = candidate.getDay()
+    if (dow !== 0 && dow !== 6) {
+      count += 1
+      if (count === businessDayIndex) {
+        return { date: candidate, businessDayIndex, lastTwo: digitsOnly.slice(-2) }
+      }
+    }
+    day += 1
+  }
+  return { date: new Date(year, month, 12), businessDayIndex: null, lastTwo: null }
+}
+
 const buildFiscalEvents = (visibleMonth, profile, alerts) => {
   const year = visibleMonth.getFullYear()
   const month = visibleMonth.getMonth()
   const items = []
 
   if (profile?.pila !== 'no') {
-    const pilaDate = new Date(year, month, 12)
+    const { date: pilaDate, businessDayIndex, lastTwo } = getPilaDueDate(year, month, profile?.document)
+    const decretoDesc = lastTwo
+      ? `Día hábil ${businessDayIndex} (Decreto 1990 · doc. terminado en ${lastTwo}).`
+      : alerts?.pila
+        ? 'Alerta activa para este aporte mensual.'
+        : 'Salud y pensión del mes.'
     items.push({
       id: `pila-${year}-${month}`,
       dateKey: getDayKey(pilaDate),
       date: pilaDate,
       type: 'pila',
       title: 'Revisar y pagar PILA',
-      description: alerts?.pila ? 'Alerta activa para este aporte mensual.' : 'Salud y pensión del mes.',
+      description: decretoDesc,
       source: 'system',
       amount: null,
       target: 'D3',
@@ -151,12 +181,16 @@ export default function A8Calendario() {
   const [selectedDateKey, setSelectedDateKey] = useState(() => getDayKey(today))
   const [activeFilters, setActiveFilters] = useState(DEFAULT_FILTERS)
 
-  useEffect(() => {
-    const selectedDate = toSafeDate(selectedDateKey)
-    if (selectedDate && isSameMonth(selectedDate, visibleMonth)) return
-    const frameId = requestAnimationFrame(() => setSelectedDateKey(getDayKey(visibleMonth)))
-    return () => cancelAnimationFrame(frameId)
-  }, [selectedDateKey, visibleMonth])
+  const handleChangeMonth = (offset) => {
+    haptic(6)
+    const nextMonth = addMonths(visibleMonth, offset)
+    setVisibleMonth(nextMonth)
+    setSelectedDateKey((currentKey) => {
+      const currentSelected = toSafeDate(currentKey)
+      if (currentSelected && isSameMonth(currentSelected, nextMonth)) return currentKey
+      return getDayKey(nextMonth)
+    })
+  }
 
   const paymentEvents = useMemo(() => (
     payments
@@ -302,7 +336,7 @@ export default function A8Calendario() {
             <button
               type="button"
               className="cal2-nav-btn"
-              onClick={() => { haptic(6); setVisibleMonth((c) => addMonths(c, -1)) }}
+              onClick={() => handleChangeMonth(-1)}
               aria-label="Mes anterior"
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -312,7 +346,7 @@ export default function A8Calendario() {
             <button
               type="button"
               className="cal2-nav-btn"
-              onClick={() => { haptic(6); setVisibleMonth((c) => addMonths(c, 1)) }}
+              onClick={() => handleChangeMonth(1)}
               aria-label="Mes siguiente"
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -401,16 +435,13 @@ export default function A8Calendario() {
           </span>
         </div>
 
-        <MotionDiv
+        <div
           className="cal2-agenda-card"
-          layout
-          transition={{ layout: { duration: 0.22, ease: [0.22, 1, 0.36, 1] } }}
           style={{ overflow: 'hidden' }}
         >
           <AnimatePresence mode="wait" initial={false}>
             <MotionDiv
               key={selectedDateKey}
-              layout
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
@@ -501,7 +532,7 @@ export default function A8Calendario() {
               )}
             </MotionDiv>
           </AnimatePresence>
-        </MotionDiv>
+        </div>
       </section>
 
       {/* Month Highlights */}
@@ -509,7 +540,6 @@ export default function A8Calendario() {
         {filteredMonthEvents.length > 0 && (
           <MotionDiv
             key={`month-highlights-${monthKey}`}
-            layout
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}

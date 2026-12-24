@@ -4,6 +4,7 @@
 @import './ds-v2-global.css';
 @import './typography-v2.css';
 @import './home-concept.css';
+@import './transitions.css';
 
 /* ── App shell — desktop ── */
 #root {
@@ -25,6 +26,7 @@
   }
 
   .q-phone {
+    --q-status-h: env(safe-area-inset-top, 0px);
     width: 100% !important;
     height: 100dvh !important;
     border-radius: 0 !important;
@@ -42,7 +44,7 @@
      In standalone PWA mode it equals the notch height → clears the notch.
      Either way, we don't need the fake 44px spacer on real devices. */
   .q-status {
-    height: env(safe-area-inset-top);
+    height: var(--q-status-h);
     min-height: 0;
     padding: 0;
   }
